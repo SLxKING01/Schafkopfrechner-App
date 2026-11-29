@@ -58,6 +58,9 @@ set payload=jsonb_set(payload,'{currentTable,isActive}','false') || '{"activeGam
                  {"id":"foreign","fromPlayerId":"third","toPlayerId":"owner","amount":2,"isPaid":false}]}'::jsonb,
   version=version+1
 where id='24000000-0000-4000-8000-000000000010';
+insert into private.sk_paypal_me_links(user_id,handle) values
+  ('24000000-0000-4000-8000-000000000003','ThirdPay'),
+  ('24000000-0000-4000-8000-000000000002','SeatPay');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','24000000-0000-4000-8000-000000000002',true);
 do $$
@@ -70,6 +73,9 @@ begin
      or jsonb_array_length(public.sk_personal_settlements()#>'{0,payments}') <> 1
      or public.sk_personal_settlements()#>>'{0,payments,0,id}' is distinct from 'paid'
   then raise exception 'Personal settlement is missing or contains another payment.'; end if;
+  -- #48: the former payer gets the recipient's PayPal.Me handle, never their own.
+  if public.sk_personal_settlements()#>>'{0,payments,0,paypalHandle}' is distinct from 'ThirdPay'
+    then raise exception 'PayPal.Me handle missing for a former payer.'; end if;
   begin
     perform public.sk_read_settlement_events(t);
     raise exception 'Full payment journal was visible after leaving.';
