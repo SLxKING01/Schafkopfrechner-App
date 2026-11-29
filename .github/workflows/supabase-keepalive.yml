@@ -1,0 +1,30 @@
+name: Supabase keep-alive
+
+# The Supabase free plan pauses projects after 7 days without activity.
+# A tiny read-only call every three days keeps the project awake.
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: https://jujvkphobubxmylekkvd.supabase.co
+      # Publishable key: public by design, also shipped in the app and .env.example.
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_aJFi0crlNR7sRdIfNeHLIg_loBEOvrA
+    steps:
+      - name: Ping database
+        run: |
+          status=$(curl -sS -o response.txt -w '%{http_code}' \
+            --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST "$SUPABASE_URL/rest/v1/rpc/sk_keepalive" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "HTTP $status: $(cat response.txt)"
+          test "$status" = 200
