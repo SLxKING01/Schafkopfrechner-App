@@ -25,10 +25,10 @@ Der Build schlägt absichtlich fehl, solange Platzhalter offen sind.
 
 Die Seiten sind danach unter kurzen Adressen erreichbar; `.html`-Adressen leiten dorthin weiter:
 
-- `EXPO_PUBLIC_PRIVACY_URL=https://stammtischrechner.<konto>.workers.dev/datenschutz`
-- `EXPO_PUBLIC_IMPRINT_URL=https://stammtischrechner.<konto>.workers.dev/impressum`
+- `EXPO_PUBLIC_PRIVACY_URL=https://stammtischrechner.simon-loessl.workers.dev/datenschutz`
+- `EXPO_PUBLIC_IMPRINT_URL=https://stammtischrechner.simon-loessl.workers.dev/impressum`
 - Konto löschen (Google Play): `…/konto-loeschen`
 
-Die genaue `workers.dev`-Adresse zeigt das Dashboard. Eine eigene Domain lässt sich unter **Domains & Routes** ergänzen.
+Live-Adresse: https://stammtischrechner.simon-loessl.workers.dev (Worker `stammtischrechner`, umbenannt am 29.11.2026). Eine eigene Domain lässt sich unter **Domains & Routes** ergänzen.
 
 Lokal testen: `npx wrangler dev`, dann http://localhost:8787 öffnen.

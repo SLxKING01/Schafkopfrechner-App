@@ -8,8 +8,8 @@ Stand: 18.11.2026. Code-Änderungen liegen in PR #45 (`claude/admiring-einstein-
 - [x] Cloudflare-Konto angelegt und Worker `schafkopfrechner-app` mit dem GitHub-Repo verbunden (17.11.2026)
 - [x] `wrangler.jsonc` liefert `legal-site/` aus (lokal mit `wrangler dev` geprüft)
 - [x] Kontakt-E-Mail eingetragen (stammtischrechner@gmail.com, 29.11.2026)
-- [ ] Build-Einstellungen im Dashboard prüfen: Build `node scripts/check-legal-site.cjs`, Deploy `npx wrangler deploy`
-- [ ] Erfolgreichen Build abwarten, `workers.dev`-Adresse notieren und Seiten aufrufen
+- [x] Build-Einstellungen: Build `node scripts/check-legal-site.cjs`, Deploy `npx wrangler deploy` (per API gesetzt, 29.11.2026)
+- [x] Seiten live unter https://stammtischrechner.simon-loessl.workers.dev (29.11.2026 geprüft)
 - [ ] Nach dem Merge von #45 den Build-Zweig auf `main` umstellen
 
 ## Supabase
