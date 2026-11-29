@@ -14,12 +14,12 @@ Stand: 18.11.2026. Code-Änderungen liegen in PR #45 (`claude/admiring-einstein-
 
 ## Supabase
 - [x] Migrationen live: Konto löschen, Zahlungen, PayPal.Me, Meldungen
-- [ ] Pro-Plan (Free pausiert nach 7 Tagen ohne Nutzung)
-- [ ] Auftragsverarbeitungsvertrag (DPA) abschließen
-- [ ] Leaked Password Protection einschalten
-- [ ] Eigenen SMTP-Anbieter eintragen
-- [ ] Redirect-URL `stammtischrechner://passwort-zuruecksetzen` prüfen
-- [ ] Zuständigkeit für Meldungen festlegen (Bearbeitung binnen 24 h), optional Webhook
+- [x] Pausieren verhindert: Keep-alive-Workflow alle 3 Tage (#57); Pro-Plan erst mit echten Nutzern
+- [x] Auftragsverarbeitungsvertrag (DPA): Teil der Supabase-Nutzungsbedingungen, keine Unterschrift nötig
+- [ ] Leaked Password Protection: nur im Pro-Plan; stattdessen Passwortregeln am Server wie in der App (8 Zeichen, Buchstaben und Ziffern)
+- [x] Eigener SMTP-Versand über Gmail, deutsche Vorlagen für Bestätigung und Passwort-Reset (29.11.2026 getestet)
+- [x] Site URL und Redirect-URL `stammtischrechner://passwort-zuruecksetzen` eingetragen
+- [x] Meldungen: Mail an stammtischrechner@gmail.com über Edge Function `report-notify`, Bearbeitung durch den Betreiber binnen 24 h
 
 ## Expo / EAS
 - [ ] Umgebungsvariablen für `production`: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_IMPRINT_URL`

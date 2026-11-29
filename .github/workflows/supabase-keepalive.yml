@@ -28,3 +28,14 @@ jobs:
             -d '{}')
           echo "HTTP $status: $(cat response.txt)"
           test "$status" = 200
+      # Fallback for report mails whose database ping was lost; sends nothing
+      # unless a report is still unnotified. Fails when mailing breaks.
+      - name: Retry pending report notifications
+        run: |
+          status=$(curl -sS -o response.txt -w '%{http_code}' \
+            --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST "$SUPABASE_URL/functions/v1/report-notify" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "HTTP $status: $(cat response.txt)"
+          test "$status" = 200
