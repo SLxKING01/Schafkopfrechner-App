@@ -7,7 +7,7 @@ export function AppLoadingScreen() {
   return (
     <View style={styles.container}>
       <ActivityIndicator color={theme.colors.primary} size="large" />
-      <AppText variant="caption">Schafkopfrechner wird geladen...</AppText>
+      <AppText variant="caption">Stammtischrechner wird geladen...</AppText>
     </View>
   );
 }

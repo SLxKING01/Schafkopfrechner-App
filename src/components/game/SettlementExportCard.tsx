@@ -63,7 +63,7 @@ export function SettlementExportCard({ data }: { data: SettlementExport }) {
     <View style={styles.card}>
       <View style={styles.topRule} />
       <View style={styles.header}>
-        <AppText style={styles.brand}>SCHAFKOPFRECHNER</AppText>
+        <AppText style={styles.brand}>STAMMTISCHRECHNER</AppText>
         <AppText style={styles.title}>{data.tableName}</AppText>
         <AppText style={styles.meta}>
           Abrechnung · {data.balances.length} Spieler

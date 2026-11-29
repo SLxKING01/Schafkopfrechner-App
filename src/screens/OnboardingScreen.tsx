@@ -58,7 +58,7 @@ export function OnboardingScreen({ navigation }: OnboardingScreenProps) {
 
           <View style={styles.titleGroup}>
             <AppText accessibilityRole="header" style={styles.title}>
-              Schafkopfrechner
+              Stammtischrechner
             </AppText>
             <AppText style={styles.subtitle}>
               Gemeinsam spielen. Einfach abrechnen.
