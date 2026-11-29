@@ -4,7 +4,7 @@ const path = require('node:path');
 let db;
 (async () => {
   db = new PGlite();
-  await db.exec(`create role anon; create role authenticated;
+  await db.exec(`create role anon; create role authenticated; create role service_role;
  create schema auth; create table auth.users(id uuid primary key, raw_user_meta_data jsonb default '{}', created_at timestamptz default now());
  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;
@@ -82,13 +82,16 @@ let db;
   );
   await db.exec(fs.readFileSync('supabase/verify-profile-reports.sql', 'utf8'));
   await db.exec(
+    fs.readFileSync('supabase/verify-report-notifications.sql', 'utf8'),
+  );
+  await db.exec(
     fs.readFileSync('supabase/verify-account-deletion.sql', 'utf8'),
   );
   await db.exec(
     fs.readFileSync('supabase/verify-table-exits-and-corrections.sql', 'utf8'),
   );
   console.log(
-    'PASS: migrations, shared permissions, CAS, round identities, profiles, friendships, invitations, settlement events, profile reports, account deletion, table exits and closed-table corrections on isolated PostgreSQL.',
+    'PASS: migrations, shared permissions, CAS, round identities, profiles, friendships, invitations, settlement events, profile reports, report notifications, account deletion, table exits and closed-table corrections on isolated PostgreSQL.',
   );
 })()
   .catch((e) => {

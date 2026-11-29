@@ -61,7 +61,15 @@ select r.created_at, r.reason, r.details, r.display_name, r.photo_path, r.target
 from private.sk_profile_reports r where r.status = 'open' order by r.created_at;
 ```
 
-Nach der Prüfung `status` auf `actioned` oder `dismissed` setzen. Ein unpassendes Profil lässt sich zurücksetzen, indem Anzeigename und Bild in `private.sk_profiles` geändert werden; bei schweren Fällen das Konto unter Authentication → Users sperren oder löschen. Apple erwartet eine Bearbeitung innerhalb von 24 Stunden. Für eine Benachrichtigung bei neuen Meldungen eignet sich ein Database Webhook auf die Tabelle.
+Nach der Prüfung `status` auf `actioned` oder `dismissed` setzen. Ein unpassendes Profil lässt sich zurücksetzen, indem Anzeigename und Bild in `private.sk_profiles` geändert werden; bei schweren Fällen das Konto unter Authentication → Users sperren oder löschen. Apple erwartet eine Bearbeitung innerhalb von 24 Stunden.
+
+### Mail bei neuen Meldungen
+
+Migration `20261129130000_report_notifications.sql` und Edge Function `supabase/functions/report-notify`: Nach jeder neuen Meldung ruft ein Trigger über `pg_net` die Funktion auf, ohne Daten mitzuschicken. Die Funktion holt sich über `sk_claim_report_notifications()` (nur `service_role`) die noch nicht gemeldeten Einträge, markiert sie mit `notified_at` und mailt sie über Gmail (Port 465) an `stammtischrechner@gmail.com`. Scheitert der Versand, gibt `sk_release_report_notifications()` sie wieder frei. Der Keep-alive-Workflow ruft die Funktion alle drei Tage zusätzlich auf, damit verlorene Aufrufe nachgeholt werden.
+
+- Die Funktion läuft mit `verify_jwt = false`, weil sie nur bereits vorhandene, noch nicht gemailte Meldungen versendet.
+- Secret unter **Edge Functions → Secrets**: `GMAIL_APP_PASSWORD` (eigenes Google-App-Passwort „Supabase Meldungen“).
+- Neu veröffentlichen: `supabase functions deploy report-notify --no-verify-jwt`.
 
 ## Tischzugriff und Abschlusskorrekturen
 

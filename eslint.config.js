@@ -15,6 +15,8 @@ module.exports = defineConfig([
       'coverage/**',
       'android/**',
       'ios/**',
+      // Deno Edge Functions use npm: specifiers the Expo resolver cannot follow.
+      'supabase/functions/**',
     ],
   },
   {
