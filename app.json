@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "Schafkopfrechner",
+    "name": "Stammtischrechner",
     "slug": "Schafkopfrechner-App",
     "version": "1.0.0",
-    "scheme": "schafkopfrechner",
+    "scheme": "stammtischrechner",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.simon.schafkopfrechnerapp",
+      "bundleIdentifier": "com.simon.stammtischrechner",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -22,7 +22,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.simon.schafkopfrechnerapp"
+      "package": "com.simon.stammtischrechner"
     },
     "web": {
       "favicon": "./assets/favicon.png"

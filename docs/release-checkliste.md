@@ -18,7 +18,7 @@ Stand: 18.11.2026. Code-Änderungen liegen in PR #45 (`claude/admiring-einstein-
 - [ ] Auftragsverarbeitungsvertrag (DPA) abschließen
 - [ ] Leaked Password Protection einschalten
 - [ ] Eigenen SMTP-Anbieter eintragen
-- [ ] Redirect-URL `schafkopfrechner://passwort-zuruecksetzen` prüfen
+- [ ] Redirect-URL `stammtischrechner://passwort-zuruecksetzen` prüfen
 - [ ] Zuständigkeit für Meldungen festlegen (Bearbeitung binnen 24 h), optional Webhook
 
 ## Expo / EAS

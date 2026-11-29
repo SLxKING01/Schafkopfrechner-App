@@ -6,7 +6,7 @@ import {
   passwordRecoveryClient,
 } from '../../lib/supabase';
 
-const nativeCallback = 'schafkopfrechner://passwort-zuruecksetzen';
+const nativeCallback = 'stammtischrechner://passwort-zuruecksetzen';
 
 function callbackURL() {
   if (Platform.OS !== 'web') return nativeCallback;
@@ -21,7 +21,7 @@ export function parseRecoveryLink(raw: string) {
   try {
     const url = new URL(raw);
     const native =
-      url.protocol === 'schafkopfrechner:' &&
+      url.protocol === 'stammtischrechner:' &&
       url.host === 'passwort-zuruecksetzen' &&
       (url.pathname === '' || url.pathname === '/');
     const web =

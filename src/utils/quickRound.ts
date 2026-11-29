@@ -9,7 +9,7 @@ import { isPlayedRound } from './accounting';
 import { roundPlayers } from './dealerOrder';
 import { tableAccess } from './tableAccess';
 
-export const quickRoundURL = 'schafkopfrechner://spiel-eintragen';
+export const quickRoundURL = 'stammtischrechner://spiel-eintragen';
 
 export function canOpenQuickRound(
   table: GameTable | null,

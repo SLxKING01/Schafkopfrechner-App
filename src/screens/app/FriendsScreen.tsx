@@ -182,7 +182,7 @@ export function FriendsContent({
     if (!data) return;
     try {
       await Share.share({
-        message: `Mein Freundescode für den Schafkopfrechner: ${formatFriendCode(data.code)}`,
+        message: `Mein Freundescode für den Stammtischrechner: ${formatFriendCode(data.code)}`,
       });
     } catch {
       setNotice(

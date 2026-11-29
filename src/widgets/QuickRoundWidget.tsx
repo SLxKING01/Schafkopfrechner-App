@@ -10,7 +10,7 @@ export default createWidget(
       <HStack
         modifiers={[
           containerBackground('transparent', 'widget'),
-          widgetURL('schafkopfrechner://spiel-eintragen'),
+          widgetURL('stammtischrechner://spiel-eintragen'),
         ]}
       >
         <Image systemName="plus.circle" />

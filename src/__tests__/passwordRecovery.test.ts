@@ -19,7 +19,7 @@ jest.mock('../lib/supabase', () => ({
 }));
 
 const auth = jest.mocked(passwordRecoveryClient.auth);
-const callback = 'schafkopfrechner://passwort-zuruecksetzen';
+const callback = 'stammtischrechner://passwort-zuruecksetzen';
 
 it('recognizes only the recovery destination and reads a PKCE code', () => {
   expect(parseRecoveryLink(`${callback}?code=example`)).toEqual({
@@ -31,7 +31,7 @@ it('recognizes only the recovery destination and reads a PKCE code', () => {
     web: false,
   });
   expect(
-    parseRecoveryLink('schafkopfrechner://spiel-eintragen?code=example'),
+    parseRecoveryLink('stammtischrechner://spiel-eintragen?code=example'),
   ).toBeNull();
   expect(parseRecoveryLink('https://example.com/?code=example')).toBeNull();
 });

@@ -13,9 +13,9 @@ Gelb markierte `[Platzhalter]` vor der Veröffentlichung ersetzen. `npm run chec
 
 ## Veröffentlichen mit Cloudflare Workers (kostenlos)
 
-`wrangler.jsonc` im Repo-Stamm beschreibt einen Worker `schafkopfrechner-app`, der nur den Ordner `legal-site/` ausliefert. `.assetsignore` hält diese README aus der Veröffentlichung heraus, `404.html` ist die Fehlerseite.
+`wrangler.jsonc` im Repo-Stamm beschreibt einen Worker `stammtischrechner`, der nur den Ordner `legal-site/` ausliefert. `.assetsignore` hält diese README aus der Veröffentlichung heraus, `404.html` ist die Fehlerseite.
 
-Einstellungen im Cloudflare-Dashboard unter **Workers & Pages → schafkopfrechner-app → Einstellungen → Build**:
+Einstellungen im Cloudflare-Dashboard unter **Workers & Pages → stammtischrechner → Einstellungen → Build**:
 
 - Build-Befehl: `node scripts/check-legal-site.cjs`
 - Bereitstellungsbefehl: `npx wrangler deploy`
@@ -25,8 +25,8 @@ Der Build schlägt absichtlich fehl, solange Platzhalter offen sind.
 
 Die Seiten sind danach unter kurzen Adressen erreichbar; `.html`-Adressen leiten dorthin weiter:
 
-- `EXPO_PUBLIC_PRIVACY_URL=https://schafkopfrechner-app.<konto>.workers.dev/datenschutz`
-- `EXPO_PUBLIC_IMPRINT_URL=https://schafkopfrechner-app.<konto>.workers.dev/impressum`
+- `EXPO_PUBLIC_PRIVACY_URL=https://stammtischrechner.<konto>.workers.dev/datenschutz`
+- `EXPO_PUBLIC_IMPRINT_URL=https://stammtischrechner.<konto>.workers.dev/impressum`
 - Konto löschen (Google Play): `…/konto-loeschen`
 
 Die genaue `workers.dev`-Adresse zeigt das Dashboard. Eine eigene Domain lässt sich unter **Domains & Routes** ergänzen.

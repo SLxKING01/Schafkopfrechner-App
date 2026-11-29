@@ -113,7 +113,7 @@ export function AppViewport({ children }: { children: ReactNode }) {
             }}
           >
             <iframe
-              title="Schafkopfrechner – Handyvorschau"
+              title="Stammtischrechner – Handyvorschau"
               src={source}
               style={{
                 width: preset.width,
