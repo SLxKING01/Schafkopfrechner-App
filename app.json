@@ -31,22 +31,6 @@
       "expo-font",
       "expo-secure-store",
       [
-        "expo-widgets",
-        {
-          "widgets": [
-            {
-              "name": "QuickRound",
-              "displayName": "Spiel eintragen",
-              "description": "Öffnet die Spieleingabe am laufenden Tisch.",
-              "ios": {
-                "supportedFamilies": ["accessoryRectangular"]
-              },
-              "android": null
-            }
-          ]
-        }
-      ],
-      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",

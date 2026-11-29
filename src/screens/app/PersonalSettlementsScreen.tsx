@@ -1,6 +1,8 @@
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
 import {
+  Linking,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -25,6 +27,7 @@ import { useAuthStore } from '../../store/authStore';
 import { authColors, authSpacing } from '../../theme';
 import { authTypography } from '../../theme/typography';
 import type { Settlement } from '../../types/game';
+import { paypalMePaymentURL } from '../../utils/paypalMe';
 
 type PersonalSettlement = {
   tableId: string;
@@ -36,6 +39,8 @@ type PersonalSettlement = {
     fromName: string;
     toName: string;
     locked: boolean;
+    /** Recipient's PayPal.Me handle, only sent when this player pays. */
+    paypalHandle?: string | null;
   })[];
   events: PaymentEvent[];
 };
@@ -64,6 +69,7 @@ export function PersonalSettlementsScreen() {
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [paypalErrorId, setPaypalErrorId] = useState<string>();
   const writing = useRef(false);
   useEffect(() => {
     if (!actor || !focused) return;
@@ -211,6 +217,15 @@ export function PersonalSettlementsScreen() {
                       actions.push('undo_confirm');
                   }
                 }
+                const paypalURL =
+                  payment.paypalHandle &&
+                  payment.fromPlayerId === table.playerId &&
+                  !payment.isPaid &&
+                  !payment.locked &&
+                  !status.confirmed &&
+                  !status.reported
+                    ? paypalMePaymentURL(payment.paypalHandle, payment.amount)
+                    : null;
                 const undo = actions.find((a) => a.startsWith('undo_'));
                 const primary = actions.filter((a) => !a.startsWith('undo_'));
                 const last = status.history.at(-1);
@@ -259,6 +274,27 @@ export function PersonalSettlementsScreen() {
                         {euro.format(payment.amount)}
                       </AppText>
                     </View>
+                    {paypalURL ? (
+                      <AppButton
+                        title="Mit PayPal bezahlen"
+                        onPress={async () => {
+                          setPaypalErrorId(undefined);
+                          try {
+                            if (Platform.OS === 'web')
+                              window.location.assign(paypalURL);
+                            else await Linking.openURL(paypalURL);
+                          } catch {
+                            setPaypalErrorId(payment.id);
+                          }
+                        }}
+                      />
+                    ) : null}
+                    {paypalErrorId === payment.id ? (
+                      <AppText accessibilityRole="alert" style={styles.hint}>
+                        PayPal konnte nicht geöffnet werden. Bitte versuche es
+                        erneut.
+                      </AppText>
+                    ) : null}
                     {primary.map((action) => (
                       <AppButton
                         key={action}
