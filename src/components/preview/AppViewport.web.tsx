@@ -27,6 +27,8 @@ export function AppViewport({ children }: { children: ReactNode }) {
       !window.matchMedia('(pointer: coarse)').matches,
   );
   if (!preview) return <>{children}</>;
+  // The size toolbar is a development aid; published builds only show the frame.
+  const tools = __DEV__;
 
   const preset = phonePresets[device];
   const scale = originalSize
@@ -44,54 +46,56 @@ export function AppViewport({ children }: { children: ReactNode }) {
         overflow: originalSize ? 'auto' : 'hidden',
       }}
     >
-      <header style={styles.toolbar}>
-        <div style={styles.caption}>
-          <strong>Handyvorschau</strong>
-          <span>
-            {preset.width} × {preset.height}
-          </span>
-        </div>
-        <div role="group" aria-label="Handygröße" style={styles.controls}>
-          {phonePresets.map((item, index) => (
+      {tools ? (
+        <header style={styles.toolbar}>
+          <div style={styles.caption}>
+            <strong>Handyvorschau</strong>
+            <span>
+              {preset.width} × {preset.height}
+            </span>
+          </div>
+          <div role="group" aria-label="Handygröße" style={styles.controls}>
+            {phonePresets.map((item, index) => (
+              <button
+                key={item.label}
+                type="button"
+                aria-pressed={device === index}
+                onClick={() => setDevice(index)}
+                style={{
+                  ...styles.button,
+                  ...(device === index ? styles.active : {}),
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div style={styles.controls}>
             <button
-              key={item.label}
               type="button"
-              aria-pressed={device === index}
-              onClick={() => setDevice(index)}
-              style={{
-                ...styles.button,
-                ...(device === index ? styles.active : {}),
-              }}
+              aria-pressed={frame}
+              onClick={() => setFrame(!frame)}
+              style={styles.button}
             >
-              {item.label}
+              {frame ? 'Rahmen ausblenden' : 'Rahmen anzeigen'}
             </button>
-          ))}
-        </div>
-        <div style={styles.controls}>
-          <button
-            type="button"
-            aria-pressed={frame}
-            onClick={() => setFrame(!frame)}
-            style={styles.button}
-          >
-            {frame ? 'Rahmen ausblenden' : 'Rahmen anzeigen'}
-          </button>
-          <button
-            type="button"
-            aria-pressed={originalSize}
-            onClick={() => setOriginalSize(!originalSize)}
-            style={styles.button}
-          >
-            {originalSize ? 'An Fenster anpassen' : 'Originalgröße'}
-          </button>
-          <a
-            href={fullScreen.href}
-            style={{ ...styles.button, ...styles.link }}
-          >
-            Vollbild
-          </a>
-        </div>
-      </header>
+            <button
+              type="button"
+              aria-pressed={originalSize}
+              onClick={() => setOriginalSize(!originalSize)}
+              style={styles.button}
+            >
+              {originalSize ? 'An Fenster anpassen' : 'Originalgröße'}
+            </button>
+            <a
+              href={fullScreen.href}
+              style={{ ...styles.button, ...styles.link }}
+            >
+              Vollbild
+            </a>
+          </div>
+        </header>
+      ) : null}
       <div style={{ ...styles.stage, minHeight: (preset.height + 20) * scale }}>
         <div
           style={{
@@ -113,7 +117,11 @@ export function AppViewport({ children }: { children: ReactNode }) {
             }}
           >
             <iframe
-              title="Stammtischrechner – Handyvorschau"
+              title={
+                tools
+                  ? 'Stammtischrechner – Handyvorschau'
+                  : 'Stammtischrechner'
+              }
               src={source}
               style={{
                 width: preset.width,
@@ -127,9 +135,11 @@ export function AppViewport({ children }: { children: ReactNode }) {
           </div>
         </div>
       </div>
-      <p style={styles.hint}>
-        Web-App im Handyformat · Änderungen werden automatisch aktualisiert
-      </p>
+      {tools ? (
+        <p style={styles.hint}>
+          Web-App im Handyformat · Änderungen werden automatisch aktualisiert
+        </p>
+      ) : null}
     </main>
   );
 }

@@ -32,3 +32,7 @@ Die Seiten sind danach unter kurzen Adressen erreichbar; `.html`-Adressen leiten
 Live-Adresse: https://stammtischrechner.simon-loessl.workers.dev (Worker `stammtischrechner`, umbenannt am 29.11.2026). Eine eigene Domain lässt sich unter **Domains & Routes** ergänzen.
 
 Lokal testen: `npx wrangler dev`, dann http://localhost:8787 öffnen.
+
+## Web-Version der App
+
+Die App selbst läuft als zweiter Worker `stammtischrechner-web` (Konfiguration `wrangler.web.jsonc`) unter https://stammtischrechner-web.simon-loessl.workers.dev. `npm run deploy:web` exportiert die Web-Version mit den EAS-Variablen der Umgebung `production` nach `dist-web/` und lädt sie hoch. Sicherheits-Header stehen in `public/_headers`; `frame-ancestors 'self'` ist nötig, weil die Desktop-Handyvorschau die App in einem iframe derselben Herkunft lädt.

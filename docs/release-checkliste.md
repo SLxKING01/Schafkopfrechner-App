@@ -22,7 +22,9 @@ Stand: 18.11.2026. Code-Änderungen liegen in PR #45 (`claude/admiring-einstein-
 - [x] Meldungen: Mail an stammtischrechner@gmail.com über Edge Function `report-notify`, Bearbeitung durch den Betreiber binnen 24 h
 
 ## Expo / EAS
-- [ ] Umgebungsvariablen für `production`: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_IMPRINT_URL`
+- [x] Umgebungsvariablen für `production` in EAS gesetzt (30.11.2026): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_IMPRINT_URL`; `eas.json` nutzt im Profil `production` die Umgebung `production`
+- [x] Web-Version live unter https://stammtischrechner-web.simon-loessl.workers.dev (Worker `stammtischrechner-web`, `npm run deploy:web` baut mit denselben EAS-Variablen)
+- [x] Supabase: Site URL = Web-Version, Redirect-URL `https://stammtischrechner-web.simon-loessl.workers.dev/**` für den Passwort-Reset im Web
 - [ ] Ersten Android-Build mit neuem Signierschlüssel erzeugen
 
 ## Stores
@@ -33,5 +35,5 @@ Stand: 18.11.2026. Code-Änderungen liegen in PR #45 (`claude/admiring-einstein-
 - [ ] TestFlight; Google: geschlossener Test mit 12 Testern über 14 Tage
 
 ## Test und Merge
-- [ ] Production-Build auf Geräten: Konto löschen mit Foto, Melden, Zahlungen/PayPal.Me, Passwort-Reset, Widget, Icon und Splash
+- [ ] Production-Build auf Geräten: Konto löschen mit Foto, Melden, Zahlungen/PayPal.Me, Passwort-Reset (App und Web), Icon und Splash (Widget erst nach Version 1.0, #20)
 - [ ] PR #45 mergen
