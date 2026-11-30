@@ -18,7 +18,9 @@
     "test:database": "node scripts/verify-shared-database.cjs",
     "test:watch": "jest --watch",
     "postinstall": "patch-package",
-    "check:legal": "node scripts/check-legal-site.cjs"
+    "check:legal": "node scripts/check-legal-site.cjs",
+    "build:web": "npx --yes eas-cli env:exec production \"expo export --platform web --output-dir dist-web\"",
+    "deploy:web": "npm run build:web && npx --yes wrangler deploy --config wrangler.web.jsonc"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
