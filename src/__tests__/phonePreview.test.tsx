@@ -94,6 +94,26 @@ it('keeps dialogs inside the iframe viewport and preserves the app document when
   expect(view.root.findByType('iframe').props.src).toBe(source);
   await act(async () => view.unmount());
 });
+it('shows only the phone frame without the size toolbar in published builds', async () => {
+  const dev = (globalThis as { __DEV__?: boolean }).__DEV__;
+  (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+  try {
+    let view: ReturnType<typeof renderer.create>;
+    await act(async () => {
+      view = renderer.create(
+        <AppViewport>
+          <span>App content</span>
+        </AppViewport>,
+      );
+    });
+    expect(view!.root.findAllByType('iframe')).toHaveLength(1);
+    expect(view!.root.findAllByType('button')).toHaveLength(0);
+    expect(view!.root.findAllByType('p')).toHaveLength(0);
+    await act(async () => view!.unmount());
+  } finally {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = dev;
+  }
+});
 it.each(['embedded', 'full-screen', 'touch'])(
   'renders the real app directly in %s mode',
   async (mode) => {
