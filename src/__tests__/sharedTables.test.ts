@@ -157,6 +157,63 @@ it('shares games and tariffs across two independent accounts without transferrin
     remote.version,
   );
 });
+it('opens a shared table over its stale pre-sharing copy restored from the cloud backup', async () => {
+  const rufspiel: CreateRoundPayload = {
+    winnerId: 'a',
+    winnerIds: ['a', 'b'],
+    loserIds: ['c', 'd'],
+    amount: 0.4,
+    gameType: 'rufspiel',
+    tariffOptions: { ...emptyTariffOptions },
+  };
+  expect(useGameStore.getState().addRound(rufspiel)).toBe(true);
+  const beforeSharing = clone(sharedSnapshot()!);
+  await publishSharedTable();
+  expect(useGameStore.getState().addRound(rufspiel)).toBe(true);
+  await syncSharedTable();
+  expect(remote.payload.rounds).toHaveLength(2);
+  // A reinstall restores the personal backup, taken before the table was shared.
+  clearTable();
+  useGameStore.setState(clone(beforeSharing));
+  await refreshSharedTables();
+  expect(useGameStore.getState().currentTable?.shared).toBeUndefined();
+
+  await openSharedTable(remote.id);
+
+  const state = useGameStore.getState();
+  expect(state.rounds).toHaveLength(2);
+  expect(state.activeGame).toBe(true);
+  expect(state.currentTable!.shared).toMatchObject({
+    userId: 'phone-a',
+    version: remote.version,
+  });
+  expect(validGameSnapshot(sharedSnapshot())).toBe(true);
+});
+
+it('keeps an unshared local copy whose rounds are missing from the shared table', async () => {
+  await publishSharedTable();
+  const shared = clone(sharedSnapshot()!);
+  const { shared: _binding, ...unbound } =
+    useGameStore.getState().currentTable!;
+  useGameStore.setState({ ...shared, currentTable: unbound });
+  expect(
+    useGameStore.getState().addRound({
+      winnerId: 'a',
+      winnerIds: ['a', 'b'],
+      loserIds: ['c', 'd'],
+      amount: 0.4,
+      gameType: 'rufspiel',
+      tariffOptions: { ...emptyTariffOptions },
+    }),
+  ).toBe(true);
+  const local = clone(sharedSnapshot());
+
+  await expect(openSharedTable(remote.id)).rejects.toThrow(
+    'Runden dieses Tisches, die im gemeinsamen Tisch fehlen',
+  );
+  expect(sharedSnapshot()).toEqual(local);
+});
+
 it('preserves unsent local changes on conflict, then backs them up before loading the shared state', async () => {
   await publishSharedTable();
   useGameStore.getState().setTurboRamsch(true);

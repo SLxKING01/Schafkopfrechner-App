@@ -247,7 +247,13 @@ export async function openSharedTable(tableId: string) {
     state.currentTable.shared?.userId === actor
   )
     return;
+  // A restored cloud backup can hold this very table from before it was shared.
+  // That unbound copy may only be replaced once the shared state is known to contain it.
+  const staleCopy =
+    state.currentTable?.id === tableId &&
+    state.currentTable.shared?.userId !== actor;
   if (
+    !staleCopy &&
     state.currentTable &&
     state.activeGame &&
     (!state.currentTable.shared ||
@@ -258,6 +264,16 @@ export async function openSharedTable(tableId: string) {
     );
   const before = fingerprint(sharedSnapshot());
   const remote = await command('read', { p_table_id: tableId });
+  if (
+    staleCopy &&
+    state.activeGame &&
+    !state.rounds.every((round) =>
+      remote.payload.rounds.some((shared) => shared.id === round.id),
+    )
+  )
+    throw new Error(
+      'Auf diesem Gerät gibt es Runden dieses Tisches, die im gemeinsamen Tisch fehlen. Lokale Daten bleiben erhalten.',
+    );
   if (
     useAuthStore.getState().user?.id !== actor ||
     fingerprint(sharedSnapshot()) !== before
