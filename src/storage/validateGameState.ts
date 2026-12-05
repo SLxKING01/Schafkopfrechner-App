@@ -500,6 +500,17 @@ export function validateStoredValue(key: string, value: unknown): boolean {
       validCloudSnapshot(value.local) &&
       validCloudSnapshot(value.remote)
     );
+  if (key.startsWith('schafkopfrechner-account-stash:'))
+    return (
+      record(value) &&
+      value.schemaVersion === 1 &&
+      text(value.ownerId) &&
+      key === `schafkopfrechner-account-stash:${value.ownerId}` &&
+      (value.cloudVersion === null ||
+        Number.isSafeInteger(value.cloudVersion)) &&
+      (value.cloudBaseline === null || text(value.cloudBaseline)) &&
+      validCloudSnapshot(value.snapshot)
+    );
   if (key === 'schafkopfrechner-sync-restore')
     return (
       record(value) &&
