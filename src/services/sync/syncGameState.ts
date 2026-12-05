@@ -26,6 +26,7 @@ import {
   archiveFinishedGameDay,
   mergeGameDayArchives,
 } from '../../utils/gameDayArchive';
+import { resetLocalGameData, RESTORE_KEY } from './resetLocalGameData';
 
 export type CloudGameState = {
   schemaVersion: 1;
@@ -80,7 +81,7 @@ export function fingerprint(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function hasLocalData(state: CloudGameState) {
+export function hasLocalData(state: CloudGameState) {
   return Boolean(
     state.archivedGameDays?.length ||
     state.currentTable ||
@@ -91,6 +92,22 @@ function hasLocalData(state: CloudGameState) {
     state.settlements.length ||
     state.matchDays.length > 1 ||
     state.matchDays.some((day) => day.name !== 'Heute' || day.isClosed),
+  );
+}
+
+/**
+ * Whether everything this device holds for `owner` is already in the cloud
+ * backup, so it may be removed locally without losing anything. Shared tables
+ * live on the server; while one is open the backup pauses and `isOffline`
+ * still marks personal changes that have not been uploaded.
+ */
+export function localDataBackedUp(owner: string) {
+  const state = useGameStore.getState();
+  const local = captureGameState();
+  if (!hasLocalData(local)) return true;
+  if (state.cloudOwnerId !== owner || state.isOffline) return false;
+  return (
+    !!state.currentTable?.shared || fingerprint(local) === state.cloudBaseline
   );
 }
 
@@ -145,7 +162,6 @@ type RestoreJournal = {
   remoteBaseline: string;
   updatedAt: string;
 };
-const RESTORE_KEY = 'schafkopfrechner-sync-restore';
 async function persistConfirmed(key: string, value: unknown) {
   await reliableStorage.setItem(key, JSON.stringify(value));
   if (!(await reliableStorage.confirmWrite(key)))
@@ -417,12 +433,18 @@ async function synchronize(): Promise<void> {
   }
   store.setState({ syncing: true, syncError: null });
   try {
-    const { cloudOwnerId, cloudVersion, cloudBaseline } = store.getState();
-    if (cloudOwnerId && cloudOwnerId !== owner) {
-      throw new Error(
-        'Diese lokalen Spieldaten gehoeren zu einem anderen Konto. Bitte mit diesem Konto anmelden.',
-      );
+    const foreign = store.getState().cloudOwnerId;
+    if (foreign && foreign !== owner) {
+      // Data of the previous account that is safe in its own backup is not
+      // shown to this account; unsaved data stays until that account syncs it.
+      if (!localDataBackedUp(foreign))
+        throw new Error(
+          'Auf diesem Gerät liegen noch nicht gesicherte Spieldaten eines anderen Kontos. Bitte mit diesem Konto anmelden und synchronisieren.',
+        );
+      await resetLocalGameData();
+      if (!stillSameUser()) return;
     }
+    const { cloudOwnerId, cloudVersion, cloudBaseline } = store.getState();
     const { data: remote, error } = await supabase
       .from('game_states')
       .select('payload, version, updated_at')
@@ -470,7 +492,7 @@ async function synchronize(): Promise<void> {
           updatedAt: remote.updated_at,
         });
         throw new Error(
-          'Synchronisierungskonflikt: Lokal und in der Cloud liegen unterschiedliche Aenderungen vor. Keine Daten wurden ueberschrieben.',
+          'Synchronisierungskonflikt: Lokal und in der Cloud liegen unterschiedliche Änderungen vor. Keine Daten wurden überschrieben.',
         );
       }
     } else if (cloudVersion !== null) {
@@ -490,7 +512,7 @@ async function synchronize(): Promise<void> {
     if (saveError) throw saveError;
     if (!stillSameUser()) return;
     const row = saved?.[0];
-    if (!row) throw new Error('Die Cloud hat das Speichern nicht bestaetigt.');
+    if (!row) throw new Error('Die Cloud hat das Speichern nicht bestätigt.');
     store.setState({
       cloudOwnerId: owner,
       cloudVersion: row.version,

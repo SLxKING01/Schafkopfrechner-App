@@ -117,21 +117,19 @@ export function useCloudSync(ready: boolean) {
           await useGameStore.getState().syncNow();
         failures = 0;
         // Clear this loop's own message once a round trip succeeds again.
-        const after = useGameStore.getState();
-        if (after.syncError === SYNC_FAILED)
-          useGameStore.setState(
-            after.currentTable?.shared
-              ? { syncError: null, isOffline: false }
-              : { syncError: null },
-          );
+        if (useGameStore.getState().syncError === SYNC_FAILED)
+          useGameStore.setState({ syncError: null });
       })()
         .catch(() => {
           failures += 1;
           if (useAuthStore.getState().user?.id !== userId) return;
-          useGameStore.setState({
-            isOffline: true,
-            syncError: SYNC_FAILED,
-          });
+          // isOffline marks unsent personal changes; a failed shared-table
+          // round trip says nothing about those.
+          useGameStore.setState(
+            useGameStore.getState().currentTable?.shared
+              ? { syncError: SYNC_FAILED }
+              : { isOffline: true, syncError: SYNC_FAILED },
+          );
         })
         .finally(schedule);
     };

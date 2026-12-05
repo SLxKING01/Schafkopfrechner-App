@@ -352,11 +352,41 @@ it('refuses to overwrite independently changed cloud data', async () => {
 });
 
 it('never uploads data to another account or while signed out', async () => {
-  useGameStore.setState({ cloudOwnerId: 'different-owner' });
+  usePlayerStore.setState({ players: [{ id: 'p', name: 'Fremd' }] });
+  useGameStore.setState({ cloudOwnerId: 'different-owner', isOffline: true });
   await syncGameState();
   expect(mockRead).not.toHaveBeenCalled();
+  expect(useGameStore.getState().syncError).toContain('anderen Kontos');
+  expect(usePlayerStore.getState().players).toHaveLength(1);
   useAuthStore.setState({ user: null });
   await syncGameState();
+  expect(mockRpc).not.toHaveBeenCalled();
+});
+
+it('hides backed-up data of the previous account and loads the own backup', async () => {
+  usePlayerStore.setState({ players: [{ id: 'p', name: 'Fremd' }] });
+  useGameStore.setState({
+    cloudOwnerId: 'different-owner',
+    cloudVersion: 3,
+    cloudBaseline: fingerprint(captureGameState()),
+  });
+  const own = {
+    ...captureGameState(),
+    savedPlayers: [{ id: 'own', name: 'Eigen' }],
+  };
+  mockRead.mockResolvedValue({
+    data: { payload: own, version: 5, updated_at: '2026-12-05T10:00:00Z' },
+    error: null,
+  });
+  await syncGameState();
+  expect(usePlayerStore.getState().players).toEqual([
+    { id: 'own', name: 'Eigen' },
+  ]);
+  expect(useGameStore.getState()).toMatchObject({
+    cloudOwnerId: user.id,
+    cloudVersion: 5,
+    syncError: null,
+  });
   expect(mockRpc).not.toHaveBeenCalled();
 });
 
