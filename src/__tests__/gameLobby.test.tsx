@@ -284,11 +284,8 @@ it('opens an archived evening alongside a new table and updates only its payment
       />,
     );
   });
-  expect(detail.root.findByType(MatchHistoryCard).props).toMatchObject({
-    winner: 'Anna',
-    losers: 'Max',
-    amount: '12,30 €',
-  });
+  // A closed evening shows only its payments, no game list to edit.
+  expect(detail.root.findAllByType(MatchHistoryCard)).toHaveLength(0);
   expect(detail.root.findByType(SettlementCard).props).toMatchObject({
     from: 'Max',
     to: 'Anna',
