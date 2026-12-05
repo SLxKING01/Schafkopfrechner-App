@@ -22,7 +22,7 @@ export function FriendChip({
   isSelected,
   onPress,
 }: FriendChipProps) {
-  const actionLabel = isSelected ? 'entfernen' : 'hinzufuegen';
+  const actionLabel = isSelected ? 'entfernen' : 'hinzufügen';
 
   return (
     <Pressable
