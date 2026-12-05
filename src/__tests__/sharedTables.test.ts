@@ -344,11 +344,90 @@ it('ignores responses after an account switch', async () => {
   await syncSharedTable();
   expect(useGameStore.getState().currentTable!.name).toBe('Gemeinsamer Tisch');
 });
-it('does not overwrite an active local table when opening another table', async () => {
-  await expect(openSharedTable('other-table')).rejects.toThrow(
-    'aktuelle Tisch',
+it('parks an active local table with its rounds when opening another table', async () => {
+  expect(
+    useGameStore.getState().addRound({
+      winnerId: 'a',
+      winnerIds: ['a', 'b'],
+      loserIds: ['c', 'd'],
+      amount: 0.4,
+      gameType: 'rufspiel',
+      tariffOptions: { ...emptyTariffOptions },
+    }),
+  ).toBe(true);
+  const local = clone(useGameStore.getState().currentTable!);
+  const localRounds = clone(useGameStore.getState().rounds);
+  // Another device shares a second table; this device has never opened it.
+  expect(
+    useGameStore.getState().createTable(
+      'Anderer Tisch',
+      ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, isLocal: true })),
+    ),
+  ).toBe(true);
+  await publishSharedTable();
+  const otherId = remote.id;
+  expect(useGameStore.getState().resumeTable(local.id)).toBe(true);
+  useGameStore.setState((state) => ({
+    archivedGameDays: state.archivedGameDays.filter(
+      (day) => day.table.id !== otherId,
+    ),
+  }));
+
+  await openSharedTable(otherId);
+  const opened = useGameStore.getState();
+  expect(opened.currentTable).toMatchObject({
+    id: otherId,
+    shared: { userId: 'phone-a' },
+  });
+  expect(opened.activeGame).toBe(true);
+  const parked = opened.archivedGameDays.find(
+    (day) => day.table.id === local.id,
   );
-  expect(mockRpc).not.toHaveBeenCalled();
+  expect(parked?.table.isActive).toBe(true);
+  expect(parked?.rounds).toEqual(localRounds);
+
+  // Going back parks the shared table in turn, with its binding for syncing.
+  expect(useGameStore.getState().resumeTable(local.id)).toBe(true);
+  const resumed = useGameStore.getState();
+  expect(resumed.currentTable?.id).toBe(local.id);
+  expect(resumed.rounds).toEqual(localRounds);
+  expect(
+    resumed.archivedGameDays.find((day) => day.table.id === otherId)?.table
+      .shared?.userId,
+  ).toBe('phone-a');
+
+  // Opening the parked shared table again resumes it instead of copying it.
+  mockRpc.mockClear();
+  await openSharedTable(otherId);
+  const reopened = useGameStore.getState();
+  expect(reopened.currentTable?.id).toBe(otherId);
+  expect(
+    reopened.archivedGameDays.filter((day) => day.table.id === otherId),
+  ).toHaveLength(0);
+  expect(
+    reopened.archivedGameDays.find((day) => day.table.id === local.id)?.rounds,
+  ).toEqual(localRounds);
+});
+
+it('limits a device to five running tables', () => {
+  const players = ['a', 'b', 'c', 'd'].map((id) => ({
+    id,
+    name: id,
+    isLocal: true,
+  }));
+  for (let table = 2; table <= 5; table++)
+    expect(useGameStore.getState().createTable(`Tisch ${table}`, players)).toBe(
+      true,
+    );
+  expect(useGameStore.getState().createTable('Tisch 6', players)).toBe(false);
+  expect(
+    useGameStore
+      .getState()
+      .archivedGameDays.filter((day) => day.table.isActive),
+  ).toHaveLength(4);
+  // Finishing one evening frees a place again.
+  expect(useGameStore.getState().finishGameDay()).toBe(true);
+  expect(useGameStore.getState().createTable('Tisch 6', players)).toBe(true);
 });
 
 it('uploads a closed shared table even after the next local table has started', async () => {

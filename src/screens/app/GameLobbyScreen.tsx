@@ -64,6 +64,12 @@ import { authControlSizes, authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
 import { isStockBooking } from '../../utils/accounting';
 import {
+  canStartAnotherTable,
+  isParkedRunningTable,
+  RUNNING_TABLE_LIMIT_MESSAGE,
+  runningTableIds,
+} from '../../utils/runningTables';
+import {
   areTableOrderIdsEqual,
   sanitizeTableOrderIds,
 } from '../../utils/tableOrder';
@@ -255,14 +261,16 @@ export function GameLobbyScreen() {
       : [];
 
     const archivedTables: TablePreview[] = archivedGameDays.map((day) => {
-      const openPayments = day.settlements.filter(
-        (payment) => !payment.isPaid,
-      ).length;
+      // A parked running table has only provisional balances, no payments yet.
+      const openPayments = day.table.isActive
+        ? 0
+        : day.settlements.filter((payment) => !payment.isPaid).length;
+      const games = day.rounds.filter((round) => !isStockBooking(round)).length;
       return {
         id: day.table.id,
         name: day.table.name,
         players: day.players.map((player) => player.name).join(' · '),
-        lastPlayed: `${day.rounds.filter((round) => !isStockBooking(round)).length} Spiele · ${day.table.isActive ? 'Läuft' : openPayments > 0 ? `${openPayments} Zahlungen offen` : 'Abgerechnet'}`,
+        lastPlayed: `${games} ${games === 1 ? 'Spiel' : 'Spiele'} · ${day.table.isActive ? 'Läuft' : openPayments > 0 ? `${openPayments} ${openPayments === 1 ? 'Zahlung' : 'Zahlungen'} offen` : 'Abgerechnet'}`,
         suit: 'schelle',
         isCurrent: false,
         hasOpenPayments: openPayments > 0,
@@ -306,6 +314,15 @@ export function GameLobbyScreen() {
     }
   }, [safeTableOrderIds, setPersistedTableOrderIds, tableOrderIds]);
 
+  const runningIds = useMemo(
+    () =>
+      runningTableIds(
+        { activeGame, archivedGameDays, currentTable },
+        remoteTables,
+      ),
+    [activeGame, archivedGameDays, currentTable, remoteTables],
+  );
+
   const visibleTables = useMemo(() => {
     return baseTables
       .map((table) => ({
@@ -317,6 +334,7 @@ export function GameLobbyScreen() {
       .filter(
         (table) =>
           (table.isCurrent && activeGame) ||
+          runningIds.has(table.id) ||
           table.hasOpenPayments ||
           !removedTableIds?.includes(table.id),
       )
@@ -333,6 +351,7 @@ export function GameLobbyScreen() {
     favoriteTableIds,
     removedTableIds,
     renamedTables,
+    runningIds,
     safeTableOrderIds,
   ]);
 
@@ -400,16 +419,18 @@ export function GameLobbyScreen() {
         );
         return;
       }
-      if (activeGame) {
-        appAlert(
-          'Es läuft bereits ein Tisch',
-          'Schließe den laufenden Tisch zuerst ab. Danach kannst du diesen Tisch als Vorlage für einen neuen nutzen.',
-        );
+      if (
+        !canStartAnotherTable(
+          { activeGame, archivedGameDays, currentTable },
+          remoteTables,
+        )
+      ) {
+        appAlert('Zu viele laufende Tische', RUNNING_TABLE_LIMIT_MESSAGE);
         return;
       }
       navigation.navigate('CreateTable', { templateTableId: table.id });
     },
-    [activeGame, archivedGameDays, currentTable?.id, navigation],
+    [activeGame, archivedGameDays, currentTable, navigation, remoteTables],
   );
 
   const leaveTable = useCallback(
@@ -418,7 +439,11 @@ export function GameLobbyScreen() {
         (candidate) => candidate.id === table.id,
       );
       const shared = !!userId && !!remote?.ownerId && remote.ownerId !== userId;
-      const running = activeGame && table.id === currentTable?.id;
+      const running =
+        (activeGame && table.id === currentTable?.id) ||
+        archivedGameDays.some(
+          (day) => day.table.id === table.id && isParkedRunningTable(day),
+        );
       if (!shared && (running || table.hasOpenPayments)) {
         appAlert(
           'Noch nicht verlassen',
@@ -431,7 +456,7 @@ export function GameLobbyScreen() {
       setLeaveError('');
       setLeaveTableCandidate(table);
     },
-    [activeGame, currentTable?.id, remoteTables, userId],
+    [activeGame, archivedGameDays, currentTable?.id, remoteTables, userId],
   );
 
   const toggleFavoriteTable = useCallback((table: TablePreview) => {

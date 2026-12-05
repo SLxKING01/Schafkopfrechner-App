@@ -2,12 +2,19 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import type { AppStackParamList } from '../navigation/types';
+import { useGameStore } from '../store/gameStore';
 import type { OverviewTarget } from '../utils/gameOverview';
 import type { StatisticsRound, StatisticsTable } from '../utils/statistics';
 
 export function useOverviewNavigation() {
   const navigation =
     useNavigation<NativeStackNavigationProp<AppStackParamList>>();
+  // Opening a parked table parks the open one in its place.
+  const resume = (tableId: string, roundId?: string) => {
+    if (useGameStore.getState().resumeTable(tableId))
+      navigation.navigate('ActiveGame', roundId ? { roundId } : undefined);
+    else navigation.navigate('AppTabs', { screen: 'GameLobby' });
+  };
   return {
     openProfile: () => navigation.navigate('AppTabs', { screen: 'Profile' }),
     openTableStatistics: (tableKey: string) =>
@@ -15,6 +22,8 @@ export function useOverviewNavigation() {
     openStatisticsRound: (table: StatisticsTable, round: StatisticsRound) => {
       if (table.target.kind === 'active')
         navigation.navigate('ActiveGame', { roundId: round.id });
+      else if (table.target.kind === 'running')
+        resume(table.target.tableId, round.id);
       else if (table.target.kind === 'archive')
         navigation.navigate('Settlement', {
           tableId: table.target.tableId,
@@ -27,6 +36,7 @@ export function useOverviewNavigation() {
     },
     openTarget: (target: OverviewTarget) => {
       if (target.kind === 'active') navigation.navigate('ActiveGame');
+      else if (target.kind === 'running') resume(target.tableId);
       else if (target.kind === 'archive')
         navigation.navigate('Settlement', { tableId: target.tableId });
       else

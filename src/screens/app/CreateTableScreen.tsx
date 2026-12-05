@@ -35,6 +35,7 @@ import { useFriendProfiles } from '../../hooks/useFriendProfiles';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import type { AppStackScreenProps } from '../../navigation/types';
 import { createLocalPlayer } from '../../services/game/addPlayer';
+import { useSharedTableStatus } from '../../services/shared/sharedTables';
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
 import { authColors as c, authTextStyles } from '../../theme';
@@ -43,6 +44,12 @@ import { authControlSizes, authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
 import type { Player, TableSettings } from '../../types/game';
 import type { AnimalAvatarId, FriendProfile } from '../../types/profile';
+import {
+  canStartAnotherTable,
+  MAX_RUNNING_TABLES,
+  RUNNING_TABLE_LIMIT_MESSAGE,
+  runningTableIds,
+} from '../../utils/runningTables';
 
 type CreateTableScreenProps = AppStackScreenProps<'CreateTable'>;
 
@@ -101,7 +108,21 @@ export function CreateTableScreen({
   const insets = useSafeAreaInsets();
   const playerInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const user = useAuthStore((state) => state.user);
+  const currentTable = useGameStore((state) => state.currentTable);
   const activeGame = useGameStore((state) => state.activeGame);
+  const archivedGameDays = useGameStore((state) => state.archivedGameDays);
+  const sharedTables = useSharedTableStatus((state) =>
+    state.tablesUserId === user?.id ? state.tables : null,
+  );
+  const runningCount = useMemo(
+    () =>
+      runningTableIds(
+        { currentTable, activeGame, archivedGameDays },
+        sharedTables ?? [],
+      ).size,
+    [activeGame, archivedGameDays, currentTable, sharedTables],
+  );
+  const limitReached = runningCount >= MAX_RUNNING_TABLES;
   const { profile, displayName } = useOwnProfile();
   const { accounts, error: friendsError } = useFriendProfiles();
   const userId = user?.id;
@@ -162,7 +183,7 @@ export function CreateTableScreen({
   const hasReachedMaxPlayers = players.length >= maxPlayers;
   const canAddPlayer = playerName.trim().length > 0 && !hasReachedMaxPlayers;
   const canCreateTable =
-    !activeGame && tableName.trim().length > 0 && players.length >= 2;
+    !limitReached && tableName.trim().length > 0 && players.length >= 2;
   const selectedFriendIds = useMemo(
     () =>
       players
@@ -226,8 +247,8 @@ export function CreateTableScreen({
     );
     if (!didCreate) {
       setError(
-        useGameStore.getState().activeGame
-          ? 'Es läuft bereits ein Tisch. Schließe ihn zuerst ab.'
+        !canStartAnotherTable(useGameStore.getState(), sharedTables ?? [])
+          ? RUNNING_TABLE_LIMIT_MESSAGE
           : 'Bitte gib einen Tischnamen ein und setze mindestens zwei Spieler an den Tisch.',
       );
       return;
@@ -275,11 +296,8 @@ export function CreateTableScreen({
             }
           />
 
-          {activeGame ? (
-            <Notice tone="info">
-              Es läuft bereits ein Tisch. Schließe ihn zuerst ab, bevor du einen
-              neuen startest.
-            </Notice>
+          {limitReached ? (
+            <Notice tone="info">{RUNNING_TABLE_LIMIT_MESSAGE}</Notice>
           ) : null}
 
           <Animated.View entering={formEntering} style={styles.card}>
@@ -409,9 +427,11 @@ export function CreateTableScreen({
             />
           </Animated.View>
 
-          {!activeGame ? (
+          {!limitReached ? (
             <AppText style={styles.hint}>
-              Es kann immer nur ein Tisch gleichzeitig laufen.
+              {activeGame
+                ? `Der laufende Tisch bleibt unter „Tische“ erhalten. Bis zu ${MAX_RUNNING_TABLES} Tische können gleichzeitig laufen.`
+                : `Bis zu ${MAX_RUNNING_TABLES} Tische können gleichzeitig laufen.`}
             </AppText>
           ) : null}
         </ScrollView>

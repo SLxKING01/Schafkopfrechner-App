@@ -209,20 +209,22 @@ export function ProfileScreen() {
         ) : null}
         {userId ? (
           <View style={[styles.profileHeader, { borderColor: accentColor }]}>
-            <View
-              style={[styles.avatarGlow, { backgroundColor: accentColor }]}
-            />
-            <Pressable
-              accessibilityLabel="Profil bearbeiten"
-              accessibilityRole="button"
-              onPress={openProfileEditor}
-              style={({ pressed }) => [
-                styles.avatarButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              <ProfileAvatar profile={profile} size={64} />
-            </Pressable>
+            <View style={styles.avatarWrap}>
+              <View
+                style={[styles.avatarGlow, { backgroundColor: accentColor }]}
+              />
+              <Pressable
+                accessibilityLabel="Profil bearbeiten"
+                accessibilityRole="button"
+                onPress={openProfileEditor}
+                style={({ pressed }) => [
+                  styles.avatarButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <ProfileAvatar profile={profile} size={64} />
+              </Pressable>
+            </View>
             <View style={styles.profileCopy}>
               <Text numberOfLines={1} style={styles.name}>
                 {username}
@@ -379,13 +381,21 @@ const styles = StyleSheet.create({
   avatarButton: {
     borderRadius: authRadius.pill,
   },
+  // The glow is centred on the 64px avatar itself, not on the card, so it
+  // stays concentric whatever the card's padding or height.
+  avatarWrap: {
+    alignItems: 'center',
+    height: 64,
+    justifyContent: 'center',
+    width: 64,
+  },
   avatarGlow: {
     borderRadius: authRadius.pill,
     height: 84,
-    left: 10,
+    left: -10,
     opacity: 0.16,
     position: 'absolute',
-    top: 8,
+    top: -10,
     width: 84,
   },
   profileCopy: {

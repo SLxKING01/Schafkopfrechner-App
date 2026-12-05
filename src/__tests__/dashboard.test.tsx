@@ -295,11 +295,12 @@ it('counts unpaid tables rather than transfer rows and offers each table when se
   });
   await act(async () => ui.view.unmount());
 });
-it('offers to continue the running table instead of a blocked new table action', async () => {
+it('offers to continue the running table and still start another one', async () => {
   table();
   const ui = await mountDashboard();
   expect(JSON.stringify(ui.view.toJSON())).toContain('Läuft gerade');
-  expect(ui.button('Neuer Tisch')).toBeUndefined();
+  await ui.press('Neuer Tisch');
+  expect(mockNavigate).toHaveBeenCalledWith('CreateTable');
   await ui.press('Weiterspielen an Echter Tisch');
   expect(mockNavigate).toHaveBeenCalledWith('ActiveGame');
   await ui.press('Alle Tische ansehen');
@@ -308,6 +309,31 @@ it('offers to continue the running table instead of a blocked new table action',
   expect(mockNavigate).toHaveBeenCalledWith('AppTabs', { screen: 'GameLobby' });
   await ui.press('Profil öffnen');
   expect(mockNavigate).toHaveBeenCalledWith('AppTabs', { screen: 'Profile' });
+  await act(async () => ui.view.unmount());
+});
+it('lists parked running tables without counting them as open payments', async () => {
+  const players = ['a', 'b', 'c', 'd'].map((id) => ({
+    id,
+    name: id,
+    isLocal: true,
+  }));
+  useGameStore.getState().createTable('Erster Tisch', players);
+  seedLegacyRound({
+    gameType: 'solo',
+    winnerId: 'a',
+    loserIds: ['b', 'c', 'd'],
+    amount: 1.5,
+  });
+  const first = useGameStore.getState().currentTable!.id;
+  useGameStore.getState().createTable('Zweiter Tisch', players);
+  const ui = await mountDashboard();
+  const text = JSON.stringify(ui.view.toJSON());
+  expect(text).toContain('Läuft gerade');
+  expect(text).not.toContain('Tische noch offen');
+  expect(text).not.toContain('Tisch noch offen');
+  await ui.press('Weiterspielen an Erster Tisch');
+  expect(useGameStore.getState().currentTable?.id).toBe(first);
+  expect(mockNavigate).toHaveBeenCalledWith('ActiveGame', undefined);
   await act(async () => ui.view.unmount());
 });
 it('excludes old guest games without an account link instead of guessing from names', async () => {

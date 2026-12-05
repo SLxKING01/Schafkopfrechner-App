@@ -33,7 +33,12 @@ export function DashboardHeader({ username, onProfile }: DashboardHeaderProps) {
           ]}
         >
           {profile ? (
-            <ProfileAvatar profile={profile} size={48} />
+            // Fill the ring's inner circle exactly: field size minus both
+            // 1px border edges, so the photo neither covers nor misses it.
+            <ProfileAvatar
+              profile={profile}
+              size={authControlSizes.field - 2}
+            />
           ) : (
             <AppText style={styles.avatarText}>
               {username.charAt(0).toUpperCase()}
@@ -53,6 +58,7 @@ const styles = StyleSheet.create({
     borderRadius: authRadius.pill,
     height: authControlSizes.field,
     justifyContent: 'center',
+    overflow: 'hidden',
     width: authControlSizes.field,
   },
   avatarText: {

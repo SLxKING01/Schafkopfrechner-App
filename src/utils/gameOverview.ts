@@ -41,6 +41,8 @@ type OverviewInput = {
 };
 export type OverviewTarget =
   | { kind: 'active' }
+  /** A running table parked on this device while another one is open. */
+  | { kind: 'running'; tableId: string }
   | { kind: 'archive'; tableId: string }
   | { kind: 'legacy'; matchDayId: string };
 export type OverviewRound = {
@@ -178,14 +180,30 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
   }
   let completedTables = 0;
   let activeTarget: OverviewTarget | null = null;
+  const runningTables: {
+    table: GameTable;
+    players: number;
+    rounds: number;
+    target: OverviewTarget;
+  }[] = [];
   for (const [id, day] of days) {
-    const active =
-      day.table.isActive && input.activeGame && input.currentTable?.id === id;
+    const isCurrent = input.currentTable?.id === id;
+    const active = day.table.isActive && input.activeGame && isCurrent;
+    const parked = day.table.isActive && !isCurrent;
     const target: OverviewTarget = active
       ? { kind: 'active' }
-      : { kind: 'archive', tableId: id };
+      : parked
+        ? { kind: 'running', tableId: id }
+        : { kind: 'archive', tableId: id };
     if (active) activeTarget = target;
-    else completedTables++;
+    else if (!parked) completedTables++;
+    if (active || parked)
+      runningTables.push({
+        table: day.table,
+        players: day.players.length,
+        rounds: day.rounds.filter(isPlayedRound).length,
+        target,
+      });
     addRounds(
       `table:${id}`,
       day.table.name,
@@ -195,7 +213,7 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
       'id',
     );
     // During play these are provisional balances, not finalized payment requests.
-    if (active) continue;
+    if (active || parked) continue;
     const names = new Map(
       day.players.map((player) => [player.id, player.name]),
     );
@@ -247,6 +265,13 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
     completedTables,
     activeTarget,
     activeTable: activeTarget ? input.currentTable : null,
+    /** The open table first, then parked ones by name. */
+    runningTables: runningTables.sort(
+      (a, b) =>
+        Number(b.target.kind === 'active') -
+          Number(a.target.kind === 'active') ||
+        a.table.name.localeCompare(b.table.name),
+    ),
     todayRounds: today.length,
     roundValueCents: rounds.reduce(
       (sum, round) => sum + BigInt(round.amountCents),
