@@ -16,6 +16,8 @@ export function useOverviewNavigation() {
     else navigation.navigate('AppTabs', { screen: 'GameLobby' });
   };
   return {
+    /** Back to the start screen with the mode selection. */
+    openModes: () => navigation.popTo('ModeSelect'),
     openProfile: () => navigation.navigate('AppTabs', { screen: 'Profile' }),
     openTableStatistics: (tableKey: string) =>
       navigation.navigate('TableStatistics', { tableKey }),

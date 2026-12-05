@@ -48,6 +48,7 @@ export function DashboardScreen() {
   const players = useGameStore((s) => s.players);
   const {
     openTarget,
+    openModes,
     openProfile,
     openStatistics,
     openTables,
@@ -116,7 +117,11 @@ export function DashboardScreen() {
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
       >
-        <DashboardHeader username={username} onProfile={openProfile} />
+        <DashboardHeader
+          username={username}
+          onProfile={openProfile}
+          onModes={openModes}
+        />
         <View style={s.totals}>
           <DashboardTotals
             balance={personal.summary.balance}
