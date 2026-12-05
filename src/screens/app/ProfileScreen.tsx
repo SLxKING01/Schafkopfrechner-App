@@ -34,6 +34,10 @@ import type {
   AuthStackParamList,
 } from '../../navigation/types';
 import { deleteAccount } from '../../services/auth/deleteAccount';
+import {
+  localDataSafeForSignOut,
+  signOutAccount,
+} from '../../services/auth/signOutAccount';
 import { useAuthStore } from '../../store/authStore';
 import { useFriendsStore } from '../../store/friendsStore';
 import { refreshOwnProfile } from '../../store/profileStore';
@@ -58,12 +62,12 @@ export function ProfileScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const user = useAuthStore((state) => state.user);
-  const signOut = useAuthStore((state) => state.signOut);
   const { profile, displayName: username, loading, error } = useOwnProfile();
   const accentColor = PROFILE_ACCENTS[profile?.accentId ?? 'forestGreen'];
   const email = user?.email ?? 'Nicht gesetzt';
   const userId = user?.id;
   const [deleting, setDeleting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const openProfileEditor = () => navigation.navigate('EditProfile');
   // Guests run inside the auth stack, so Login/Register are reachable by name.
   const openAuth = (screen: 'Login' | 'Register') =>
@@ -76,12 +80,32 @@ export function ProfileScreen() {
     }, [userId]),
   );
 
-  async function handleLogout() {
-    const { error } = await signOut();
+  async function finishLogout() {
+    setSigningOut(true);
+    const { error } = await signOutAccount();
+    setSigningOut(false);
+    if (error) appAlert('Abmelden fehlgeschlagen', error.message);
+  }
 
-    if (error) {
-      appAlert('Abmelden fehlgeschlagen', error.message);
-    }
+  async function handleLogout() {
+    if (signingOut) return;
+    setSigningOut(true);
+    const safe = await localDataSafeForSignOut();
+    setSigningOut(false);
+    if (safe) return finishLogout();
+    // Signing out removes the account's data from this device.
+    appAlert(
+      'Noch nicht gesichert',
+      'Einige Spieldaten sind noch nicht in deiner Cloud-Sicherung, zum Beispiel weil keine Internetverbindung besteht. Beim Abmelden werden sie von diesem Gerät gelöscht.',
+      [
+        { text: 'Angemeldet bleiben', style: 'cancel' },
+        {
+          text: 'Trotzdem abmelden',
+          style: 'destructive',
+          onPress: () => void finishLogout(),
+        },
+      ],
+    );
   }
 
   const newRequests = useFriendsStore((state) =>
@@ -256,7 +280,8 @@ export function ProfileScreen() {
           <>
             <Pressable
               accessibilityRole="button"
-              onPress={handleLogout}
+              onPress={() => void handleLogout()}
+              disabled={signingOut}
               style={({ pressed }) => [
                 styles.logout,
                 pressed && styles.pressed,

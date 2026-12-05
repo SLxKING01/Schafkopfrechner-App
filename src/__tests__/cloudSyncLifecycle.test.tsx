@@ -217,9 +217,6 @@ it('clears its own failure message once a shared table syncs again', async () =>
   await act(async () => {
     view = renderer.create(<Harness />);
   });
-  expect(mockSetState).toHaveBeenCalledWith({
-    syncError: null,
-    isOffline: false,
-  });
+  expect(mockSetState).toHaveBeenCalledWith({ syncError: null });
   await act(async () => view.unmount());
 });

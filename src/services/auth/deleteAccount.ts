@@ -6,11 +6,11 @@ import {
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
 import { useProfileStore } from '../../store/profileStore';
-import { clearGameState } from '../persistence/clearGameState';
 import {
   clearProfileCache,
   removeProfileDraft,
 } from '../profile/profileStorage';
+import { resetLocalGameData } from '../sync/resetLocalGameData';
 
 const PHOTO_BUCKET = 'profile-photos';
 
@@ -51,25 +51,8 @@ async function clearLocalAccountData(actor: string) {
 
   // Local tables that were synced to the deleted account must not stay behind
   // or be uploaded into a later account on this device.
-  if (useGameStore.getState().cloudOwnerId === actor) {
-    useGameStore.setState({
-      games: [],
-      archivedGameDays: [],
-      currentTable: null,
-      players: [],
-      rounds: [],
-      balances: [],
-      settlements: [],
-      activeGame: false,
-      tableOrderIds: [],
-      lastSyncedAt: null,
-      syncError: null,
-      cloudOwnerId: null,
-      cloudVersion: null,
-      cloudBaseline: null,
-    });
-    await clearGameState().catch(() => undefined);
-  }
+  if (useGameStore.getState().cloudOwnerId === actor)
+    await resetLocalGameData();
 }
 
 /**
