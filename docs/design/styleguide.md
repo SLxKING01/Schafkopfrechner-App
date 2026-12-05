@@ -97,6 +97,8 @@ Farben und Abstände werden nicht vom Test erzwungen, gelten aber genauso. `node
 
 Flächen und Rahmen der Farbauswahl: `suitSurface` (`rgba(16, 43, 32, 0.65)`), `suitBorder` (`rgba(107, 163, 110, 0.15)`).
 
+Gezeichnete Spielkarten (Kartenfächer der Startseite): Fläche `cardFace` (`#F3EEE2`), Rang und Konturen `cardInk` (`#17150B`), Rand `cardBorder` (`rgba(23, 21, 11, 0.18)`), Innenrahmen `cardFrame` (`rgba(23, 21, 11, 0.14)`).
+
 ## Typografie (`src/theme/typography.ts`)
 
 **Schrift:** Inter in sechs Schnitten (400 Regular bis 900 Black), geladen in `App.tsx`. `fontFamilyForWeight()` wählt zum `fontWeight` den passenden Schnitt; `AppText` erledigt das automatisch.

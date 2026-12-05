@@ -14,6 +14,7 @@ export type AuthStackParamList = {
 };
 
 export type AppStackParamList = {
+  ModeSelect: undefined;
   PersonalSettlements: undefined;
   Legal: { page: LegalPage };
   TableInvitations: { tableId?: string; playerId?: string } | undefined;
