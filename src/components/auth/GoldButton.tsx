@@ -12,6 +12,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { authControlSizes, authShadows, authTextStyles } from '../../theme';
 import { authColors } from '../../theme/colors';
 import { authRadius, authSpacing } from '../../theme/spacing';
+import { authTypography } from '../../theme/typography';
 import { AppText } from '../ui/AppText';
 
 type GoldButtonProps = {
@@ -19,6 +20,8 @@ type GoldButtonProps = {
   onPress: () => void;
   accessibilityHint?: string;
   accessibilityLabel?: string;
+  /** Lower button with smaller text, e.g. two side by side in a card. */
+  compact?: boolean;
   disabled?: boolean;
   icon?: ReactNode;
   loading?: boolean;
@@ -30,6 +33,7 @@ export function GoldButton({
   onPress,
   accessibilityHint,
   accessibilityLabel,
+  compact = false,
   disabled = false,
   icon,
   loading = false,
@@ -68,14 +72,19 @@ export function GoldButton({
           colors={[authColors.goldHighlight, authColors.gold, '#B88920']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.button}
+          style={[styles.button, compact && styles.compact]}
         >
           {loading ? (
             <ActivityIndicator color={authColors.onGold} size="small" />
           ) : (
             icon
           )}
-          <AppText style={styles.text}>{title}</AppText>
+          <AppText
+            numberOfLines={1}
+            style={[styles.text, compact && styles.compactText]}
+          >
+            {title}
+          </AppText>
         </LinearGradient>
       </Pressable>
     </Animated.View>
@@ -98,6 +107,11 @@ const styles = StyleSheet.create({
     minHeight: authControlSizes.primaryButton,
     paddingHorizontal: authSpacing.xl,
   },
+  compact: {
+    minHeight: authControlSizes.touch,
+    paddingHorizontal: authSpacing.lg,
+  },
+  compactText: { fontSize: authTypography.label },
   disabledContainer: {
     opacity: 0.68,
   },

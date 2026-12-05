@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -19,6 +20,8 @@ type AppButtonProps = {
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Shown before the title (hidden while loading). */
+  icon?: ReactNode;
   /** Screen-reader label when it should say more than the visible title. */
   accessibilityLabel?: string;
 };
@@ -30,6 +33,7 @@ export function AppButton({
   disabled = false,
   loading = false,
   style,
+  icon,
   accessibilityLabel,
 }: AppButtonProps) {
   return (
@@ -57,8 +61,11 @@ export function AppButton({
                 : theme.colors.primaryText
           }
         />
-      ) : null}
+      ) : (
+        icon
+      )}
       <AppText
+        numberOfLines={1}
         style={[
           styles.text,
           variant === 'secondary' ? styles.secondaryText : undefined,
