@@ -20,7 +20,7 @@ import {
   archiveFinishedGameDay,
   saveTableBeforeSwitch,
 } from '../../utils/gameDayArchive';
-import { fingerprint } from '../sync/syncGameState';
+import { fingerprint, syncGameState } from '../sync/syncGameState';
 import { mergeSharedRounds, rebaseInFlightRounds } from './mergeSharedRounds';
 
 export type SharedSnapshot = {
@@ -206,6 +206,12 @@ export async function publishSharedTable(expected?: {
   tableId: string;
 }) {
   if (running) await running;
+  // The personal backup pauses once the table is shared, so changes made
+  // before (such as creating this table) are sent now. Otherwise they would
+  // stay marked as unsent while the table is open.
+  const state = useGameStore.getState();
+  if (state.isOffline && !state.currentTable?.shared)
+    await syncGameState().catch(() => undefined);
   if (expected) {
     if (!isCurrent(expected.tableId, expected.actor))
       throw new Error(
