@@ -67,8 +67,8 @@ export function FriendPickerSheet({
           <View>
             <AppText style={styles.title}>Freunde hinzufügen</AppText>
             <AppText style={styles.subtitle}>
-              Lege Spielerplätze an. Kontozugriff entsteht erst durch eine
-              angenommene Tischeinladung unter Regeln & Tarife.
+              Beim Start bekommen sie eine Einladung auf ihren Platz. Erst nach
+              dem Annehmen sehen sie den Tisch in ihrer App.
             </AppText>
           </View>
           <Pressable
@@ -108,7 +108,7 @@ export function FriendPickerSheet({
             return (
               <Pressable
                 accessibilityLabel={`${item.username} ${
-                  isSelected ? 'entfernen' : 'hinzufuegen'
+                  isSelected ? 'entfernen' : 'hinzufügen'
                 }`}
                 accessibilityRole="button"
                 accessibilityState={{
