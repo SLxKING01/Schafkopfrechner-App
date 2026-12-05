@@ -7,5 +7,7 @@
   "assets": {
     "directory": "./legal-site",
     "not_found_handling": "404-page"
-  }
+  },
+  // Branch builds run `npx wrangler preview`, which needs this block; it may stay empty.
+  "previews": {}
 }
