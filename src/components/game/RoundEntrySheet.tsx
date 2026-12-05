@@ -1130,7 +1130,9 @@ export function RoundEntrySheet({
         error instanceof Error
           ? error.message +
               (sharedNew && sharedEntry.current.attempted
-                ? ' Bitte erneut speichern, um den gemeinsamen Stand zu prüfen. Bis dahin bleibt die Eingabe gesperrt.'
+                ? (error as { code?: string }).code === 'NETWORK'
+                  ? ' Bis dahin bleibt die Eingabe gesperrt.'
+                  : ' Bitte erneut speichern, um den gemeinsamen Stand zu prüfen. Bis dahin bleibt die Eingabe gesperrt.'
                 : '')
           : 'Die Gerätespeicherung konnte nicht bestätigt werden.',
       );

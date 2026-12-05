@@ -21,6 +21,8 @@ const FALLBACK_POLL_MS = 60000;
 const DEGRADED_POLL_MS = 15000;
 const RETRY_MIN_MS = 5000;
 const REALTIME_DEBOUNCE_MS = 300;
+const SYNC_FAILED =
+  'Cloud-Abgleich fehlgeschlagen. Lokale Daten bleiben erhalten. Bitte erneut versuchen.';
 
 export function useCloudSync(ready: boolean) {
   const userId = useAuthStore((state) => state.user?.id);
@@ -79,7 +81,12 @@ export function useCloudSync(ready: boolean) {
       clearTimeout(poll);
       if (stopped) return;
       const state = useGameStore.getState();
-      const pending = failures > 0 || !!state.isOffline || !!state.syncError;
+      // The personal backup pauses while a shared table is open, so its flags
+      // must not keep the fast retry running; only this loop's own failures do.
+      const pending =
+        failures > 0 ||
+        (!state.currentTable?.shared &&
+          (!!state.isOffline || !!state.syncError));
       const delay = pending
         ? Math.min(
             RETRY_MIN_MS * 2 ** Math.max(failures - 1, 0),
@@ -109,14 +116,21 @@ export function useCloudSync(ready: boolean) {
         if (!useGameStore.getState().currentTable?.shared)
           await useGameStore.getState().syncNow();
         failures = 0;
+        // Clear this loop's own message once a round trip succeeds again.
+        const after = useGameStore.getState();
+        if (after.syncError === SYNC_FAILED)
+          useGameStore.setState(
+            after.currentTable?.shared
+              ? { syncError: null, isOffline: false }
+              : { syncError: null },
+          );
       })()
         .catch(() => {
           failures += 1;
           if (useAuthStore.getState().user?.id !== userId) return;
           useGameStore.setState({
             isOffline: true,
-            syncError:
-              'Cloud-Abgleich fehlgeschlagen. Lokale Daten bleiben erhalten. Bitte erneut versuchen.',
+            syncError: SYNC_FAILED,
           });
         })
         .finally(schedule);

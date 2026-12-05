@@ -109,6 +109,9 @@ function assertSnapshot(snapshot: unknown): asserts snapshot is SharedSnapshot {
       'Der Tischstand ist ungültig. Lokale Daten bleiben erhalten.',
     );
 }
+export const SHARED_TABLE_OFFLINE =
+  'Keine Internetverbindung. Gemeinsame Tische brauchen Internet zum Speichern. Deine Eingaben bleiben auf dem Gerät erhalten – bitte erneut versuchen, sobald du wieder online bist.';
+
 async function command(
   action: string,
   params: Record<string, unknown> = {},
@@ -124,6 +127,10 @@ async function command(
     clearTimeout(timeout);
   }
   const { data, error } = response;
+  // Without a server code the request never got an answer (offline, timeout):
+  // say so in plain words instead of passing on the platform's fetch error.
+  if (error && (!error.code || error.code === '20'))
+    throw Object.assign(new Error(SHARED_TABLE_OFFLINE), { code: 'NETWORK' });
   if (error)
     throw Object.assign(new Error(error.message), { code: error.code });
   assertSnapshot(data?.payload);
