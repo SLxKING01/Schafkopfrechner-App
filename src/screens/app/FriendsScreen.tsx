@@ -1,7 +1,7 @@
 import { useIsFocused } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import * as crypto from 'expo-crypto';
-import { MoreHorizontal, Search } from 'lucide-react-native';
+import { Check, MoreHorizontal, Search, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -307,6 +307,27 @@ export function FriendsContent({
       </>
     );
   }
+  // Incoming requests in the list: accept or decline up front, reporting
+  // behind the ⋯ button of the card.
+  function incomingActions(entry: FriendEntry) {
+    return (
+      <>
+        {mainActions(entry, 'incoming')}
+        {openMenu === entry.profile.id ? (
+          <View style={s.menu}>
+            <TextAction
+              title="Melden"
+              disabled={currentActor !== actor}
+              onPress={() => {
+                setOpenMenu(null);
+                openReport(entry);
+              }}
+            />
+          </View>
+        ) : null}
+      </>
+    );
+  }
   function mainActions(
     entry: FriendEntry,
     relation: FriendRelation | 'blocked',
@@ -324,6 +345,15 @@ export function FriendsContent({
         <View style={s.buttonRow}>
           <GoldButton
             title="Annehmen"
+            compact
+            icon={
+              <AppIcon
+                icon={Check}
+                size="sm"
+                weight="strong"
+                color={c.onGold}
+              />
+            }
             disabled={unavailable}
             onPress={() => act('accept', entry)}
             style={s.flex}
@@ -331,9 +361,10 @@ export function FriendsContent({
           <AppButton
             title="Ablehnen"
             variant="secondary"
+            icon={<AppIcon icon={X} size="sm" color={c.textPrimary} />}
             disabled={unavailable}
             onPress={() => act('decline', entry)}
-            style={s.flex}
+            style={[s.flex, s.pill]}
           />
         </View>
       );
@@ -469,9 +500,6 @@ export function FriendsContent({
               <AppText style={s.secondaryText}>Kopieren</AppText>
             </Pressable>
           </View>
-          <AppText style={s.hint}>
-            Andere sehen deinen Anzeigenamen und dein Profilbild.
-          </AppText>
         </View>
       ) : null}
       <GoldButton
@@ -631,10 +659,20 @@ export function FriendsContent({
             </View>
           )}
           renderItem={({ item, section }) => (
-            <View style={s.card}>
+            <View
+              style={[s.card, section.relation === 'incoming' && s.incoming]}
+            >
               <View style={s.rowHead}>
-                <ContactIdentity entry={item} />
-                {section.relation === 'friend' ? (
+                <ContactIdentity
+                  entry={item}
+                  subtitle={
+                    section.relation === 'incoming'
+                      ? 'möchte mit dir befreundet sein'
+                      : undefined
+                  }
+                />
+                {section.relation === 'friend' ||
+                section.relation === 'incoming' ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Aktionen für ${item.profile.displayName}`}
@@ -653,10 +691,9 @@ export function FriendsContent({
                   </Pressable>
                 ) : null}
               </View>
-              {section.relation === 'incoming' ? (
-                <AppText style={s.hint}>möchte mit dir befreundet sein</AppText>
-              ) : null}
-              {rowActions(item, section.relation)}
+              {section.relation === 'incoming'
+                ? incomingActions(item)
+                : rowActions(item, section.relation)}
             </View>
           )}
           ItemSeparatorComponent={ContactSeparator}
@@ -790,13 +827,26 @@ export function FriendsContent({
     </AuthBackground>
   );
 }
-function ContactIdentity({ entry }: { entry: FriendEntry }) {
+function ContactIdentity({
+  entry,
+  subtitle,
+}: {
+  entry: FriendEntry;
+  subtitle?: string;
+}) {
   return (
     <View style={s.identity}>
-      <ProfileAvatar profile={entry.profile} size={44} />
-      <AppText selectable style={s.name}>
-        {entry.profile.displayName}
-      </AppText>
+      <ProfileAvatar
+        profile={entry.profile}
+        name={entry.profile.displayName}
+        size={44}
+      />
+      <View style={s.identityText}>
+        <AppText selectable style={s.name}>
+          {entry.profile.displayName}
+        </AppText>
+        {subtitle ? <AppText style={s.subtitle}>{subtitle}</AppText> : null}
+      </View>
     </View>
   );
 }
@@ -926,10 +976,18 @@ const s = StyleSheet.create({
   },
   dangerText: { color: c.errorText },
   section: { paddingVertical: sp.lg, gap: sp.sm },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: sp.md },
-  name: {
-    flex: 1,
+  identity: {
+    flexGrow: 1,
     flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: sp.md,
+  },
+  identityText: { flex: 1, flexShrink: 1, gap: 2 },
+  subtitle: { color: c.textSecondary, fontSize: authTypography.caption },
+  incoming: { borderColor: c.borderGold },
+  pill: { borderRadius: authRadius.pill },
+  name: {
     fontWeight: '600',
     fontSize: authTypography.button,
   },

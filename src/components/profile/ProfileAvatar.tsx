@@ -14,6 +14,7 @@ export function ProfileAvatar({
   profile,
   previewUri,
   size = 52,
+  name,
 }: {
   profile?: Pick<
     ProfileCard,
@@ -21,6 +22,8 @@ export function ProfileAvatar({
   > | null;
   previewUri?: string;
   size?: number;
+  /** Without a photo or animal, its first letter stands in the circle. */
+  name?: string;
 }) {
   const actor = useAuthStore((state) => state.user?.id);
   const path = profile?.avatarKind === 'photo' ? profile.photoPath : null;
@@ -57,6 +60,7 @@ export function ProfileAvatar({
     (source && source.actor === actor && source.path === path
       ? source.url
       : undefined);
+  const initial = name?.trim().charAt(0).toLocaleUpperCase('de-DE');
   const color = PROFILE_ACCENTS[profile?.accentId ?? 'forestGreen'];
   if (uri && failure !== uri)
     return (
@@ -92,11 +96,23 @@ export function ProfileAvatar({
         justifyContent: 'center',
       }}
     >
-      <AppText
-        style={{ fontSize: size * 0.4, color: authColors.textSecondary }}
-      >
-        ●
-      </AppText>
+      {initial ? (
+        <AppText
+          style={{
+            fontSize: size * 0.4,
+            fontWeight: '700',
+            color: authColors.textPrimary,
+          }}
+        >
+          {initial}
+        </AppText>
+      ) : (
+        <AppText
+          style={{ fontSize: size * 0.4, color: authColors.textSecondary }}
+        >
+          ●
+        </AppText>
+      )}
     </View>
   );
 }
