@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AuthInput } from '../components/auth/AuthInput';
 import { AuthShell } from '../components/auth/AuthShell';
+import { AuthSteps } from '../components/auth/AuthSteps';
 import { GoldButton } from '../components/auth/GoldButton';
 import { MailSentView } from '../components/auth/MailSentView';
 import { PasswordRuleList } from '../components/auth/PasswordRuleList';
@@ -108,6 +109,12 @@ export function RegisterScreen({ navigation }: RegisterScreenProps) {
         title="Fast geschafft"
         subtitle="Bestätige deine E-Mail-Adresse, dann kannst du dich anmelden."
         footer={null}
+        top={
+          <AuthSteps
+            steps={['Registriert', 'E-Mail bestätigen', 'Anmelden']}
+            current={1}
+          />
+        }
       >
         <MailSentView
           email={sentTo}
