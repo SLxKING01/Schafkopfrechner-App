@@ -9,6 +9,7 @@ import {
   syncSharedTable,
   useSharedTableStatus,
 } from '../services/shared/sharedTables';
+import * as personalSync from '../services/sync/syncGameState';
 import { reliableStorage } from '../storage/reliableStorage';
 import { validGameSnapshot } from '../storage/validateGameState';
 import { useAuthStore } from '../store/authStore';
@@ -119,6 +120,34 @@ beforeEach(() => {
       };
     },
   );
+});
+it('sends unsent personal changes before the table becomes shared', async () => {
+  const order: string[] = [];
+  const sync = jest
+    .spyOn(personalSync, 'syncGameState')
+    .mockImplementation(async () => {
+      order.push('backup');
+      useGameStore.setState({ isOffline: false });
+    });
+  const rpc = mockRpc.getMockImplementation()!;
+  mockRpc.mockImplementationOnce((name, params) => {
+    order.push(params.p_action);
+    return rpc(name, params);
+  });
+  useGameStore.setState({ isOffline: true });
+  await publishSharedTable();
+  expect(sync).toHaveBeenCalledTimes(1);
+  expect(order.slice(0, 2)).toEqual(['backup', 'create']);
+  expect(useGameStore.getState().currentTable?.shared).toBeDefined();
+  expect(useGameStore.getState().isOffline).toBe(false);
+  sync.mockRestore();
+});
+it('skips the personal backup before sharing when nothing is unsent', async () => {
+  const sync = jest.spyOn(personalSync, 'syncGameState');
+  useGameStore.setState({ isOffline: false });
+  await publishSharedTable();
+  expect(sync).not.toHaveBeenCalled();
+  sync.mockRestore();
 });
 it('shares games and tariffs across two independent accounts without transferring private account data', async () => {
   await publishSharedTable();
