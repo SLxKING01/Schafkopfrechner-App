@@ -55,7 +55,7 @@ export function PayPalMeScreen() {
     const handle = remove ? null : paypalMeHandle(draft);
     if (!remove && !handle) {
       setError(
-        'Das ist kein gültiger Link. Beispiel: https://paypal.me/DeinName',
+        'Das ist kein gültiger PayPal.Me-Link. Beispiel: https://paypal.me/DeinName – der Name darf nur Buchstaben und Ziffern enthalten (höchstens 20).',
       );
       return;
     }
@@ -164,8 +164,11 @@ export function PayPalMeScreen() {
                 <GoldButton
                   title="Link speichern"
                   loading={busy}
+                  // An invalid link stays tappable so the error explains it.
                   disabled={
-                    busy || !draft.trim() || paypalMeHandle(draft) === saved
+                    busy ||
+                    !draft.trim() ||
+                    (!!saved && paypalMeHandle(draft) === saved)
                   }
                   onPress={() => void update()}
                 />

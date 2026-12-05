@@ -2,11 +2,19 @@ import { toSafeCents } from './accounting';
 
 const handlePattern = /^[A-Za-z0-9]{1,20}$/;
 
+/**
+ * Accepts what people actually paste: the bare name, the short link with or
+ * without `www.`, and the `paypal.com/paypalme/…` link the PayPal app shares.
+ * Only the handle is kept; payment links are always rebuilt on paypal.me, so a
+ * trailing amount, query or fragment is ignored. Other hosts never match.
+ */
+const linkPattern =
+  /^(?:https:\/\/)?(?:www\.)?(?:paypal\.me|paypal\.com\/paypalme)\/([A-Za-z0-9]{1,20})(?:\/[^/?#\s]*)?\/?(?:[?#]\S*)?$/i;
+
 export function paypalMeHandle(input: string) {
-  const match = /^(?:https:\/\/)?paypal\.me\/([A-Za-z0-9]{1,20})\/?$/i.exec(
-    input.trim(),
-  );
-  return match?.[1] ?? null;
+  const value = input.trim();
+  if (handlePattern.test(value)) return value;
+  return linkPattern.exec(value)?.[1] ?? null;
 }
 
 export function paypalMePaymentURL(handle: string, amount: number) {
