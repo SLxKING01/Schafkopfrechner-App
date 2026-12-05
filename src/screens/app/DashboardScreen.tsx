@@ -1,6 +1,6 @@
 import type { NavigationProp } from '@react-navigation/native';
 import { useNavigation } from '@react-navigation/native';
-import { ChevronRight, ReceiptText, Spade } from 'lucide-react-native';
+import { ChevronRight, Plus, ReceiptText, Spade } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -26,6 +26,7 @@ import {
   authTextStyles,
 } from '../../theme';
 import { dashboardPersonal } from '../../utils/dashboardPersonal';
+import { MAX_RUNNING_TABLES } from '../../utils/runningTables';
 
 const RECENT_TABLES = 3;
 
@@ -52,6 +53,10 @@ export function DashboardScreen() {
   const activeTable = overview.activeTable;
   const activeRounds =
     tables.find((t) => t.target.kind === 'active')?.rounds.length ?? 0;
+  const parkedTables = overview.runningTables.filter(
+    (running) => running.target.kind === 'running',
+  );
+  const canStartTable = overview.runningTables.length < MAX_RUNNING_TABLES;
   const unpaid = useMemo(() => {
     const map = new Map<
       string,
@@ -73,7 +78,7 @@ export function DashboardScreen() {
     const last = (rounds: { createdAt: string }[]) =>
       rounds.reduce((max, r) => Math.max(max, Date.parse(r.createdAt) || 0), 0);
     return tables
-      .filter((t) => t.target.kind !== 'active')
+      .filter((t) => t.target.kind !== 'active' && t.target.kind !== 'running')
       .map((t) => ({
         table: t,
         last: last(t.rounds),
@@ -129,25 +134,71 @@ export function DashboardScreen() {
           ) : null}
         </View>
 
-        {activeTable ? (
+        {activeTable || parkedTables.length ? (
           <View style={s.section}>
             <AppText accessibilityRole="header" style={s.sectionLabel}>
               Läuft gerade
             </AppText>
-            <View style={s.activeCopy}>
-              <AppText style={s.activeTitle} numberOfLines={2}>
-                {activeTable.name}
-              </AppText>
-              <AppText style={s.small}>
-                {count(activeRounds, 'Spiel', 'Spiele')} ·{' '}
-                {count(players.length, 'Spieler', 'Spieler')}
-              </AppText>
-            </View>
-            <GoldButton
-              title="Weiterspielen"
-              accessibilityLabel={`Weiterspielen an ${activeTable.name}`}
-              onPress={() => openTarget({ kind: 'active' })}
-            />
+            {activeTable ? (
+              <>
+                <View style={s.activeCopy}>
+                  <AppText style={s.activeTitle} numberOfLines={2}>
+                    {activeTable.name}
+                  </AppText>
+                  <AppText style={s.small}>
+                    {count(activeRounds, 'Spiel', 'Spiele')} ·{' '}
+                    {count(players.length, 'Spieler', 'Spieler')}
+                  </AppText>
+                </View>
+                <GoldButton
+                  title="Weiterspielen"
+                  accessibilityLabel={`Weiterspielen an ${activeTable.name}`}
+                  onPress={() => openTarget({ kind: 'active' })}
+                />
+              </>
+            ) : null}
+            {parkedTables.map(({ table, rounds, players: seats, target }) => (
+              <Pressable
+                key={table.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Weiterspielen an ${table.name}`}
+                onPress={() => openTarget(target)}
+                style={({ pressed }) => [
+                  s.row,
+                  pressed && authInteraction.pressed,
+                ]}
+              >
+                <AppIcon icon={Spade} size="lg" color={c.gold} />
+                <View style={s.rowCopy}>
+                  <AppText style={s.rowTitle} numberOfLines={1}>
+                    {table.name}
+                  </AppText>
+                  <AppText style={s.small}>
+                    {count(rounds, 'Spiel', 'Spiele')} ·{' '}
+                    {count(seats, 'Spieler', 'Spieler')}
+                  </AppText>
+                </View>
+                <AppIcon
+                  icon={ChevronRight}
+                  size="lg"
+                  color={c.textMutedGreen}
+                />
+              </Pressable>
+            ))}
+            {canStartTable ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Neuer Tisch"
+                onPress={createTable}
+                style={({ pressed }) => [
+                  s.row,
+                  pressed && authInteraction.pressed,
+                ]}
+              >
+                <AppIcon icon={Plus} size="lg" color={c.textSecondary} />
+                <AppText style={s.secondary}>Neuer Tisch</AppText>
+              </Pressable>
+            ) : null}
           </View>
         ) : (
           <View style={s.section}>

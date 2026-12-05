@@ -74,6 +74,7 @@ import {
   isValidRoundMetadata,
 } from '../utils/roundTariff';
 import { rewindUnchangedTurn, withRoundUndoContext } from '../utils/roundUndo';
+import { canStartAnotherTable } from '../utils/runningTables';
 import {
   exclusiveStockMode,
   replayStockRules,
@@ -797,7 +798,9 @@ export const useGameStore = create<GameStore>()(
           players.length < 2 ||
           activePlayers(players).length > 5 ||
           !hasUniquePlayerIds(players) ||
-          players.some((player) => !player.name.trim())
+          players.some((player) => !player.name.trim()) ||
+          // The screen also counts running shared tables known from the server.
+          !canStartAnotherTable(useGameStore.getState())
         ) {
           return false;
         }

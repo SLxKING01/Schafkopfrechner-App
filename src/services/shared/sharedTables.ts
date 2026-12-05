@@ -16,7 +16,10 @@ import type {
   Settlement,
 } from '../../types/game';
 import { isPlayedRound } from '../../utils/accounting';
-import { archiveFinishedGameDay } from '../../utils/gameDayArchive';
+import {
+  archiveFinishedGameDay,
+  saveTableBeforeSwitch,
+} from '../../utils/gameDayArchive';
 import { fingerprint } from '../sync/syncGameState';
 import { mergeSharedRounds, rebaseInFlightRounds } from './mergeSharedRounds';
 
@@ -247,21 +250,21 @@ export async function openSharedTable(tableId: string) {
     state.currentTable.shared?.userId === actor
   )
     return;
+  // A table parked on this device keeps its unsent changes; resume it, then sync.
+  const parked = state.archivedGameDays.find(
+    (day) => day.table.id === tableId && day.table.isActive,
+  );
+  if (parked?.table.shared?.userId === actor) {
+    if (!useGameStore.getState().resumeTable(tableId))
+      throw new Error('Tisch inzwischen geändert. Bitte erneut öffnen.');
+    await syncSharedTable();
+    return;
+  }
   // A restored cloud backup can hold this very table from before it was shared.
   // That unbound copy may only be replaced once the shared state is known to contain it.
   const staleCopy =
     state.currentTable?.id === tableId &&
     state.currentTable.shared?.userId !== actor;
-  if (
-    !staleCopy &&
-    state.currentTable &&
-    state.activeGame &&
-    (!state.currentTable.shared ||
-      fingerprint(sharedSnapshot()) !== state.currentTable.shared.baseline)
-  )
-    throw new Error(
-      'Der aktuelle Tisch hat noch nicht übertragene Änderungen. Bitte zuerst synchronisieren oder den lokalen Tisch abschließen.',
-    );
   const before = fingerprint(sharedSnapshot());
   const remote = await command('read', { p_table_id: tableId });
   if (
@@ -288,6 +291,12 @@ export async function openSharedTable(tableId: string) {
     fingerprint(sharedSnapshot()) !== before
   )
     throw new Error('Tisch inzwischen geändert. Bitte erneut öffnen.');
+  // Another running table is parked with its pending changes, never dropped:
+  // it stays under "Tische", and parked shared tables keep syncing from there.
+  if (!staleCopy)
+    useGameStore.setState((latest) => ({
+      archivedGameDays: saveTableBeforeSwitch(latest.archivedGameDays, latest),
+    }));
   apply(remote, actor, true);
   useSharedTableStatus.setState({ error: null, conflict: null });
 }
