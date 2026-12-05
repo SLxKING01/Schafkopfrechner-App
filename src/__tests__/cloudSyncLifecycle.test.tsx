@@ -9,6 +9,7 @@ const mockSetState = jest.fn();
 const mockListeners = new Set<() => void>();
 let mockUserId: string | undefined = 'user-a';
 let mockFingerprint = 'initial';
+let mockGameState: Record<string, unknown> = {};
 
 jest.mock('../store/authStore', () => ({
   useAuthStore: Object.assign(
@@ -25,6 +26,7 @@ jest.mock('../store/gameStore', () => ({
         syncNow: mockSync,
         currentTable: null,
         archivedGameDays: [],
+        ...mockGameState,
       }),
       setState: (...args: unknown[]) => mockSetState(...args),
       subscribe: (listener: () => void) => {
@@ -68,6 +70,7 @@ beforeEach(() => {
   remove.mockClear();
   mockUserId = 'user-a';
   mockFingerprint = 'initial';
+  mockGameState = {};
   AppState.currentState = 'active';
   jest
     .spyOn(AppState, 'addEventListener')
@@ -178,5 +181,45 @@ it('polls rarely when nothing is pending and backs off failed retries', async ()
     jest.advanceTimersByTime(1000);
   });
   expect(mockSync).toHaveBeenCalledTimes(4);
+  await act(async () => view.unmount());
+});
+
+it('does not keep retrying every 5 seconds for a stale backup error on a shared table', async () => {
+  mockGameState = {
+    currentTable: { shared: true },
+    isOffline: true,
+    syncError: 'Backup fehlgeschlagen',
+  };
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(<Harness />);
+  });
+  const { syncSharedTable } = jest.requireMock(
+    '../services/shared/sharedTables',
+  );
+  const calls = syncSharedTable.mock.calls.length;
+  await act(async () => {
+    jest.advanceTimersByTime(14000);
+  });
+  expect(syncSharedTable.mock.calls.length).toBe(calls);
+  expect(mockSync).not.toHaveBeenCalled();
+  await act(async () => view.unmount());
+});
+
+it('clears its own failure message once a shared table syncs again', async () => {
+  mockGameState = {
+    currentTable: { shared: true },
+    isOffline: true,
+    syncError:
+      'Cloud-Abgleich fehlgeschlagen. Lokale Daten bleiben erhalten. Bitte erneut versuchen.',
+  };
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(<Harness />);
+  });
+  expect(mockSetState).toHaveBeenCalledWith({
+    syncError: null,
+    isOffline: false,
+  });
   await act(async () => view.unmount());
 });

@@ -4,6 +4,7 @@ import {
   publishSharedTable,
   refreshSharedTables,
   saveSharedRound,
+  SHARED_TABLE_OFFLINE,
   sharedSnapshot,
   syncSharedTable,
   useSharedTableStatus,
@@ -903,11 +904,31 @@ it('recovers an accepted save after a lost response using the same ID', async ()
     }
     return result;
   });
-  await expect(saveEntry('retry-id')).rejects.toThrow('Response lost');
+  await expect(saveEntry('retry-id')).rejects.toThrow(SHARED_TABLE_OFFLINE);
   expect(remote.payload.rounds).toHaveLength(1);
   expect(await saveEntry('retry-id')).toHaveProperty('roundId', 'retry-id');
   expect(remote.payload.rounds).toHaveLength(1);
   expect(useGameStore.getState().rounds).toHaveLength(1);
+});
+it('explains a missing connection in plain words but keeps server errors', async () => {
+  await publishSharedTable();
+  const implementation = mockRpc.getMockImplementation()!;
+  let failure: { message: string; code: string } | null = null;
+  mockRpc.mockImplementation(async (name, params) =>
+    params.p_action === 'save' && failure
+      ? { data: null, error: failure }
+      : implementation(name, params),
+  );
+  failure = { message: 'TypeError: Failed to fetch', code: '' };
+  await expect(saveEntry('offline-id')).rejects.toMatchObject({
+    message: SHARED_TABLE_OFFLINE,
+    code: 'NETWORK',
+  });
+  failure = { message: 'Keine Schreibrechte', code: 'P0001' };
+  await expect(saveEntry('denied-id')).rejects.toMatchObject({
+    message: 'Keine Schreibrechte',
+    code: 'P0001',
+  });
 });
 it('keeps offline drafts outside the shared store until a fresh review on reconnect', async () => {
   await publishSharedTable();
