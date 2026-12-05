@@ -1,4 +1,4 @@
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -48,6 +48,7 @@ import { SharedTableConflictNotice } from '../../components/game/SharedTablePane
 import { AppIcon } from '../../components/ui/AppIcon';
 import { AppText } from '../../components/ui/AppText';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
 import { appAlert } from '../../lib/appAlert';
 import type { AppStackParamList } from '../../navigation/types';
 import {
@@ -55,7 +56,6 @@ import {
   openSharedTable,
   useSharedTableStatus,
 } from '../../services/shared/sharedTables';
-import { listTableInvitations } from '../../services/shared/tableInvitations';
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
 import { useTableVisibilityStore } from '../../store/tableVisibilityStore';
@@ -213,31 +213,7 @@ export function GameLobbyScreen() {
     void hydrateVisibility();
   }, [hydrateVisibility]);
   const [favoriteTableIds, setFavoriteTableIds] = useState<string[]>([]);
-  const [receivedInvitations, setReceivedInvitations] = useState(0);
-  useFocusEffect(
-    useCallback(() => {
-      if (!userId) {
-        setReceivedInvitations(0);
-        return;
-      }
-      let cancelled = false;
-      listTableInvitations(userId)
-        .then((state) => {
-          if (!cancelled)
-            setReceivedInvitations(
-              state.invitations.filter(
-                (invitation) =>
-                  invitation.available && invitation.recipient.id === userId,
-              ).length,
-            );
-        })
-        // The badge is only a hint; the invitations page shows load errors.
-        .catch(() => undefined);
-      return () => {
-        cancelled = true;
-      };
-    }, [userId]),
-  );
+  const receivedInvitations = useReceivedInvitations().length;
   const [activeReorderTableId, setActiveReorderTableId] = useState<
     string | null
   >(null);

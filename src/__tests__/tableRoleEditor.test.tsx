@@ -6,6 +6,7 @@ import { useGameStore } from '../store/gameStore';
 
 const renderer = jest.requireActual('react-test-renderer');
 const mockRole = jest.fn();
+const mockList = jest.fn();
 jest.mock('../lib/supabase', () => ({
   isSupabaseConfigured: false,
   supabase: {},
@@ -13,12 +14,16 @@ jest.mock('../lib/supabase', () => ({
 jest.mock('../services/shared/sharedTables', () => ({
   setSharedTableRole: (...args: unknown[]) => mockRole(...args),
 }));
+jest.mock('../services/shared/tableInvitations', () => ({
+  listTableInvitations: (...args: unknown[]) => mockList(...args),
+}));
 jest.mock('../components/game/AccountPicker', () => ({
   AccountPicker: () => null,
 }));
 
 beforeEach(() => {
   mockRole.mockReset();
+  mockList.mockReset().mockResolvedValue({ userId: 'owner', invitations: [] });
   useAuthStore.setState({ user: { id: 'owner' } as never });
   useGameStore.setState({
     currentTable: null,
@@ -114,4 +119,46 @@ it('offers no role management to a non-owner', async () => {
     view.root.findAllByProps({ accessibilityLabel: 'Max: Schreiben erlauben' }),
   ).toHaveLength(0);
   await act(async () => view.unmount());
+});
+
+it('offers an invitation for a seat without an account and shows a pending one', async () => {
+  const table = useGameStore.getState().currentTable!;
+  useGameStore.setState({
+    players: [
+      ...useGameStore.getState().players,
+      { id: 'c', name: 'Sepp', isLocal: true },
+      { id: 'd', name: 'Vroni', isLocal: true },
+    ],
+  });
+  mockList.mockResolvedValue({
+    userId: 'owner',
+    invitations: [
+      {
+        id: 'i',
+        tableId: table.id,
+        playerId: 'd',
+        available: true,
+        sender: { id: 'owner' },
+        recipient: { id: 'friend', displayName: 'Vroni_K' },
+      },
+    ],
+  });
+  const onInvite = jest.fn();
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(<PlayerAccountsEditor onInvite={onInvite} />);
+  });
+  const text = JSON.stringify(view!.toJSON());
+  expect(text).toContain('Ohne Konto');
+  expect(text).toContain('Eingeladen: Vroni_K · wartet auf Annahme');
+  expect(text).not.toContain('Gast');
+  await act(async () =>
+    button(view, 'Freund an den Platz Sepp einladen').props.onPress(),
+  );
+  expect(onInvite).toHaveBeenCalledWith('c');
+  expect(
+    view!.root.findAllByProps({
+      accessibilityLabel: 'Freund an den Platz Vroni einladen',
+    }),
+  ).toHaveLength(0);
 });

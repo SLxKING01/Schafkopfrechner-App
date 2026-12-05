@@ -65,6 +65,7 @@ export function TableInvitationsScreen({
       key={actor}
       actor={actor}
       tableId={route.params?.tableId}
+      playerId={route.params?.playerId}
       active={focused}
       onBack={() => navigation.goBack()}
     />
@@ -73,11 +74,13 @@ export function TableInvitationsScreen({
 export function InvitationsContent({
   actor,
   tableId,
+  playerId: initialPlayerId,
   active = true,
   onBack,
 }: {
   actor: string;
   tableId?: string;
+  playerId?: string;
   active?: boolean;
   onBack: () => void;
 }) {
@@ -97,11 +100,11 @@ export function InvitationsContent({
   const [error, setError] = useState('');
   const [storageError, setStorageError] = useState(false);
   const [notice, setNotice] = useState('');
-  const [playerId, setPlayerId] = useState('');
+  const [playerId, setPlayerId] = useState(initialPlayerId ?? '');
   const [friendId, setFriendId] = useState('');
   const [role, setRole] = useState<'read' | 'write'>('read');
   const [revoking, setRevoking] = useState<string | null>(null);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(initialPlayerId ? 2 : 1);
   const [tab, setTab] = useState<'received' | 'sent'>('received');
   const gate = useRef(false);
   const alive = useRef(true);

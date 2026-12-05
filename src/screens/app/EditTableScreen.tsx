@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Check, X } from 'lucide-react-native';
-import { type ComponentRef, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -43,6 +43,12 @@ const screenColors = {
 export function EditTableScreen({ navigation }: EditTableScreenProps) {
   const currentTable = useGameStore((state) => state.currentTable);
   const actorId = useAuthStore((state) => state.user?.id);
+  // Counts returns to this screen, e.g. after sending an invitation.
+  const [visits, setVisits] = useState(0);
+  useEffect(
+    () => navigation.addListener?.('focus', () => setVisits((n) => n + 1)),
+    [navigation],
+  );
   const { canManage } = tableAccess(currentTable, actorId);
   const updateCurrentTableSettings = useGameStore(
     (state) => state.updateCurrentTableSettings,
@@ -182,6 +188,18 @@ export function EditTableScreen({ navigation }: EditTableScreenProps) {
         ) : null}
 
         <Animated.View entering={formEntering} style={styles.settingsCard}>
+          {canManage && actorId && currentTable ? (
+            <AppButton
+              title="Freunde einladen"
+              variant="secondary"
+              onPress={() =>
+                navigation.navigate('TableInvitations', {
+                  tableId: currentTable.id,
+                })
+              }
+              style={styles.invite}
+            />
+          ) : null}
           {!canManage ? (
             <AppText>Regeln können nur vom Ersteller geändert werden.</AppText>
           ) : null}
@@ -195,20 +213,21 @@ export function EditTableScreen({ navigation }: EditTableScreenProps) {
               onChange={setSettings}
             />
           </View>
-          {canManage && actorId && currentTable ? (
-            <AppButton
-              title="Freunde einladen"
-              variant="secondary"
-              onPress={() =>
-                navigation.navigate('TableInvitations', {
-                  tableId: currentTable.id,
-                })
+          {/* Player accounts only exist for signed-in users. */}
+          {actorId ? (
+            <PlayerAccountsEditor
+              refreshKey={visits}
+              onInvite={
+                currentTable
+                  ? (playerId) =>
+                      navigation.navigate('TableInvitations', {
+                        tableId: currentTable.id,
+                        playerId,
+                      })
+                  : undefined
               }
-              style={styles.invite}
             />
           ) : null}
-          {/* Player accounts only exist for signed-in users. */}
-          {actorId ? <PlayerAccountsEditor /> : null}
         </Animated.View>
       </ScrollView>
 
@@ -326,7 +345,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   error: { marginTop: authSpacing.md },
-  invite: { marginTop: authSpacing.lg },
+  invite: { marginBottom: authSpacing.lg },
   pricingCancel: {
     minHeight: 48,
     justifyContent: 'center',

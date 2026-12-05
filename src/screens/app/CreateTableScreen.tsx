@@ -33,8 +33,10 @@ import { PROFILE_ACCENTS } from '../../constants/profileCustomization';
 import { createDefaultTableSettings } from '../../constants/tableSettings';
 import { useFriendProfiles } from '../../hooks/useFriendProfiles';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
+import { appAlert } from '../../lib/appAlert';
 import type { AppStackScreenProps } from '../../navigation/types';
 import { createLocalPlayer } from '../../services/game/addPlayer';
+import { inviteSeatedFriends } from '../../services/shared/inviteSeatedFriends';
 import { useSharedTableStatus } from '../../services/shared/sharedTables';
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
@@ -254,6 +256,27 @@ export function CreateTableScreen({
       return;
     }
     navigation.replace('ActiveGame');
+    const actor = user?.id;
+    const tableId = useGameStore.getState().currentTable?.id;
+    const seats = players.flatMap((player) =>
+      player.friendId
+        ? [
+            {
+              playerId: player.id,
+              friendId: player.friendId,
+              name: player.name,
+            },
+          ]
+        : [],
+    );
+    if (actor && tableId && seats.length)
+      void inviteSeatedFriends(actor, tableId, seats).then((failed) => {
+        if (failed.length && useAuthStore.getState().user?.id === actor)
+          appAlert(
+            'Einladung nicht verschickt',
+            `${failed.join(', ')} ${failed.length === 1 ? 'hat' : 'haben'} noch keine Einladung bekommen. Du kannst sie im Tischmenü unter „Freunde einladen“ erneut verschicken.`,
+          );
+      });
   }
 
   function closeCreateTable() {

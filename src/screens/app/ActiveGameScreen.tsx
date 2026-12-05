@@ -11,6 +11,7 @@ import {
   ReceiptText,
   SlidersHorizontal,
   Trash2,
+  UserPlus,
   UsersRound,
 } from 'lucide-react-native';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1146,6 +1147,22 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
               <AppIcon icon={UsersRound} size="md" color={screenColors.gold} />
               <AppText style={styles.menuText}>Spieleraktionen</AppText>
             </Pressable>
+            {canManage && actorId && currentTable ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Freunde einladen"
+                style={styles.menuItem}
+                onPress={() => {
+                  setMenuVisible(false);
+                  navigation.navigate('TableInvitations', {
+                    tableId: currentTable.id,
+                  });
+                }}
+              >
+                <AppIcon icon={UserPlus} size="md" color={screenColors.gold} />
+                <AppText style={styles.menuText}>Freunde einladen</AppText>
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Tisch bearbeiten"
