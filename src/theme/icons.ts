@@ -13,6 +13,8 @@ export const iconSizes = {
   lg: 24,
   /** Large round action buttons and empty states */
   xl: 28,
+  /** The single illustration icon inside a round hero badge */
+  hero: 34,
 } as const;
 
 export const iconStrokes = {

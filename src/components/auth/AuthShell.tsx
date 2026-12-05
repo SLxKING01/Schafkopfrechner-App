@@ -21,6 +21,8 @@ type AuthShellProps = {
   subtitle: string;
   children: ReactNode;
   footer: ReactNode;
+  /** Replaces the logo above the title, e.g. with a step indicator. */
+  top?: ReactNode;
 };
 
 export function AuthShell({
@@ -28,6 +30,7 @@ export function AuthShell({
   subtitle,
   children,
   footer,
+  top,
 }: AuthShellProps) {
   return (
     <AuthBackground withEdgeBorder={false}>
@@ -41,7 +44,7 @@ export function AuthShell({
           showsVerticalScrollIndicator={false}
         >
           <Animated.View entering={formEntering} style={styles.head}>
-            <AuthLogo />
+            {top ?? <AuthLogo />}
             <AppText accessibilityRole="header" style={styles.title}>
               {title}
             </AppText>
