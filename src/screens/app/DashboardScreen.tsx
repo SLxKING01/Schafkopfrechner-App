@@ -1,6 +1,12 @@
 import type { NavigationProp } from '@react-navigation/native';
 import { useNavigation } from '@react-navigation/native';
-import { ChevronRight, Plus, ReceiptText, Spade } from 'lucide-react-native';
+import {
+  ChevronRight,
+  MailOpen,
+  Plus,
+  ReceiptText,
+  Spade,
+} from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -15,6 +21,7 @@ import { AppText } from '../../components/ui/AppText';
 import { useGameOverview } from '../../hooks/useGameOverview';
 import { useOverviewNavigation } from '../../hooks/useOverviewNavigation';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
+import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
 import type { AuthStackParamList } from '../../navigation/types';
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
@@ -39,8 +46,15 @@ export function DashboardScreen() {
   const navigation = useNavigation();
   const overview = useGameOverview();
   const players = useGameStore((s) => s.players);
-  const { openTarget, openProfile, openStatistics, openTables, createTable } =
-    useOverviewNavigation();
+  const {
+    openTarget,
+    openProfile,
+    openStatistics,
+    openTables,
+    openInvitations,
+    createTable,
+  } = useOverviewNavigation();
+  const invitations = useReceivedInvitations();
   const [sheet, setSheet] = useState<'payments' | null>(null);
   const tables = overview.statisticsTables;
   const personal = useMemo(
@@ -133,6 +147,41 @@ export function DashboardScreen() {
             </Pressable>
           ) : null}
         </View>
+
+        {invitations.length ? (
+          <View style={s.section}>
+            <AppText accessibilityRole="header" style={s.sectionLabel}>
+              Einladungen
+            </AppText>
+            {invitations.slice(0, 3).map((invitation) => (
+              <Pressable
+                key={invitation.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Einladung von ${invitation.sender.displayName} zu ${invitation.tableName} ansehen`}
+                onPress={openInvitations}
+                style={({ pressed }) => [
+                  s.row,
+                  pressed && authInteraction.pressed,
+                ]}
+              >
+                <AppIcon icon={MailOpen} size="lg" color={c.gold} />
+                <View style={s.rowCopy}>
+                  <AppText style={s.rowTitle} numberOfLines={1}>
+                    {`${invitation.sender.displayName} lädt dich ein`}
+                  </AppText>
+                  <AppText style={s.small} numberOfLines={1}>
+                    {`${invitation.tableName} · Platz ${invitation.playerName}`}
+                  </AppText>
+                </View>
+                <AppIcon
+                  icon={ChevronRight}
+                  size="lg"
+                  color={c.textMutedGreen}
+                />
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
 
         {activeTable || parkedTables.length ? (
           <View style={s.section}>

@@ -48,5 +48,6 @@ export function useOverviewNavigation() {
     openStatistics: () =>
       navigation.navigate('AppTabs', { screen: 'Statistics' }),
     createTable: () => navigation.navigate('CreateTable'),
+    openInvitations: () => navigation.navigate('TableInvitations'),
   };
 }

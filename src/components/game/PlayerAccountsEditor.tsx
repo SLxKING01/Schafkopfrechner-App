@@ -1,17 +1,27 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { appAlert } from '../../lib/appAlert';
 import { setSharedTableRole } from '../../services/shared/sharedTables';
+import { listTableInvitations } from '../../services/shared/tableInvitations';
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
 import { authColors } from '../../theme/colors';
 import { authInteraction, authRadius } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
+import type { TableInvitation } from '../../types/tableInvitation';
 import { tableAccess } from '../../utils/tableAccess';
 import { AppText } from '../ui/AppText';
 
-export function PlayerAccountsEditor() {
+export function PlayerAccountsEditor({
+  onInvite,
+  refreshKey = 0,
+}: {
+  /** Opens the invitation flow for a seat without an account. */
+  onInvite?: (playerId: string) => void;
+  /** Changing it reloads the open invitations. */
+  refreshKey?: number;
+}) {
   const players = useGameStore((state) => state.players);
   const table = useGameStore((state) => state.currentTable);
   const userId = useAuthStore((state) => state.user?.id);
@@ -19,6 +29,30 @@ export function PlayerAccountsEditor() {
   const roleLock = useRef(false);
   const [roleError, setRoleError] = useState('');
   const canEdit = tableAccess(table, userId).canManage;
+  const [invited, setInvited] = useState<TableInvitation[]>([]);
+  const tableId = table?.id;
+  const canInvite = !!onInvite;
+  useEffect(() => {
+    if (!userId || !tableId || !canInvite) return;
+    let cancelled = false;
+    listTableInvitations(userId)
+      .then((state) => {
+        if (!cancelled)
+          setInvited(
+            state.invitations.filter(
+              (i) =>
+                i.available && i.tableId === tableId && i.sender.id === userId,
+            ),
+          );
+      })
+      // Only a hint; the invitations page shows load errors.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [canInvite, refreshKey, tableId, userId]);
+  const invitationFor = (playerId: string) =>
+    invited.find((i) => i.playerId === playerId && i.tableId === tableId);
   return (
     <View style={styles.content}>
       <AppText variant="subtitle">Spielerkonten am Tisch</AppText>
@@ -39,10 +73,28 @@ export function PlayerAccountsEditor() {
             <AppText>{player.name}</AppText>
             <AppText style={styles.hint}>
               {player.userId
-                ? 'Benutzerkonto verknüpft'
-                : 'Gast · nur auf dem Tisch geführt'}
+                ? player.userId === userId
+                  ? 'Dein Konto'
+                  : 'Konto verknüpft'
+                : invitationFor(player.id)
+                  ? `Eingeladen: ${invitationFor(player.id)!.recipient.displayName} · wartet auf Annahme`
+                  : 'Ohne Konto'}
             </AppText>
           </View>
+          {onInvite &&
+          canEdit &&
+          userId &&
+          !player.userId &&
+          !invitationFor(player.id) ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Freund an den Platz ${player.name} einladen`}
+              onPress={() => onInvite(player.id)}
+              style={styles.button}
+            >
+              <AppText style={styles.link}>Einladen</AppText>
+            </Pressable>
+          ) : null}
           {table?.shared &&
           player.userId &&
           player.userId !== table.shared.ownerId ? (

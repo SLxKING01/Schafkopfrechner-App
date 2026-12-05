@@ -17,6 +17,10 @@ const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
 }));
+let mockInvitations: unknown[] = [];
+jest.mock('../hooks/useReceivedInvitations', () => ({
+  useReceivedInvitations: () => mockInvitations,
+}));
 jest.mock('../lib/supabase', () => ({
   isSupabaseConfigured: false,
   supabase: {},
@@ -45,6 +49,7 @@ jest.mock('../components/ui/InteractionSheet', () => ({
 beforeEach(() => {
   jest.replaceProperty(Platform, 'OS', 'web');
   mockNavigate.mockClear();
+  mockInvitations = [];
   useAuthStore.setState({ user: null });
   useSharedTableStatus.setState({
     tables: [],
@@ -207,6 +212,21 @@ async function mountDashboard() {
   };
   return { view: view!, button, press };
 }
+it('shows incoming table invitations and opens the invitations page', async () => {
+  mockInvitations = [
+    {
+      id: 'inv-1',
+      tableName: 'Stammtisch Freitag',
+      playerName: 'Sepp',
+      sender: { displayName: 'Anna' },
+    },
+  ];
+  const ui = await mountDashboard();
+  expect(JSON.stringify(ui.view.toJSON())).toContain('Anna lädt dich ein');
+  await ui.press('Einladung von Anna zu Stammtisch Freitag ansehen');
+  expect(mockNavigate).toHaveBeenCalledWith('TableInvitations');
+  await act(async () => ui.view.unmount());
+});
 it('keeps an empty guest dashboard focused on sign-in, a new table and the table tab', async () => {
   const ui = await mountDashboard();
   expect(ui.button('Gesamtbilanz: –')).toBeTruthy();
