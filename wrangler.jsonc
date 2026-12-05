@@ -1,5 +1,6 @@
 // Cloudflare Worker that only serves the legal pages in legal-site/ (no worker script).
 // Workers Builds: build command `node scripts/check-legal-site.cjs`, deploy command `npx wrangler deploy`.
+// Branches other than main run `npx wrangler preview`, which needs the `previews` block below.
 {
   "$schema": "https://unpkg.com/wrangler@4.164.0/config-schema.json",
   "name": "stammtischrechner",
@@ -7,5 +8,6 @@
   "assets": {
     "directory": "./legal-site",
     "not_found_handling": "404-page"
-  }
+  },
+  "previews": {}
 }
