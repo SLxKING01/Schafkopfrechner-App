@@ -49,4 +49,10 @@ export const authColors = {
   suitGras: '#6BA36E',
   suitHerz: '#E0635C',
   suitSchellen: '#F2C94C',
+  /** Face of a drawn playing card */
+  cardFace: '#F3EEE2',
+  /** Ink on playing cards: ranks and pip outlines */
+  cardInk: '#17150B',
+  cardBorder: 'rgba(23, 21, 11, 0.18)',
+  cardFrame: 'rgba(23, 21, 11, 0.14)',
 };

@@ -22,6 +22,7 @@ import { CreateTableScreen } from '../screens/app/CreateTableScreen';
 import { EditProfileScreen } from '../screens/app/EditProfileScreen';
 import { EditTableScreen } from '../screens/app/EditTableScreen';
 import { FriendsScreen } from '../screens/app/FriendsScreen';
+import { ModeSelectScreen } from '../screens/app/ModeSelectScreen';
 import { PayPalMeScreen } from '../screens/app/PayPalMeScreen';
 import { PersonalSettlementsScreen } from '../screens/app/PersonalSettlementsScreen';
 import { QuickRoundScreen } from '../screens/app/QuickRoundScreen';
@@ -129,9 +130,14 @@ function AuthStackNavigator() {
 function AppStackNavigator() {
   return (
     <AppStack.Navigator
-      initialRouteName="AppTabs"
+      initialRouteName="ModeSelect"
       screenOptions={sharedStackScreenOptions}
     >
+      <AppStack.Screen
+        name="ModeSelect"
+        component={ModeSelectScreen}
+        options={{ headerShown: false }}
+      />
       <AppStack.Screen
         name="AppTabs"
         component={AppTabs}
