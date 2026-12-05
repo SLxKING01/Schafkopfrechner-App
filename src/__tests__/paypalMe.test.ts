@@ -1,17 +1,34 @@
 import { paypalMeHandle, paypalMePaymentURL } from '../utils/paypalMe';
 
-it('accepts only the exact PayPal.Me host and a valid handle', () => {
-  expect(paypalMeHandle(' HTTPS://PAYPAL.ME/Beispiel/ ')).toBe('Beispiel');
-  expect(paypalMeHandle('paypal.me/Beispiel')).toBe('Beispiel');
+it('accepts the link formats PayPal hands out and the bare name', () => {
   for (const input of [
+    ' HTTPS://PAYPAL.ME/Beispiel/ ',
+    'paypal.me/Beispiel',
+    'https://www.paypal.me/Beispiel',
+    'www.paypal.me/Beispiel',
+    'https://www.paypal.com/paypalme/Beispiel',
+    'paypal.com/paypalme/Beispiel/',
+    'https://paypal.me/Beispiel?country.x=DE&locale.x=de_DE',
+    'https://paypal.me/Beispiel/3EUR',
+    'https://paypal.me/Beispiel#test',
+    'Beispiel',
+  ])
+    expect(paypalMeHandle(input)).toBe('Beispiel');
+});
+
+it('rejects other hosts, schemes and invalid names', () => {
+  for (const input of [
+    '',
     'http://paypal.me/Beispiel',
     'https://paypal.me.example/Beispiel',
     'https://paypal.me@evil.example/Beispiel',
     'https://evil.example@paypal.me/Beispiel',
+    'https://evil.example/paypal.me/Beispiel',
     'https://paypal.me:443/Beispiel',
-    'https://paypal.me/Beispiel/3EUR',
-    'https://paypal.me/Beispiel?redirect=1',
-    'https://paypal.me/Beispiel#test',
+    'https://www.paypal.com/Beispiel',
+    'https://paypal.me/Bei.spiel',
+    'https://paypal.me/ABCDEFGHIJKLMNOPQRSTU',
+    'Bei spiel',
     'javascript:alert(1)',
   ])
     expect(paypalMeHandle(input)).toBeNull();
