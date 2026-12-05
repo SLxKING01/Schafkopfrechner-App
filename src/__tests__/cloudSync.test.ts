@@ -355,12 +355,46 @@ it('never uploads data to another account or while signed out', async () => {
   usePlayerStore.setState({ players: [{ id: 'p', name: 'Fremd' }] });
   useGameStore.setState({ cloudOwnerId: 'different-owner', isOffline: true });
   await syncGameState();
-  expect(mockRead).not.toHaveBeenCalled();
-  expect(useGameStore.getState().syncError).toContain('anderen Kontos');
-  expect(usePlayerStore.getState().players).toHaveLength(1);
+  // Hidden from this account, never sent to its backup.
+  expect(usePlayerStore.getState().players).toEqual([]);
+  expect(mockRpc).not.toHaveBeenCalledWith(
+    'save_game_state',
+    expect.objectContaining({
+      p_payload: expect.objectContaining({
+        savedPlayers: [{ id: 'p', name: 'Fremd' }],
+      }),
+    }),
+  );
   useAuthStore.setState({ user: null });
+  mockRpc.mockClear();
   await syncGameState();
   expect(mockRpc).not.toHaveBeenCalled();
+});
+
+it('gives set-aside data back to its own account and uploads it', async () => {
+  usePlayerStore.setState({ players: [{ id: 'p', name: 'Fremd' }] });
+  useGameStore.setState({ cloudOwnerId: 'different-owner', isOffline: true });
+  await syncGameState();
+  expect(usePlayerStore.getState().players).toEqual([]);
+  useAuthStore.setState({ user: { id: 'different-owner' } as AuthUser });
+  mockRpc.mockClear();
+  await syncGameState();
+  expect(usePlayerStore.getState().players).toEqual([
+    { id: 'p', name: 'Fremd' },
+  ]);
+  expect(mockRpc).toHaveBeenCalledWith(
+    'save_game_state',
+    expect.objectContaining({
+      p_payload: expect.objectContaining({
+        savedPlayers: [{ id: 'p', name: 'Fremd' }],
+      }),
+    }),
+  );
+  expect(
+    await reliableStorage.getItem(
+      'schafkopfrechner-account-stash:different-owner',
+    ),
+  ).toBeNull();
 });
 
 it('hides backed-up data of the previous account and loads the own backup', async () => {

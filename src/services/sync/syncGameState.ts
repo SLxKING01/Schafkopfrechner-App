@@ -405,6 +405,34 @@ async function resolveConflict(
   });
 }
 
+type AccountStash = {
+  schemaVersion: 1;
+  ownerId: string;
+  cloudVersion: number | null;
+  cloudBaseline: string | null;
+  snapshot: CloudGameState;
+};
+const stashKey = (owner: string) => `schafkopfrechner-account-stash:${owner}`;
+
+/** Brings back data set aside for `owner` when the device holds nothing else. */
+async function restoreAccountStash(owner: string) {
+  const raw = await reliableStorage.getItem(stashKey(owner));
+  if (!raw) return;
+  const state = useGameStore.getState();
+  if (state.cloudOwnerId !== null || hasLocalData(captureGameState())) return;
+  const stash = JSON.parse(raw) as AccountStash;
+  applySnapshot(stash.snapshot);
+  useGameStore.setState({
+    cloudOwnerId: owner,
+    cloudVersion: stash.cloudVersion,
+    cloudBaseline: stash.cloudBaseline,
+    isOffline: true,
+  });
+  await useGameStore.getState().persistGame();
+  await reliableStorage.flush();
+  await reliableStorage.removeItem(stashKey(owner));
+}
+
 let running: Promise<void> | null = null;
 export function syncGameState(): Promise<void> {
   if (resolving) return resolving.catch(() => undefined);
@@ -435,15 +463,23 @@ async function synchronize(): Promise<void> {
   try {
     const foreign = store.getState().cloudOwnerId;
     if (foreign && foreign !== owner) {
-      // Data of the previous account that is safe in its own backup is not
-      // shown to this account; unsaved data stays until that account syncs it.
-      if (!localDataBackedUp(foreign))
-        throw new Error(
-          'Auf diesem Gerät liegen noch nicht gesicherte Spieldaten eines anderen Kontos. Bitte mit diesem Konto anmelden und synchronisieren.',
-        );
+      // Another account's data is never shown to this one. What is not yet in
+      // that account's backup is set aside on this device until it returns.
+      if (!localDataBackedUp(foreign)) {
+        const { cloudVersion, cloudBaseline } = store.getState();
+        await persistConfirmed(stashKey(foreign), {
+          schemaVersion: 1,
+          ownerId: foreign,
+          cloudVersion,
+          cloudBaseline,
+          snapshot: captureGameState(),
+        } satisfies AccountStash);
+      }
       await resetLocalGameData();
       if (!stillSameUser()) return;
     }
+    await restoreAccountStash(owner);
+    if (!stillSameUser()) return;
     const { cloudOwnerId, cloudVersion, cloudBaseline } = store.getState();
     const { data: remote, error } = await supabase
       .from('game_states')
