@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { realtimeTopic } from '../../lib/realtimeTopic';
 import { supabase } from '../../lib/supabase';
 import type { GameTable, Player, Settlement } from '../../types/game';
 import { isCarriedPayment } from '../../utils/interimPayments';
@@ -175,7 +176,7 @@ export function useSettlementEvents(
       schedule();
     };
     const channel = supabase
-      .channel(`settlement-signal:${scope}`)
+      .channel(realtimeTopic(`settlement-signal:${scope}`))
       .on(
         'postgres_changes',
         {

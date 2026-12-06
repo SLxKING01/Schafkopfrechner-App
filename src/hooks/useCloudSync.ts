@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
+import { realtimeTopic } from '../lib/realtimeTopic';
 import { supabase } from '../lib/supabase';
 import {
   refreshSharedTables,
@@ -39,7 +40,7 @@ export function useCloudSync(ready: boolean) {
       }, REALTIME_DEBOUNCE_MS);
     };
     const channel = supabase
-      .channel(`shared-tables:${userId}`)
+      .channel(realtimeTopic(`shared-tables:${userId}`))
       .on(
         'postgres_changes',
         {
