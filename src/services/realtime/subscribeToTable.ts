@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
+import { realtimeTopic } from '../../lib/realtimeTopic';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 
 export type RealtimeTableEvent =
@@ -37,7 +38,7 @@ export function subscribeToTable(
   }
 
   const channel = supabase
-    .channel(`game-table:${tableId}`)
+    .channel(realtimeTopic(`game-table:${tableId}`))
     .on(
       'postgres_changes',
       {
