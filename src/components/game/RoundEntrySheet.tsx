@@ -2177,7 +2177,7 @@ export function RoundEntrySheet({
                 {' Deine Eingabe bleibt erhalten.'}
               </AppText>
               {parallelReview.rounds.map(({ round, actorName }) => (
-                <View key={round.id}>
+                <View key={round.id} style={styles.reviewRound}>
                   <AppText selectable style={styles.hint}>
                     {actorName} hat inzwischen{' '}
                     {formatRoundGameType(round.gameType, round.suit)}{' '}
@@ -2602,4 +2602,5 @@ const styles = StyleSheet.create({
     padding: authSpacing.lgPlus,
     gap: authSpacing.lg,
   },
+  reviewRound: { gap: authSpacing.md },
 });

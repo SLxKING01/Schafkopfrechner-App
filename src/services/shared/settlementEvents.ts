@@ -81,9 +81,14 @@ export function allowedPaymentActions(
     );
   };
   const actions: PaymentAction[] = [];
+  // Whoever stands for both sides (a guest paying the creator) only needs
+  // to confirm the money; reporting it to themselves would be a second step.
+  const bothSides =
+    represents(payment.fromPlayerId) && represents(payment.toPlayerId);
   if (!state.confirmed && represents(payment.fromPlayerId)) {
-    if (!state.reported) actions.push('report');
-    else if (state.report?.actor_id === actorId) actions.push('undo_report');
+    if (!state.reported) {
+      if (!bothSides) actions.push('report');
+    } else if (state.report?.actor_id === actorId) actions.push('undo_report');
   }
   if (represents(payment.toPlayerId)) {
     if (!state.confirmed) actions.push('confirm');

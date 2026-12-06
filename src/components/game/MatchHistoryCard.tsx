@@ -13,6 +13,8 @@ type MatchHistoryCardProps = {
   stockMovement?: string;
   participation?: string;
   winner: string;
+  /** Number of winners, for „gewinnt“ or „gewinnen“. */
+  winnerCount?: number;
   losers: string;
   amount: string;
   time: string;
@@ -33,6 +35,7 @@ export function MatchHistoryCard({
   stockMovement,
   participation,
   winner,
+  winnerCount = 1,
   losers,
   amount,
   time,
@@ -176,7 +179,9 @@ export function MatchHistoryCard({
           {customAmounts
             ? 'Eigenes Spiel'
             : (stockBooking ??
-              (stockDeposit ? 'Stock eingezahlt' : `${winner} gewinnt`))}
+              (stockDeposit
+                ? 'Stock eingezahlt'
+                : `${winner} ${winnerCount > 1 ? 'gewinnen' : 'gewinnt'}`))}
         </AppText>
         {customAmounts ? (
           customAmounts.map((entry, index) => (

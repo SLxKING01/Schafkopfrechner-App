@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useAccountProfiles } from '../../hooks/useAccountProfiles';
 import { appAlert } from '../../lib/appAlert';
 import { setSharedTableRole } from '../../services/shared/sharedTables';
 import { listTableInvitations } from '../../services/shared/tableInvitations';
@@ -32,6 +33,11 @@ export function PlayerAccountsEditor({
   const [invited, setInvited] = useState<TableInvitation[]>([]);
   const tableId = table?.id;
   const canInvite = !!onInvite;
+  const profiles = useAccountProfiles(
+    players.flatMap((player) => (player.userId ? [player.userId] : [])),
+  );
+  const nameOf = (player: (typeof players)[number]) =>
+    profiles[player.userId ?? '']?.displayName ?? player.name;
   useEffect(() => {
     if (!userId || !tableId || !canInvite) return;
     let cancelled = false;
@@ -70,7 +76,7 @@ export function PlayerAccountsEditor({
       {players.map((player) => (
         <View key={player.id} style={styles.row}>
           <View style={{ flex: 1 }}>
-            <AppText>{player.name}</AppText>
+            <AppText>{nameOf(player)}</AppText>
             <AppText style={styles.hint}>
               {player.userId
                 ? player.userId === userId
