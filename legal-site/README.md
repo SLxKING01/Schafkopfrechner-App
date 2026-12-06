@@ -7,7 +7,7 @@ Statische Seiten für Datenschutzerklärung, Impressum und Konto-Löschung. Kein
 | `datenschutz.html` | App Store Connect, Google Play, `EXPO_PUBLIC_PRIVACY_URL` |
 | `impressum.html` | `EXPO_PUBLIC_IMPRINT_URL` |
 | `konto-loeschen.html` | Google Play (Konto-Löschung ohne App) |
-| `index.html` | Übersicht, als Support-URL bei Apple nutzbar |
+| `index.html` | Hilfe und Kontakt plus Übersicht, Support-URL bei Apple |
 
 Gelb markierte `[Platzhalter]` vor der Veröffentlichung ersetzen. `npm run check:legal` schlägt fehl, solange noch welche drin sind.
 
