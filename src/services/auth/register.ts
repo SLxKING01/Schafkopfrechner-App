@@ -46,3 +46,22 @@ export async function resendConfirmation(email: string) {
   });
   return { error };
 }
+
+/**
+ * Whether no other account uses this display name (case-insensitive).
+ * Returns null when it cannot be checked; the server then appends a number
+ * to a taken name instead of failing the signup.
+ */
+export async function displayNameAvailable(
+  name: string,
+): Promise<boolean | null> {
+  if (!isSupabaseConfigured) return null;
+  try {
+    const { data, error } = await supabase.rpc('sk_display_name_available', {
+      p_name: name.trim(),
+    });
+    return error || typeof data !== 'boolean' ? null : data;
+  } catch {
+    return null;
+  }
+}

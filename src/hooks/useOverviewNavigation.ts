@@ -26,6 +26,8 @@ export function useOverviewNavigation() {
         navigation.navigate('ActiveGame', { roundId: round.id });
       else if (table.target.kind === 'running')
         resume(table.target.tableId, round.id);
+      else if (table.target.kind === 'exited')
+        navigation.navigate('PersonalSettlements');
       else if (table.target.kind === 'archive')
         navigation.navigate('Settlement', {
           tableId: table.target.tableId,
@@ -39,6 +41,8 @@ export function useOverviewNavigation() {
     openTarget: (target: OverviewTarget) => {
       if (target.kind === 'active') navigation.navigate('ActiveGame');
       else if (target.kind === 'running') resume(target.tableId);
+      else if (target.kind === 'exited')
+        navigation.navigate('PersonalSettlements');
       else if (target.kind === 'archive')
         navigation.navigate('Settlement', { tableId: target.tableId });
       else

@@ -130,7 +130,7 @@ export async function saveOwnProfile(
     return result;
   } catch (error) {
     const code = (error as { code?: string }).code;
-    if (code === 'PT409' || code === '22023' || code === '42501')
+    if (['PT409', '22023', '42501', '23505'].includes(code ?? ''))
       mayHaveCommitted = false;
     throw Object.assign(
       error instanceof Error

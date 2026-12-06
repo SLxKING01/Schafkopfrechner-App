@@ -2,6 +2,7 @@ import { gameRuleDefinitions } from '../constants/tableSettings';
 import type { Game } from '../models/Game';
 import type { MatchDay } from '../models/MatchDay';
 import type { Player as SavedPlayer } from '../models/Player';
+import type { ExitedTable } from '../services/shared/exitedTables';
 import type {
   ArchivedGameDay,
   GameRound,
@@ -38,13 +39,17 @@ type OverviewInput = {
   savedPlayers: SavedPlayer[];
   matchDays: MatchDay[];
   activeMatchDayId: string | null;
+  /** Shared tables this account lost access to, frozen at that moment. */
+  exitedTables?: ExitedTable[];
 };
 export type OverviewTarget =
   | { kind: 'active' }
   /** A running table parked on this device while another one is open. */
   | { kind: 'running'; tableId: string }
   | { kind: 'archive'; tableId: string }
-  | { kind: 'legacy'; matchDayId: string };
+  | { kind: 'legacy'; matchDayId: string }
+  /** A shared table this account no longer has access to. */
+  | { kind: 'exited'; tableId: string };
 export type OverviewRound = {
   id: string;
   tableName: string;
@@ -226,6 +231,19 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
         amountCents: toSafeCents(payment.amount)!,
         target,
       });
+  }
+  // Evenings at tables this account lost access to stay in its statistics.
+  for (const exited of input.exitedTables ?? []) {
+    if (days.has(exited.tableId)) continue;
+    completedTables++;
+    addRounds(
+      `table:${exited.tableId}`,
+      exited.name,
+      exited.players,
+      exited.rounds,
+      { kind: 'exited', tableId: exited.tableId },
+      'id',
+    );
   }
   // Older offline games remain visible; they have no stored paid/unpaid payment status.
   for (const day of input.matchDays) {
