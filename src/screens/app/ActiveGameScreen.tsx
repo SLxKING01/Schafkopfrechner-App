@@ -10,7 +10,6 @@ import {
   Menu,
   ReceiptText,
   SlidersHorizontal,
-  Trash2,
   UserPlus,
   UsersRound,
 } from 'lucide-react-native';
@@ -152,7 +151,6 @@ function triggerSaveHaptic() {
 }
 
 type FinishDialog =
-  | { kind: 'archive' }
   | { kind: 'confirm' }
   | { kind: 'stock'; potCents: number }
   | { kind: 'message'; title: string; message: string };
@@ -577,8 +575,7 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
     [finishGameDay, navigation],
   );
 
-  // `confirmed` skips the safety question when the user already confirmed
-  // (e.g. via "Tisch archivieren").
+  // `confirmed` skips the safety question once the user answered it.
   const finishDay = useCallback(
     (confirmed = false) => {
       triggerSelectionHaptic();
@@ -589,11 +586,6 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
     },
     [completeFinish],
   );
-
-  const confirmArchiveTable = useCallback(() => {
-    triggerSelectionHaptic();
-    setFinishDialog({ kind: 'archive' });
-  }, []);
 
   const openTableSettings = useCallback(() => {
     triggerSelectionHaptic();
@@ -1186,16 +1178,16 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Tisch archivieren"
+              accessibilityLabel="Spieltag abschließen"
               disabled={!canManage}
               style={styles.menuItem}
               onPress={() => {
                 setMenuVisible(false);
-                confirmArchiveTable();
+                finishDay();
               }}
             >
-              <AppIcon icon={Trash2} size="md" color={screenColors.red} />
-              <AppText style={styles.menuText}>Tisch archivieren</AppText>
+              <AppIcon icon={ReceiptText} size="md" color={screenColors.gold} />
+              <AppText style={styles.menuText}>Spieltag abschließen</AppText>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -1301,13 +1293,11 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                 accessibilityRole="header"
                 style={[styles.menuTitle, styles.deleteTitle]}
               >
-                {finishDialog.kind === 'archive'
-                  ? 'Tisch archivieren'
-                  : finishDialog.kind === 'confirm'
-                    ? 'Spieltag abschließen?'
-                    : finishDialog.kind === 'stock'
-                      ? 'Rest-Stock abschließen'
-                      : finishDialog.title}
+                {finishDialog.kind === 'confirm'
+                  ? 'Spieltag abschließen?'
+                  : finishDialog.kind === 'stock'
+                    ? 'Rest-Stock abschließen'
+                    : finishDialog.title}
               </AppText>
               <AppText
                 accessibilityRole={
@@ -1315,21 +1305,12 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                 }
                 style={styles.menuText}
               >
-                {finishDialog.kind === 'archive'
-                  ? 'Der Spieltag wird abgeschlossen und die Abrechnung vorbereitet.'
-                  : finishDialog.kind === 'confirm'
-                    ? 'Danach können an diesem Tisch keine Spiele mehr eingetragen werden. Die Abrechnung wird erstellt.'
-                    : finishDialog.kind === 'stock'
-                      ? `${formatAmount(finishDialog.potCents / 100)} liegen im Stock. Verteilen teilt den Stock unter den aktuell aktiven Spielern auf, einschließlich des regulär aussetzenden Gebers. Pausierte Spieler erhalten keinen Anteil. Übernehmen eröffnet einen Folgetisch mit demselben Stock.`
-                      : finishDialog.message}
+                {finishDialog.kind === 'confirm'
+                  ? 'Danach können an diesem Tisch keine Spiele mehr eingetragen werden. Die Abrechnung wird erstellt.'
+                  : finishDialog.kind === 'stock'
+                    ? `${formatAmount(finishDialog.potCents / 100)} liegen im Stock. Verteilen teilt den Stock unter den aktuell aktiven Spielern auf, einschließlich des regulär aussetzenden Gebers. Pausierte Spieler erhalten keinen Anteil. Übernehmen eröffnet einen Folgetisch mit demselben Stock.`
+                    : finishDialog.message}
               </AppText>
-              {finishDialog.kind === 'archive' ? (
-                <GoldButton
-                  title="Archivieren"
-                  accessibilityLabel="Archivieren bestätigen"
-                  onPress={() => finishDay(true)}
-                />
-              ) : null}
               {finishDialog.kind === 'confirm' ? (
                 <GoldButton
                   title="Abschließen"
