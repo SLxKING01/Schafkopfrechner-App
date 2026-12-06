@@ -68,7 +68,8 @@ export function GameTypeSelector({
   );
 }
 const styles = StyleSheet.create({
-  list: { flexDirection: 'column' },
+  // No wrapping: on the web a wrapping column shrinks rows to their text.
+  list: { flexDirection: 'column', flexWrap: 'nowrap' },
   listCard: {
     flexDirection: 'row',
     alignItems: 'center',

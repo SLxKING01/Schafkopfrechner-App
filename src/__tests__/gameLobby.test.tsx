@@ -86,7 +86,7 @@ it('opens a real table on the web', async () => {
   });
   await act(async () => {
     view.root
-      .findByProps({ accessibilityLabel: 'Testtisch oeffnen' })
+      .findByProps({ accessibilityLabel: 'Testtisch öffnen' })
       .props.onPress();
   });
   expect(mockNavigate).toHaveBeenCalledWith('ActiveGame');
@@ -111,7 +111,7 @@ it('opens settlement for a finished table instead of ignoring its click', async 
   });
   await act(async () => {
     view.root
-      .findByProps({ accessibilityLabel: 'Abendtisch oeffnen' })
+      .findByProps({ accessibilityLabel: 'Abendtisch öffnen' })
       .props.onPress();
   });
   expect(mockNavigate).toHaveBeenCalledWith('Settlement', {
@@ -234,7 +234,7 @@ it.each(['web', 'ios'] as const)(
     expect(useGameStore.getState().activeGame).toBe(true);
     await act(async () =>
       view.root
-        .findByProps({ accessibilityLabel: 'Neuer Tisch oeffnen' })
+        .findByProps({ accessibilityLabel: 'Neuer Tisch öffnen' })
         .props.onPress(),
     );
     expect(mockNavigate).toHaveBeenCalledWith('ActiveGame');
@@ -268,7 +268,7 @@ it('opens an archived evening alongside a new table and updates only its payment
   expect(lobby.root.findByType(FlatList).props.data).toHaveLength(2);
   await act(async () =>
     lobby.root
-      .findByProps({ accessibilityLabel: 'Archivabend oeffnen' })
+      .findByProps({ accessibilityLabel: 'Archivabend öffnen' })
       .props.onPress(),
   );
   expect(mockNavigate).toHaveBeenCalledWith('Settlement', {

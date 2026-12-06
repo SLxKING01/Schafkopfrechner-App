@@ -297,10 +297,14 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
     roundPlayers(currentTable, players, rounds.length).map((p) => p.id),
   );
   const nextDealerId = getNextDealerId(currentTable, players, rounds.length);
-  const dealerName =
-    players.find(({ id }) => id === currentDealerId)?.name ?? '–';
-  const nextDealerName =
-    players.find(({ id }) => id === nextDealerId)?.name ?? '–';
+  // A seat linked to an account shows the account's name, as in the list.
+  const seatName = (id: string | null | undefined) => {
+    const player = players.find((p) => p.id === id);
+    if (!player) return '–';
+    return accountProfiles[player.userId ?? '']?.displayName ?? player.name;
+  };
+  const dealerName = seatName(currentDealerId);
+  const nextDealerName = seatName(nextDealerId);
   const recentRounds = useMemo(() => [...rounds].reverse(), [rounds]);
   const playedRounds = rounds.filter(isPlayedRound).length;
   const placedCoinCount = useMemo(
@@ -2079,6 +2083,7 @@ const HistoryRoundRow = memo(function HistoryRoundRow({
       losers={losers}
       time={time}
       winner={winner}
+      winnerCount={roundWinnerIds(round).length}
     />
   );
 });

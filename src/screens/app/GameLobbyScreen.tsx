@@ -653,7 +653,9 @@ export function GameLobbyScreen() {
                 <AppIcon icon={ReceiptText} color={screenColors.gold} />
               </View>
             </View>
-            <AppText style={styles.shortcutTitle}>Frühere Abrechnungen</AppText>
+            <AppText style={styles.shortcutTitle}>
+              {'Frühere Abrech­nungen'}
+            </AppText>
           </Pressable>
         </View>
       ) : null}
@@ -916,7 +918,7 @@ const TableCard = memo(function TableCard({
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${table.name} oeffnen`}
+              accessibilityLabel={`${table.name} öffnen`}
               disabled={isDraggingAny && !isReordering}
               onPress={() => onPress(table)}
               style={({ pressed }) => [
