@@ -1,7 +1,14 @@
 import { useNavigation } from '@react-navigation/native';
 import { Link as LinkIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet } from 'react-native';
+import {
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import { AuthBackground } from '../../components/auth/AuthBackground';
 import { AuthInput } from '../../components/auth/AuthInput';
@@ -124,9 +131,9 @@ export function PayPalMeScreen() {
         ) : (
           <>
             <AppText style={styles.text}>
-              Wer dir aus einer gemeinsamen Abrechnung Geld schuldet, sieht
-              diesen Link und kann direkt bezahlen. Ob das Konto dir gehört,
-              prüft die App nicht.
+              Wer dir an einem gemeinsamen Tisch Geld schuldet, sieht diesen
+              Link in der Abrechnung und kann direkt bezahlen. Ob das Konto dir
+              gehört, prüft die App nicht.
             </AppText>
             {saved === undefined ? (
               error ? (
@@ -161,33 +168,38 @@ export function PayPalMeScreen() {
                 />
                 {error ? <Notice>{error}</Notice> : null}
                 {success ? <Notice tone="success">{success}</Notice> : null}
-                <GoldButton
-                  title="Link speichern"
-                  loading={busy}
-                  // An invalid link stays tappable so the error explains it.
-                  disabled={
-                    busy ||
-                    !draft.trim() ||
-                    (!!saved && paypalMeHandle(draft) === saved)
-                  }
-                  onPress={() => void update()}
-                />
-                {saved ? (
-                  <>
-                    <AppButton
-                      title="Link öffnen"
-                      variant="secondary"
+                {saved && paypalMeHandle(draft) === saved ? (
+                  // Saved and unchanged: no save button, only small actions.
+                  <View style={styles.actions}>
+                    <AppText style={styles.saved}>Hinterlegt</AppText>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="PayPal.Me-Link öffnen"
                       disabled={busy}
                       onPress={() => void openLink()}
-                    />
-                    <AppButton
-                      title="Link entfernen"
-                      variant="danger"
+                      style={styles.action}
+                    >
+                      <AppText style={styles.link}>Öffnen</AppText>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="PayPal.Me-Link entfernen"
                       disabled={busy}
                       onPress={confirmRemove}
-                    />
-                  </>
-                ) : null}
+                      style={styles.action}
+                    >
+                      <AppText style={styles.link}>Entfernen</AppText>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <GoldButton
+                    title={saved ? 'Änderung speichern' : 'Link speichern'}
+                    loading={busy}
+                    // An invalid link stays tappable so the error explains it.
+                    disabled={busy || !draft.trim()}
+                    onPress={() => void update()}
+                  />
+                )}
               </>
             )}
             {saved === undefined && error ? <Notice>{error}</Notice> : null}
@@ -203,6 +215,22 @@ const styles = StyleSheet.create({
     gap: authSpacing.md,
     paddingBottom: authSpacing.xxxl,
     paddingHorizontal: authSpacing.xl,
+  },
+  actions: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: authSpacing.md,
+  },
+  saved: {
+    color: authColors.textSecondary,
+    flex: 1,
+    fontSize: authTypography.label,
+  },
+  action: { justifyContent: 'center', minHeight: 44, paddingHorizontal: 4 },
+  link: {
+    color: authColors.gold,
+    fontSize: authTypography.label,
+    fontWeight: '700',
   },
   text: {
     color: authColors.textSecondary,
