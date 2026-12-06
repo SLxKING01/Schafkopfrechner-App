@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { openPayPal, useInterimPayPal } from '../../hooks/useInterimPayPal';
 import { reliableStorage } from '../../storage/reliableStorage';
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
@@ -20,6 +21,7 @@ import {
 } from '../../utils/interimPayments';
 import { tableAccess } from '../../utils/tableAccess';
 import { GoldButton } from '../auth/GoldButton';
+import { AppButton } from '../ui/AppButton';
 import { AppText } from '../ui/AppText';
 
 const money = (amount: number) => `${amount.toFixed(2).replace('.', ',')} €`;
@@ -53,6 +55,26 @@ export function InterimPaymentsPanel({
   const name = (id: string) =>
     players.find((p) => p.id === id)?.name ?? 'Unbekannt';
   const revision = paymentRevision(table, balances);
+  const paypalURL = useInterimPayPal(table, players, actorId, revision);
+  const [paypalError, setPaypalError] = useState('');
+  const paypalButton = (payment: Settlement) => {
+    const url = paypalURL(payment);
+    return url ? (
+      <AppButton
+        title="Mit PayPal bezahlen"
+        accessibilityLabel={`${money(payment.amount)} an ${name(payment.toPlayerId)} mit PayPal bezahlen`}
+        variant="secondary"
+        onPress={() => {
+          setPaypalError('');
+          openPayPal(url).catch(() =>
+            setPaypalError(
+              'PayPal konnte nicht geöffnet werden. Bitte versuche es erneut.',
+            ),
+          );
+        }}
+      />
+    ) : null;
+  };
   // A funded stock prevents a complete zero-sum plan. Individual transfers
   // are still offered between players who currently owe and receive money.
   const due = useGameStore.getState();
@@ -101,11 +123,19 @@ export function InterimPaymentsPanel({
       <View style={s.stack}>
         <AppText style={s.note}>Zahlungen verwaltet der Ersteller.</AppText>
         {candidates.map((payment) => (
-          <AppText key={payment.id}>
-            {name(payment.fromPlayerId)} → {name(payment.toPlayerId)}:{' '}
-            {money(payment.amount)}
-          </AppText>
+          <View key={payment.id} style={s.stack}>
+            <AppText>
+              {name(payment.fromPlayerId)} → {name(payment.toPlayerId)}:{' '}
+              {money(payment.amount)}
+            </AppText>
+            {paypalButton(payment)}
+          </View>
         ))}
+        {paypalError ? (
+          <AppText accessibilityRole="alert" style={s.note}>
+            {paypalError}
+          </AppText>
+        ) : null}
       </View>
     );
   return (
@@ -126,27 +156,34 @@ export function InterimPaymentsPanel({
         </AppText>
       ) : (
         candidates.map((payment) => (
-          <Pressable
-            key={payment.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${name(payment.fromPlayerId)} an ${name(payment.toPlayerId)}: Zwischenzahlung erfassen`}
-            disabled={busy || needsRetry}
-            onPress={() => {
-              setSelected({ payment, revision });
-              setAmount(String(payment.amount).replace('.', ','));
-              setConfirmAll(null);
-              setError('');
-            }}
-            style={s.row}
-          >
-            <AppText style={s.text}>
-              {name(payment.fromPlayerId)} → {name(payment.toPlayerId)}
-            </AppText>
-            <AppText style={s.heading}>{money(payment.amount)}</AppText>
-            <AppText style={s.note}>Betrag erfassen</AppText>
-          </Pressable>
+          <View key={payment.id} style={s.stack}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${name(payment.fromPlayerId)} an ${name(payment.toPlayerId)}: Zwischenzahlung erfassen`}
+              disabled={busy || needsRetry}
+              onPress={() => {
+                setSelected({ payment, revision });
+                setAmount(String(payment.amount).replace('.', ','));
+                setConfirmAll(null);
+                setError('');
+              }}
+              style={s.row}
+            >
+              <AppText style={s.text}>
+                {name(payment.fromPlayerId)} → {name(payment.toPlayerId)}
+              </AppText>
+              <AppText style={s.heading}>{money(payment.amount)}</AppText>
+              <AppText style={s.note}>Betrag erfassen</AppText>
+            </Pressable>
+            {paypalButton(payment)}
+          </View>
         ))
       )}
+      {paypalError ? (
+        <AppText accessibilityRole="alert" style={s.note}>
+          {paypalError}
+        </AppText>
+      ) : null}
       {selected ? (
         <View style={s.stack}>
           <AppText style={s.heading}>
