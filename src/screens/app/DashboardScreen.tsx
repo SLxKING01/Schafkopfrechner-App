@@ -318,9 +318,11 @@ export function DashboardScreen() {
                     {count(table.rounds.length, 'Spiel', 'Spiele')} ·{' '}
                     {table.target.kind === 'legacy'
                       ? 'frühere App-Version'
-                      : open
-                        ? `${count(open, 'Zahlung', 'Zahlungen')} offen`
-                        : 'abgerechnet'}
+                      : table.target.kind === 'exited'
+                        ? 'kein Zugriff mehr'
+                        : open
+                          ? `${count(open, 'Zahlung', 'Zahlungen')} offen`
+                          : 'abgerechnet'}
                   </AppText>
                 </View>
                 <AppIcon

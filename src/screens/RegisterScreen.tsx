@@ -13,7 +13,11 @@ import { AppText } from '../components/ui/AppText';
 import { Notice } from '../components/ui/Notice';
 import { isSupabaseConfigured } from '../lib/supabase';
 import type { AuthStackScreenProps } from '../navigation/types';
-import { register, resendConfirmation } from '../services/auth/register';
+import {
+  displayNameAvailable,
+  register,
+  resendConfirmation,
+} from '../services/auth/register';
 import { useAuthStore } from '../store/authStore';
 import { authColors } from '../theme/colors';
 import { authSpacing } from '../theme/spacing';
@@ -79,6 +83,11 @@ export function RegisterScreen({ navigation }: RegisterScreenProps) {
 
     setIsSubmitting(true);
     try {
+      if ((await displayNameAvailable(username)) === false)
+        return fail(
+          'Dieser Anzeigename ist schon vergeben. Bitte wähle einen anderen.',
+          'username',
+        );
       const result = await register({ username, email, password });
       if (result.error) fail(signUpErrorMessage(result.error));
       else if (result.session) setSession(result.session);

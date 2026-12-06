@@ -258,6 +258,12 @@ export function ProfileEditor({
       const failure = reason as { code?: string; mayHaveCommitted?: boolean };
       const uncertain = !!saved.current || failure.mayHaveCommitted === true;
       setDraft((previous) => ({ ...previous, uncertain }));
+      if (failure.code === '23505' && !saved.current) {
+        setError(
+          'Dieser Anzeigename ist schon vergeben. Bitte wähle einen anderen.',
+        );
+        return;
+      }
       setError(
         `${saved.current ? 'Profil gespeichert; der lokale Entwurf konnte noch nicht entfernt werden.' : 'Speichern nicht bestätigt. Deine Eingabe bleibt erhalten.'} ${reason instanceof Error ? reason.message : 'Bitte erneut versuchen.'}${uncertain ? ' Bitte erneut speichern, um den Stand zu bestätigen. Bis dahin ist die Bearbeitung gesperrt.' : ''}`,
       );

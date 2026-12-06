@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { useExitedTables } from '../services/shared/exitedTables';
+import { useAuthStore } from '../store/authStore';
 import { useGameStore } from '../store/gameStore';
 import { useMatchDayStore } from '../store/matchDayStore';
 import { usePlayerStore } from '../store/playerStore';
@@ -18,6 +20,7 @@ export function useGameOverview() {
   const savedPlayers = usePlayerStore((s) => s.players);
   const matchDays = useMatchDayStore((s) => s.matchDays);
   const activeMatchDayId = useMatchDayStore((s) => s.activeMatchDayId);
+  const exitedTables = useExitedTables(useAuthStore((s) => s.user?.id));
   const [today, setToday] = useState(() => new Date().setHours(0, 0, 0, 0));
   useEffect(() => {
     const refresh = () => setToday(new Date().setHours(0, 0, 0, 0));
@@ -45,6 +48,7 @@ export function useGameOverview() {
           savedPlayers,
           matchDays,
           activeMatchDayId,
+          exitedTables,
         },
         new Date(today),
       ),
@@ -60,6 +64,7 @@ export function useGameOverview() {
       savedPlayers,
       matchDays,
       activeMatchDayId,
+      exitedTables,
       today,
     ],
   );
