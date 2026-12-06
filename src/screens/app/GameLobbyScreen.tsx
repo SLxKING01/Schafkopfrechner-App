@@ -48,6 +48,7 @@ import { SharedTableConflictNotice } from '../../components/game/SharedTablePane
 import { AppIcon } from '../../components/ui/AppIcon';
 import { AppText } from '../../components/ui/AppText';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { useOpenPaymentCounts } from '../../hooks/useOpenPaymentCounts';
 import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
 import { appAlert } from '../../lib/appAlert';
 import type { AppStackParamList } from '../../navigation/types';
@@ -214,6 +215,19 @@ export function GameLobbyScreen() {
   }, [hydrateVisibility]);
   const [favoriteTableIds, setFavoriteTableIds] = useState<string[]>([]);
   const receivedInvitations = useReceivedInvitations().length;
+  const [focusCount, setFocusCount] = useState(0);
+  useEffect(
+    () =>
+      navigation.addListener?.('focus', () =>
+        setFocusCount((count) => count + 1),
+      ),
+    [navigation],
+  );
+  const openPaymentsRefresh = useMemo(
+    () => [focusCount, archivedGameDays],
+    [focusCount, archivedGameDays],
+  );
+  const serverOpenPayments = useOpenPaymentCounts(userId, openPaymentsRefresh);
   const [activeReorderTableId, setActiveReorderTableId] = useState<
     string | null
   >(null);
@@ -240,7 +254,8 @@ export function GameLobbyScreen() {
       // A parked running table has only provisional balances, no payments yet.
       const openPayments = day.table.isActive
         ? 0
-        : day.settlements.filter((payment) => !payment.isPaid).length;
+        : (serverOpenPayments[day.table.id] ??
+          day.settlements.filter((payment) => !payment.isPaid).length);
       const games = day.rounds.filter((round) => !isStockBooking(round)).length;
       return {
         id: day.table.id,
@@ -270,7 +285,14 @@ export function GameLobbyScreen() {
         ? [...tables, ...automaticTables, ...archivedTables]
         : [...automaticTables, ...archivedTables, ...tables],
     );
-  }, [activeGame, archivedGameDays, currentTable, players, remoteTables]);
+  }, [
+    activeGame,
+    archivedGameDays,
+    currentTable,
+    players,
+    remoteTables,
+    serverOpenPayments,
+  ]);
 
   const availableTableIds = useMemo(
     () => baseTables.map((table) => table.id),

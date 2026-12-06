@@ -652,7 +652,7 @@ it.each([
   },
 );
 
-it('archives the table through an in-app confirmation', async () => {
+it('finishes the day from the table menu', async () => {
   const originalId = useGameStore.getState().currentTable!.id;
   let view: ReturnType<typeof renderer.create>;
   await act(async () => {
@@ -672,9 +672,9 @@ it('archives the table through an in-app confirmation', async () => {
       )!
       .props.onPress();
   await act(async () => press('Tischmenü öffnen'));
-  await act(async () => press('Tisch archivieren'));
+  await act(async () => press('Spieltag abschließen'));
   expect(useGameStore.getState().activeGame).toBe(true);
-  await act(async () => press('Archivieren bestätigen'));
+  await act(async () => press('Abschließen'));
   expect(useGameStore.getState().activeGame).toBe(false);
   expect(navigate).toHaveBeenCalledWith('Settlement', { tableId: originalId });
   await act(async () => view.unmount());
