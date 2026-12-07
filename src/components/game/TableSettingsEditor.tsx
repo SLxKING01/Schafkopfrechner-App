@@ -15,7 +15,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   bonusRuleDefinitions,
   gameRuleDefinitions,
-  getGameRules,
   normalizeTableSettings,
   type TableSettingDefinition,
 } from '../../constants/tableSettings';
@@ -24,7 +23,6 @@ import { authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
 import type {
   BonusRuleId,
-  GameRuleOptions,
   TableGameTypeId,
   TableSettingEntry,
   TableSettings,
@@ -48,34 +46,29 @@ type InfoState = {
   warning?: boolean;
 } | null;
 
-const sections = [
-  {
-    definitions: gameRuleDefinitions.filter(
-      (definition) => definition.section === 'base',
-    ),
-    key: 'base',
-    title: 'Grundspiele',
-    type: 'games' as const,
-  },
-  {
-    definitions: bonusRuleDefinitions,
-    key: 'bonus',
-    title: 'Bonusregeln',
-    type: 'bonusRules' as const,
-  },
-  {
-    definitions: gameRuleDefinitions.filter(
-      (definition) => definition.section === 'variant',
-    ),
-    key: 'variant',
-    title: 'Weitere Spielvarianten',
-    type: 'games' as const,
-  },
-];
+type RowDefinition = TableSettingDefinition<TableGameTypeId | BonusRuleId>;
+
+const gameDefinition = (id: TableGameTypeId) =>
+  gameRuleDefinitions.find((definition) => definition.id === id)!;
+const bonusDefinition = (id: BonusRuleId) =>
+  bonusRuleDefinitions.find((definition) => definition.id === id)!;
+
+/** Stoß is entered per round, so its table factor is not offered here. */
+const baseGames = (['rufspiel', 'solo'] as const).map(gameDefinition);
+const baseBonuses = (
+  ['laufende', 'schneider', 'schwarz', 'leger'] as const
+).map(bonusDefinition);
+const passGames = (['ramsch', 'stock'] as const).map(gameDefinition);
+const variantGames = gameRuleDefinitions.filter(
+  ({ id }) => !['rufspiel', 'solo', 'ramsch', 'stock'].includes(id),
+);
+
+const MISDEAL_INFO =
+  'Vergibt derselbe Geber zweimal hintereinander, zahlt er jedem Mitspieler den Solo-Tarif.';
 
 function formatValue(value: number, mode: TableSettingEntry['mode']) {
   if (mode === 'multiplier') {
-    return `${value.toFixed(0)}x`;
+    return `×${value.toFixed(0)}`;
   }
 
   return value.toFixed(2).replace('.', ',');
@@ -107,19 +100,6 @@ export const TableSettingsEditor = memo(function TableSettingsEditor({
       return;
     }
     setModeError('');
-    if (
-      (nextMode === 'stock' && safeSettings.games.ramsch.enabled) ||
-      (nextMode === 'ramsch' && safeSettings.games.stock.enabled)
-    ) {
-      const activeLabel = nextMode === 'stock' ? 'Ramsch' : 'Stock';
-      const nextLabel = nextMode === 'stock' ? 'Stock' : 'Ramsch';
-      setInfo({
-        label: `${activeLabel} ist bereits aktiv`,
-        description: `Deaktiviere zuerst ${activeLabel}, um ${nextLabel} zu aktivieren. Es kann nur eine Weiter-Regel aktiv sein.`,
-        warning: true,
-      });
-      return;
-    }
     onChange({
       ...safeSettings,
       stockStakeConfigured:
@@ -141,23 +121,6 @@ export const TableSettingsEditor = memo(function TableSettingsEditor({
       },
     });
   };
-  const [expandedRules, setExpandedRules] = useState<TableGameTypeId | null>(
-    null,
-  );
-  const rules = expandedRules
-    ? getGameRules(safeSettings, expandedRules)
-    : null;
-  const changeRules = (change: Partial<GameRuleOptions>) => {
-    if (!expandedRules || !rules) return;
-    onChange({
-      ...safeSettings,
-      gameRules: {
-        ...safeSettings.gameRules,
-        [expandedRules]: { ...rules, ...change },
-      },
-    });
-  };
-
   const updateEntry = useCallback(
     (
       group: 'games' | 'bonusRules',
@@ -189,284 +152,165 @@ export const TableSettingsEditor = memo(function TableSettingsEditor({
     [onChange, safeSettings],
   );
 
+  const row = (
+    group: 'games' | 'bonusRules',
+    definition: RowDefinition,
+    index: number,
+    hideToggle = false,
+  ) => (
+    <SettingRow
+      key={definition.id}
+      divided={index > 0}
+      hideToggle={hideToggle}
+      definition={definition}
+      entry={
+        group === 'games'
+          ? safeSettings.games[definition.id as TableGameTypeId]
+          : safeSettings.bonusRules[definition.id as BonusRuleId]
+      }
+      onInfo={() =>
+        setInfo({
+          description: definition.description,
+          label: definition.label,
+        })
+      }
+      onToggle={(enabled) => updateEntry(group, definition.id, { enabled })}
+      onValueChange={(value) => updateEntry(group, definition.id, { value })}
+    />
+  );
+  const misdealEnabled = safeSettings.misdealPenaltyEnabled ?? false;
+
   return (
     <>
       <View style={styles.root}>
         <View style={styles.section}>
-          <AppText style={styles.sectionTitle}>
-            Strafe bei zweimaligem Vergeben
-          </AppText>
-          <AppSwitch
-            accessibilityLabel="Strafe bei zweimaligem Vergeben"
-            value={safeSettings.misdealPenaltyEnabled ?? false}
-            onValueChange={(misdealPenaltyEnabled) =>
-              onChange({ ...safeSettings, misdealPenaltyEnabled })
-            }
-          />
+          <AppText style={styles.sectionTitle}>Grundeinstellungen</AppText>
+          <View style={styles.card}>
+            {baseGames.map((definition, index) =>
+              row('games', definition, index),
+            )}
+            {baseBonuses.map((definition, index) =>
+              row('bonusRules', definition, baseGames.length + index),
+            )}
+          </View>
         </View>
         <View style={styles.section}>
           <AppText style={styles.sectionTitle}>Wenn alle weiter sagen</AppText>
-          <View
-            style={{
-              flexDirection: fontScale >= 1.3 ? 'column' : 'row',
-              gap: 8,
-            }}
-          >
-            {(
-              [
-                ['stock', 'Stock'],
-                ['ramsch', 'Ramsch'],
-                ['off', 'Beides aus'],
-              ] as const
-            ).map(([id, label]) => (
-              <Pressable
-                key={id}
-                accessibilityRole="radio"
-                accessibilityLabel={`Weiter-Regel ${label}`}
-                accessibilityState={{ checked: mode === id }}
-                aria-checked={mode === id}
-                onPress={() => chooseMode(id)}
-                style={[
-                  {
-                    flex: fontScale >= 1.3 ? undefined : 1,
-                    minWidth: 0,
-                    minHeight: 44,
-                    justifyContent: 'center',
-                    borderWidth: 1,
-                    borderRadius: authRadius.md,
-                    paddingHorizontal: 4,
-                    paddingVertical: 10,
-                    alignItems: 'center',
-                    backgroundColor:
-                      mode === id ? 'rgba(231,198,92,0.18)' : 'transparent',
-                    borderColor:
-                      mode === id
-                        ? authColors.goldHighlight
-                        : authColors.borderSoft,
-                  },
-                ]}
-              >
-                <AppText
-                  style={{
-                    fontSize: authTypography.label,
-                    textAlign: 'center',
-                    color:
-                      mode === id
-                        ? authColors.goldHighlight
-                        : authColors.textSecondary,
-                  }}
-                >
-                  {label}
-                </AppText>
-              </Pressable>
-            ))}
-          </View>
-          {stockBalanceCents > 0 ? (
-            <AppText style={styles.infoDescription}>
-              Stock: {(stockBalanceCents / 100).toFixed(2).replace('.', ',')} €
-              · Wechsel erst bei leerem Stock.
-            </AppText>
-          ) : null}
-          {modeError ? (
-            <AppText accessibilityRole="alert" style={styles.infoDescription}>
-              {modeError}
-            </AppText>
-          ) : null}
-          {mode === 'stock' ? (
-            <AppText style={styles.infoDescription}>
-              Einsatz pro Spieler. Beim Speichern wählst du, ob neue Tarife nur
-              ab jetzt oder auch für bisherige Spiele gelten.
-            </AppText>
-          ) : null}
-        </View>
-        {sections.map((section) => (
-          <View key={section.key} style={styles.section}>
-            <AppText style={styles.sectionTitle}>{section.title}</AppText>
-            <View style={styles.rows}>
-              {section.definitions.map((definition) => {
-                const entry =
-                  section.type === 'games'
-                    ? safeSettings.games[definition.id as TableGameTypeId]
-                    : safeSettings.bonusRules[definition.id as BonusRuleId];
-
-                return (
-                  <SettingRow
-                    key={definition.id}
-                    definition={definition}
-                    entry={entry}
-                    onInfo={() =>
-                      setInfo({
-                        description: definition.description,
-                        label: definition.label,
-                      })
-                    }
-                    onToggle={(enabled) =>
-                      definition.id === 'ramsch' || definition.id === 'stock'
-                        ? chooseMode(enabled ? definition.id : 'off')
-                        : updateEntry(section.type, definition.id, { enabled })
-                    }
-                    onValueChange={(value) =>
-                      updateEntry(section.type, definition.id, {
-                        value,
-                      })
-                    }
-                  />
-                );
-              })}
-            </View>
-          </View>
-        ))}
-        <View style={styles.section}>
-          <AppText style={styles.sectionTitle}>Hausregeln je Spielart</AppText>
-          <AppText style={styles.infoDescription}>
-            Globale Bonusregeln gelten nur für die hier erlaubten Spielarten.
-          </AppText>
-          <View style={styles.ruleContent}>
-            {gameRuleDefinitions
-              .filter(
-                ({ id }) => id !== 'stock' && safeSettings.games[id].enabled,
-              )
-              .map(({ id, label }) => (
+          <View style={styles.card}>
+            <View
+              style={[
+                styles.modeChoices,
+                fontScale >= 1.3 && styles.modeChoicesStacked,
+              ]}
+            >
+              {(
+                [
+                  ['stock', 'Stock'],
+                  ['ramsch', 'Ramsch'],
+                  ['off', 'Beides aus'],
+                ] as const
+              ).map(([id, label]) => (
                 <Pressable
                   key={id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Hausregeln ${label}`}
-                  accessibilityState={{ expanded: expandedRules === id }}
-                  style={styles.houseRuleButton}
-                  onPress={() =>
-                    setExpandedRules(expandedRules === id ? null : id)
-                  }
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Weiter-Regel ${label}`}
+                  accessibilityState={{ checked: mode === id }}
+                  aria-checked={mode === id}
+                  onPress={() => chooseMode(id)}
+                  style={[
+                    styles.modeChoice,
+                    fontScale < 1.3 && styles.modeChoiceFlex,
+                    mode === id && styles.modeChoiceActive,
+                  ]}
                 >
-                  <AppText>{label}</AppText>
+                  <AppText
+                    style={[
+                      styles.modeChoiceText,
+                      mode === id && styles.modeChoiceTextActive,
+                    ]}
+                  >
+                    {label}
+                  </AppText>
                 </Pressable>
               ))}
-          </View>
-          {rules && expandedRules ? (
-            <View style={styles.row}>
-              <AppText style={styles.sectionTitle}>
-                {
-                  gameRuleDefinitions.find(({ id }) => id === expandedRules)
-                    ?.label
-                }
-              </AppText>
-              {expandedRules === 'ramsch' ? (
-                <AppText style={styles.infoDescription}>
-                  Normaler Ramsch: Höchste Augenzahl zahlt an die anderen drei.
-                  Durchmarsch: Ein Spieler gewinnt gegen alle drei. Jede
-                  Jungfrau verdoppelt den Tarif.
-                </AppText>
-              ) : expandedRules === 'bettel' ? (
-                <AppText style={styles.infoDescription}>
-                  Bettel: Der Spieler gewinnt ohne Stich und verliert ab dem
-                  ersten Stich. Fester Tarif gegen drei; Zuschläge sind
-                  standardmäßig ausgeschaltet.
-                </AppText>
-              ) : null}
-              {bonusRuleDefinitions.map(({ id, label }) => (
-                <View key={id} style={styles.ruleHeader}>
-                  <AppText style={styles.rowLabel}>{label} erlaubt</AppText>
-                  <AppSwitch
-                    accessibilityLabel={`${expandedRules}: ${label} erlauben`}
-                    value={rules.bonuses[id]}
-                    onValueChange={(value) =>
-                      changeRules({
-                        bonuses: { ...rules.bonuses, [id]: value },
-                      })
-                    }
-                  />
-                </View>
-              ))}
-              {rules.bonuses.laufende ? (
-                <>
-                  <View style={styles.ruleHeader}>
-                    <AppText style={styles.rowLabel}>
-                      Laufende ab {rules.laufendeMin}
-                    </AppText>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Mindestlaufende verringern"
-                      disabled={rules.laufendeMin <= 1}
-                      style={styles.stepButton}
-                      onPress={() =>
-                        changeRules({ laufendeMin: rules.laufendeMin - 1 })
-                      }
-                    >
-                      <AppText>−</AppText>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Mindestlaufende erhöhen"
-                      disabled={rules.laufendeMin >= rules.laufendeMax}
-                      style={styles.stepButton}
-                      onPress={() =>
-                        changeRules({ laufendeMin: rules.laufendeMin + 1 })
-                      }
-                    >
-                      <AppText>+</AppText>
-                    </Pressable>
-                  </View>
-                  <View style={styles.ruleHeader}>
-                    <AppText style={styles.rowLabel}>
-                      Maximal {rules.laufendeMax} Laufende
-                    </AppText>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Maximallaufende verringern"
-                      disabled={rules.laufendeMax <= rules.laufendeMin}
-                      style={styles.stepButton}
-                      onPress={() =>
-                        changeRules({ laufendeMax: rules.laufendeMax - 1 })
-                      }
-                    >
-                      <AppText>−</AppText>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Maximallaufende erhöhen"
-                      disabled={rules.laufendeMax >= 14}
-                      style={styles.stepButton}
-                      onPress={() =>
-                        changeRules({ laufendeMax: rules.laufendeMax + 1 })
-                      }
-                    >
-                      <AppText>+</AppText>
-                    </Pressable>
-                  </View>
-                </>
-              ) : null}
-              {expandedRules === 'ramsch' ? (
-                <>
-                  <View style={styles.ruleHeader}>
-                    <AppText style={styles.rowLabel}>
-                      Jungfrauen verdoppeln
-                    </AppText>
-                    <AppSwitch
-                      accessibilityLabel="Ramsch Jungfrauen erlauben"
-                      value={rules.ramschJungfrau}
-                      onValueChange={(ramschJungfrau) =>
-                        changeRules({ ramschJungfrau })
-                      }
-                    />
-                  </View>
-                  <View style={styles.ruleHeader}>
-                    <AppText style={styles.rowLabel}>
-                      Durchmarsch erlauben
-                    </AppText>
-                    <AppSwitch
-                      accessibilityLabel="Ramsch Durchmarsch erlauben"
-                      value={rules.ramschDurchmarsch}
-                      onValueChange={(ramschDurchmarsch) =>
-                        changeRules({ ramschDurchmarsch })
-                      }
-                    />
-                  </View>
-                </>
-              ) : null}
             </View>
-          ) : null}
+            {stockBalanceCents > 0 || modeError || mode === 'stock' ? (
+              <View style={styles.modeNotes}>
+                {stockBalanceCents > 0 ? (
+                  <AppText style={styles.infoDescription}>
+                    Stock:{' '}
+                    {(stockBalanceCents / 100).toFixed(2).replace('.', ',')} € ·
+                    Wechsel erst bei leerem Stock.
+                  </AppText>
+                ) : null}
+                {modeError ? (
+                  <AppText
+                    accessibilityRole="alert"
+                    style={styles.infoDescription}
+                  >
+                    {modeError}
+                  </AppText>
+                ) : null}
+                {mode === 'stock' ? (
+                  <AppText style={styles.infoDescription}>
+                    Einsatz pro Spieler. Beim Speichern wählst du, ob neue
+                    Tarife nur ab jetzt oder auch für bisherige Spiele gelten.
+                  </AppText>
+                ) : null}
+              </View>
+            ) : null}
+            {passGames.map((definition) => row('games', definition, 1, true))}
+          </View>
+        </View>
+        <View style={styles.section}>
+          <AppText style={styles.sectionTitle}>Weitere Spielvarianten</AppText>
+          <View style={styles.card}>
+            {variantGames.map((definition, index) =>
+              row('games', definition, index),
+            )}
+          </View>
+        </View>
+        <View style={styles.section}>
+          <AppText style={styles.sectionTitle}>Sonstiges</AppText>
+          <View style={styles.card}>
+            <View style={[styles.row, styles.rowLine]}>
+              <AppSwitch
+                accessibilityLabel="Strafe bei zweimaligem Vergeben"
+                {...switchColors}
+                value={misdealEnabled}
+                onValueChange={(next) =>
+                  onChange({ ...safeSettings, misdealPenaltyEnabled: next })
+                }
+              />
+              <Pressable
+                accessibilityLabel="Info zu Strafe bei zweimaligem Vergeben"
+                accessibilityRole="button"
+                onPress={() =>
+                  setInfo({
+                    description: MISDEAL_INFO,
+                    label: 'Strafe bei zweimaligem Vergeben',
+                  })
+                }
+                style={({ pressed }) => [
+                  styles.nameButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.rowLabel,
+                    !misdealEnabled && styles.labelDisabled,
+                  ]}
+                >
+                  Strafe bei 2× Vergeben
+                </Text>
+                <AppIcon icon={Info} size="sm" color={INFO_ICON_COLOR} />
+              </Pressable>
+            </View>
+          </View>
         </View>
       </View>
-
       <Modal
         animationType="fade"
         onRequestClose={() => setInfo(null)}
@@ -552,9 +396,23 @@ export const TableSettingsEditor = memo(function TableSettingsEditor({
   );
 });
 
+const INFO_ICON_COLOR = 'rgba(245, 245, 245, 0.45)';
+
+const switchColors = {
+  ios_backgroundColor: 'rgba(245, 245, 245, 0.2)',
+  thumbColor: '#F5F5F5',
+  trackColor: {
+    false: 'rgba(245, 245, 245, 0.18)',
+    true: 'rgba(111, 169, 114, 0.85)',
+  },
+};
+
+const STEP_HIT_SLOP = { top: 4, bottom: 4, left: 4, right: 4 };
+
 type SettingRowProps = {
+  divided: boolean;
   hideToggle?: boolean;
-  definition: TableSettingDefinition<TableGameTypeId | BonusRuleId>;
+  definition: RowDefinition;
   entry: TableSettingEntry;
   onInfo: () => void;
   onToggle: (enabled: boolean) => void;
@@ -562,6 +420,7 @@ type SettingRowProps = {
 };
 
 const SettingRow = memo(function SettingRow({
+  divided,
   hideToggle = false,
   definition,
   entry,
@@ -571,6 +430,9 @@ const SettingRow = memo(function SettingRow({
 }: SettingRowProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const [invalidTariff, setInvalidTariff] = useState(false);
+  const isMultiplier = entry.mode === 'multiplier';
+  const label = definition.label;
+  const editing = entry.enabled && draft !== null;
 
   function closeTariffInput() {
     setDraft(null);
@@ -589,99 +451,85 @@ const SettingRow = memo(function SettingRow({
     closeTariffInput();
   }
 
+  const canDecrease = entry.enabled && entry.value > (isMultiplier ? 1 : 0);
+  const decrease = () =>
+    onValueChange(
+      isMultiplier
+        ? entry.value - 1
+        : Math.max(0, Math.round(entry.value * 100) - 10) / 100,
+    );
+  const increase = () =>
+    onValueChange(
+      isMultiplier
+        ? entry.value + 1
+        : (Math.round(entry.value * 100) + 10) / 100,
+    );
+  const value = formatValue(entry.value, entry.mode);
+
   return (
-    <View style={styles.row}>
-      <View style={styles.ruleHeader}>
-        <Text style={[styles.rowLabel, !entry.enabled && styles.labelDisabled]}>
-          {definition.label}
-        </Text>
+    <View style={[styles.row, divided && styles.rowDivider]}>
+      <View style={styles.rowLine}>
+        {!hideToggle ? (
+          <AppSwitch
+            accessibilityLabel={`${label} aktivieren`}
+            {...switchColors}
+            value={entry.enabled}
+            onValueChange={(enabled) => {
+              closeTariffInput();
+              onToggle(enabled);
+            }}
+          />
+        ) : null}
         <Pressable
-          accessibilityLabel={`Info zu ${definition.label}`}
+          accessibilityLabel={`Info zu ${label}`}
           accessibilityRole="button"
           onPress={onInfo}
           style={({ pressed }) => [
-            styles.infoButton,
+            styles.nameButton,
             pressed && styles.pressed,
           ]}
         >
-          <AppIcon icon={Info} size="md" color="rgba(245, 245, 245, 0.5)" />
+          <Text
+            numberOfLines={1}
+            style={[styles.rowLabel, !entry.enabled && styles.labelDisabled]}
+          >
+            {label}
+          </Text>
+          <AppIcon icon={Info} size="sm" color={INFO_ICON_COLOR} />
         </Pressable>
-        {!hideToggle ? (
-          <View style={styles.switchColumn}>
-            <AppSwitch
-              accessibilityLabel={`${definition.label} aktivieren`}
-              ios_backgroundColor="rgba(245, 245, 245, 0.2)"
-              thumbColor="#F5F5F5"
-              trackColor={{
-                false: 'rgba(245, 245, 245, 0.18)',
-                true: 'rgba(111, 169, 114, 0.85)',
-              }}
-              value={entry.enabled}
-              onValueChange={(enabled) => {
-                closeTariffInput();
-                onToggle(enabled);
-              }}
-            />
-          </View>
-        ) : null}
-      </View>
-      <View style={styles.ruleContent}>
-        <AppText style={styles.tariffLabel}>
-          {entry.mode === 'multiplier' ? 'Spielwert' : 'Tarif'}
-        </AppText>
-        {entry.mode === 'multiplier' ? (
-          <AppText style={styles.multiplierText}>
-            Faktor {formatValue(entry.value, entry.mode)}
-          </AppText>
-        ) : entry.enabled && draft !== null ? (
-          <View style={styles.tariffInputGroup}>
-            <TextInput
-              accessibilityLabel={`${definition.label}: Tarif in Euro`}
-              autoFocus
-              selectTextOnFocus
-              keyboardType="decimal-pad"
-              returnKeyType="done"
-              value={draft}
-              onChangeText={(value) => {
-                setDraft(value);
-                setInvalidTariff(false);
-              }}
-              onSubmitEditing={confirmTariff}
-              style={[styles.valueBox, styles.valueText, styles.tariffInput]}
-            />
-            {invalidTariff ? (
-              <AppText accessibilityRole="alert" style={styles.tariffError}>
-                Gib einen gültigen Eurobetrag ein, z. B. 0,35.
-              </AppText>
-            ) : null}
-            <View style={styles.tariffInputActions}>
-              <AppButton
-                title="Abbrechen"
-                variant="secondary"
-                onPress={closeTariffInput}
-              />
-              <AppButton title="Übernehmen" onPress={confirmTariff} />
-            </View>
-          </View>
+        {editing ? (
+          <TextInput
+            accessibilityLabel={`${label}: Tarif in Euro`}
+            autoFocus
+            selectTextOnFocus
+            keyboardType="decimal-pad"
+            returnKeyType="done"
+            value={draft}
+            onChangeText={(next) => {
+              setDraft(next);
+              setInvalidTariff(false);
+            }}
+            onSubmitEditing={confirmTariff}
+            style={[styles.valueBox, styles.valueText, styles.tariffInput]}
+          />
         ) : (
           <View
             style={[styles.valueBox, !entry.enabled && styles.valueBoxDisabled]}
           >
             <Pressable
-              accessibilityLabel={`${definition.label}: Tarif um 0,10 € senken`}
-              accessibilityRole="button"
-              accessibilityState={{
-                disabled: !entry.enabled || entry.value <= 0,
-              }}
-              disabled={!entry.enabled || entry.value <= 0}
-              onPress={() =>
-                onValueChange(
-                  Math.max(0, Math.round(entry.value * 100) - 10) / 100,
-                )
+              accessibilityLabel={
+                isMultiplier
+                  ? `${label}: Faktor senken`
+                  : `${label}: Tarif um 0,10 € senken`
               }
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canDecrease }}
+              disabled={!canDecrease}
+              hitSlop={STEP_HIT_SLOP}
+              onPress={decrease}
               style={({ pressed }) => [
                 styles.stepButton,
-                (!entry.enabled || entry.value <= 0) && styles.stepDisabled,
+                !canDecrease && styles.stepDisabled,
                 pressed && styles.pressed,
               ]}
             >
@@ -691,27 +539,39 @@ const SettingRow = memo(function SettingRow({
                 color={authColors.goldHighlight}
               />
             </Pressable>
+            {isMultiplier ? (
+              <View style={styles.valueSlot}>
+                <Text
+                  accessibilityLabel={`${label}: Faktor ${entry.value}`}
+                  style={styles.valueText}
+                >
+                  {value}
+                </Text>
+              </View>
+            ) : (
+              <Pressable
+                accessibilityLabel={`${label}: ${value} Euro`}
+                accessibilityHint="Tarif per Tastatur bearbeiten"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !entry.enabled }}
+                disabled={!entry.enabled}
+                onPress={() => setDraft(value)}
+                style={styles.valueSlot}
+              >
+                <Text style={styles.valueText}>{value} €</Text>
+              </Pressable>
+            )}
             <Pressable
-              accessibilityLabel={`${definition.label}: ${formatValue(entry.value, entry.mode)} Euro`}
-              accessibilityHint="Tarif per Tastatur bearbeiten"
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !entry.enabled }}
-              disabled={!entry.enabled}
-              onPress={() => setDraft(formatValue(entry.value, entry.mode))}
-              style={styles.stepButton}
-            >
-              <Text style={styles.valueText}>
-                {formatValue(entry.value, entry.mode)} €
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityLabel={`${definition.label}: Tarif um 0,10 € erhöhen`}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !entry.enabled }}
-              disabled={!entry.enabled}
-              onPress={() =>
-                onValueChange((Math.round(entry.value * 100) + 10) / 100)
+              accessibilityLabel={
+                isMultiplier
+                  ? `${label}: Faktor erhöhen`
+                  : `${label}: Tarif um 0,10 € erhöhen`
               }
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !entry.enabled }}
+              disabled={!entry.enabled}
+              hitSlop={STEP_HIT_SLOP}
+              onPress={increase}
               style={({ pressed }) => [
                 styles.stepButton,
                 !entry.enabled && styles.stepDisabled,
@@ -723,87 +583,139 @@ const SettingRow = memo(function SettingRow({
           </View>
         )}
       </View>
+      {editing ? (
+        <View style={styles.tariffInputGroup}>
+          {invalidTariff ? (
+            <AppText accessibilityRole="alert" style={styles.tariffError}>
+              Gib einen gültigen Eurobetrag ein, z. B. 0,35.
+            </AppText>
+          ) : null}
+          <View style={styles.tariffInputActions}>
+            <AppButton
+              title="Abbrechen"
+              variant="secondary"
+              onPress={closeTariffInput}
+              style={styles.flex}
+            />
+            <AppButton
+              title="Übernehmen"
+              onPress={confirmTariff}
+              style={styles.flex}
+            />
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  houseRuleButton: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: authColors.tableCardElevated,
-  },
   root: {
     gap: authSpacing.xl,
   },
   section: {
-    gap: authSpacing.md,
+    gap: authSpacing.sm,
   },
   sectionTitle: {
     color: authColors.textPrimary,
     fontSize: authTypography.body,
     fontWeight: '900',
+    paddingHorizontal: authSpacing.xs,
   },
-  rows: {
-    gap: authSpacing.sm,
-  },
-  row: {
+  card: {
     backgroundColor: 'rgba(245, 245, 245, 0.035)',
     borderColor: 'rgba(245, 245, 245, 0.07)',
-    borderWidth: 1,
     borderRadius: 18,
-    gap: authSpacing.xs,
-    paddingHorizontal: authSpacing.md,
-    paddingVertical: authSpacing.sm,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
-  ruleHeader: {
-    flexDirection: 'row',
+  row: {
+    gap: authSpacing.sm,
+    paddingLeft: authSpacing.md,
+    paddingRight: authSpacing.sm,
+    paddingVertical: authSpacing.xs,
+  },
+  rowDivider: {
+    borderTopColor: 'rgba(245, 245, 245, 0.06)',
+    borderTopWidth: 1,
+  },
+  rowLine: {
     alignItems: 'center',
-    gap: authSpacing.xs,
+    flexDirection: 'row',
+    gap: authSpacing.sm,
+    minHeight: 48,
+  },
+  nameButton: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
     minHeight: 44,
+    minWidth: 0,
   },
   rowLabel: {
     color: authColors.textPrimary,
-    flex: 1,
+    flexShrink: 1,
     fontSize: authTypography.body,
     fontWeight: '700',
   },
   labelDisabled: {
     color: 'rgba(245, 245, 245, 0.55)',
   },
-  switchColumn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 44,
-    width: 60,
-  },
-  ruleContent: {
+  modeChoices: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     gap: authSpacing.sm,
-    paddingBottom: authSpacing.xs,
+    padding: authSpacing.sm,
   },
-  tariffLabel: {
-    color: 'rgba(245, 245, 245, 0.48)',
-    fontSize: authTypography.control,
-    fontWeight: '500',
+  modeChoicesStacked: {
+    flexDirection: 'column',
+  },
+  modeChoice: {
+    alignItems: 'center',
+    borderColor: authColors.borderSoft,
+    borderRadius: authRadius.md,
+    borderWidth: 1,
+    justifyContent: 'center',
+    minHeight: 44,
+    minWidth: 0,
+    paddingHorizontal: 4,
+    paddingVertical: 10,
+  },
+  modeChoiceFlex: {
+    flex: 1,
+  },
+  modeChoiceActive: {
+    backgroundColor: 'rgba(231, 198, 92, 0.18)',
+    borderColor: authColors.goldHighlight,
+  },
+  modeChoiceText: {
+    color: authColors.textSecondary,
+    fontSize: authTypography.label,
+    textAlign: 'center',
+  },
+  modeChoiceTextActive: {
+    color: authColors.goldHighlight,
+  },
+  modeNotes: {
+    gap: authSpacing.xs,
+    paddingBottom: authSpacing.sm,
+    paddingHorizontal: authSpacing.md,
+  },
+  flex: {
+    flex: 1,
   },
   tariffInputGroup: {
-    width: '100%',
     gap: authSpacing.sm,
+    paddingBottom: authSpacing.sm,
   },
   tariffInput: {
-    width: '100%',
-    minHeight: 44,
+    minHeight: 40,
     paddingHorizontal: authSpacing.sm,
+    textAlign: 'right',
+    width: 124,
   },
   tariffInputActions: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: authSpacing.sm,
   },
   tariffError: {
@@ -811,46 +723,37 @@ const styles = StyleSheet.create({
   },
   valueBox: {
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
     backgroundColor: 'rgba(7, 17, 11, 0.72)',
     borderColor: 'rgba(242, 201, 76, 0.16)',
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
-    maxWidth: '100%',
+    flexDirection: 'row',
+    height: 40,
   },
   valueBoxDisabled: {
-    opacity: 0.6,
+    opacity: 0.45,
   },
   stepButton: {
     alignItems: 'center',
+    height: 40,
     justifyContent: 'center',
-    minWidth: 44,
-    minHeight: 44,
+    width: 36,
   },
   stepDisabled: {
     opacity: 0.35,
   },
+  valueSlot: {
+    alignItems: 'center',
+    height: 40,
+    justifyContent: 'center',
+    minWidth: 56,
+  },
   valueText: {
     color: authColors.textPrimary,
-    flexShrink: 1,
     fontSize: authTypography.label,
+    fontVariant: ['tabular-nums'],
     fontWeight: '700',
     textAlign: 'center',
-    minWidth: 56,
-    fontVariant: ['tabular-nums'],
-  },
-  multiplierText: {
-    color: authColors.goldHighlight,
-    fontSize: authTypography.label,
-    lineHeight: 24,
-  },
-  infoButton: {
-    alignItems: 'center',
-    borderRadius: authRadius.pill,
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
   },
   modalRoot: {
     flex: 1,
