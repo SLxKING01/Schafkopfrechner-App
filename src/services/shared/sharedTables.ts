@@ -20,6 +20,10 @@ import {
   archiveFinishedGameDay,
   saveTableBeforeSwitch,
 } from '../../utils/gameDayArchive';
+import {
+  isSupportedTable,
+  UNSUPPORTED_TABLE_MESSAGE,
+} from '../../utils/tableMode';
 import { fingerprint, syncGameState } from '../sync/syncGameState';
 import { mergeSharedRounds, rebaseInFlightRounds } from './mergeSharedRounds';
 
@@ -101,6 +105,16 @@ function userId() {
   return id;
 }
 function assertSnapshot(snapshot: unknown): asserts snapshot is SharedSnapshot {
+  // A table of a newer mode must never be opened, joined or written here.
+  const table = (snapshot as { currentTable?: unknown } | null)?.currentTable;
+  if (
+    table &&
+    typeof table === 'object' &&
+    !isSupportedTable(table as { mode?: unknown })
+  )
+    throw Object.assign(new Error(UNSUPPORTED_TABLE_MESSAGE), {
+      code: 'UNSUPPORTED_MODE',
+    });
   if (
     !validGameSnapshot(snapshot) ||
     !(snapshot as SharedSnapshot)?.currentTable
@@ -438,13 +452,17 @@ async function discoverSharedTables() {
     const { data, error } = await supabase
       .from('sk_live_tables')
       .select(
-        'id,version,owner_id,name:payload->currentTable->>name,active:payload->activeGame,table_active:payload->currentTable->isActive,players:payload->players,sk_live_members(role)',
+        'id,version,owner_id,name:payload->currentTable->>name,mode:payload->currentTable->>mode,active:payload->activeGame,table_active:payload->currentTable->isActive,players:payload->players,sk_live_members(role)',
       )
       .order('updated_at', { ascending: false })
       .abortSignal(controller.signal);
     if (error) throw error;
     if (useAuthStore.getState().user?.id !== actor) return;
-    const tables: SharedTableSummary[] = (data ?? []).map((row) => {
+    // Tables of a newer mode stay on the server untouched and are not listed.
+    const rows = (data ?? []).filter((row) =>
+      isSupportedTable({ mode: row.mode ?? undefined }),
+    );
+    const tables: SharedTableSummary[] = rows.map((row) => {
       if (typeof row.name !== 'string' || !Array.isArray(row.players))
         throw new Error('Tisch konnte nicht geladen werden.');
       return {

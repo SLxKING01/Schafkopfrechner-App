@@ -17,6 +17,7 @@ import { outstandingBalances } from '../utils/interimPayments';
 import { roundHistoryFingerprint } from '../utils/roundHistory';
 import { isValidRoundMetadata } from '../utils/roundTariff';
 import { replayStockRules } from '../utils/stockRules';
+import { isSupportedTable } from '../utils/tableMode';
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -43,7 +44,33 @@ function identified(value: unknown): value is Record<string, unknown>[] {
     new Set(value.map((v) => v.id)).size === value.length
   );
 }
+/** A table written by a newer app version in a mode this version does not know. */
+function unsupportedTable(value: unknown): value is Record<string, unknown> {
+  return record(value) && !isSupportedTable(value);
+}
+/**
+ * Only the shape needed to keep, list and identify the table is checked. Its
+ * content follows rules of a newer version and is passed on unchanged.
+ */
+function opaqueTable(value: Record<string, unknown>) {
+  return (
+    text(value.mode) &&
+    text(value.id) &&
+    text(value.name) &&
+    typeof value.isActive === 'boolean'
+  );
+}
+function opaqueDay(value: Record<string, unknown>) {
+  return (
+    opaqueTable(value.currentTable as Record<string, unknown>) &&
+    typeof value.activeGame === 'boolean' &&
+    ['players', 'rounds', 'balances', 'settlements'].every((key) =>
+      Array.isArray(value[key]),
+    )
+  );
+}
 function table(value: unknown): value is GameTable {
+  if (unsupportedTable(value)) return opaqueTable(value);
   return (
     record(value) &&
     text(value.id) &&
@@ -184,6 +211,8 @@ function settings(value: unknown): boolean {
   );
 }
 function day(value: unknown): boolean {
+  if (record(value) && unsupportedTable(value.currentTable))
+    return opaqueDay(value);
   if (
     !record(value) ||
     !players(value.players) ||
@@ -564,14 +593,56 @@ export function validateStoredValue(key: string, value: unknown): boolean {
   return false;
 }
 
-/** Complete settings introduced by newer app versions without modifying round results. */
-export function normalizeRestoredTables<
-  T extends {
-    currentTable: GameTable | null;
-    rounds: GameRound[];
-    archivedGameDays?: ArchivedGameDay[];
-  },
->(state: T): T {
+type RestorableState = {
+  currentTable: GameTable | null;
+  players: Player[];
+  rounds: GameRound[];
+  balances: ArchivedGameDay['balances'];
+  settlements: ArchivedGameDay['settlements'];
+  activeGame: boolean;
+  archivedGameDays?: ArchivedGameDay[];
+};
+
+/**
+ * A current table of an unknown mode is parked among the archived tables with
+ * all of its data, so this version never opens it or books rounds into it.
+ */
+function parkUnsupportedCurrentTable<T extends RestorableState>(state: T): T {
+  const table = state.currentTable;
+  if (!table || isSupportedTable(table)) return state;
+  const parked: ArchivedGameDay = {
+    table,
+    players: state.players,
+    rounds: state.rounds,
+    balances: state.balances,
+    settlements: state.settlements,
+    completedAt: null,
+  };
+  return {
+    ...state,
+    currentTable: null,
+    players: [],
+    rounds: [],
+    balances: [],
+    settlements: [],
+    activeGame: false,
+    archivedGameDays: [
+      parked,
+      ...(state.archivedGameDays ?? []).filter(
+        (day) => day.table.id !== table.id,
+      ),
+    ],
+  };
+}
+
+/**
+ * Complete settings introduced by newer app versions without modifying round
+ * results. Tables of an unknown mode stay exactly as they were stored.
+ */
+export function normalizeRestoredTables<T extends RestorableState>(
+  restored: T,
+): T {
+  const state = parkUnsupportedCurrentTable(restored);
   const normalizeTable = (table: GameTable) => ({
     ...table,
     settings: normalizeTableSettings(table.settings),
@@ -589,11 +660,15 @@ export function normalizeRestoredTables<
     rounds: normalizeRounds(state.rounds),
     ...(state.archivedGameDays
       ? {
-          archivedGameDays: state.archivedGameDays.map((day) => ({
-            ...day,
-            table: normalizeTable(day.table),
-            rounds: normalizeRounds(day.rounds),
-          })),
+          archivedGameDays: state.archivedGameDays.map((day) =>
+            isSupportedTable(day.table)
+              ? {
+                  ...day,
+                  table: normalizeTable(day.table),
+                  rounds: normalizeRounds(day.rounds),
+                }
+              : day,
+          ),
         }
       : {}),
   };

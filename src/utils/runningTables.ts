@@ -1,4 +1,5 @@
 import type { ArchivedGameDay, GameTable } from '../types/game';
+import { supportedGameDays } from './tableMode';
 
 /** Tables that may run side by side on one device, local and shared together. */
 export const MAX_RUNNING_TABLES = 5;
@@ -23,7 +24,7 @@ export function runningTableIds(
   const ids = new Set<string>();
   if (state.activeGame && state.currentTable?.isActive)
     ids.add(state.currentTable.id);
-  for (const day of state.archivedGameDays)
+  for (const day of supportedGameDays(state.archivedGameDays))
     if (isParkedRunningTable(day)) ids.add(day.table.id);
   for (const remote of remoteTables) if (remote.active) ids.add(remote.id);
   return ids;

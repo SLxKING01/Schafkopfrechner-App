@@ -18,6 +18,7 @@ import type { CreateRoundPayload } from '../types/game';
 import { getStockBalanceCents } from '../utils/accounting';
 import { paymentRevision } from '../utils/interimPayments';
 import { emptyTariffOptions } from '../utils/roundTariff';
+import { UNSUPPORTED_TABLE_MESSAGE } from '../utils/tableMode';
 
 const mockRpc = jest.fn();
 const mockList = jest.fn();
@@ -78,6 +79,7 @@ beforeEach(() => {
             id: remote.id,
             version: remote.version,
             name: remote.payload.currentTable.name,
+            mode: remote.payload.currentTable.mode ?? null,
             active: remote.payload.activeGame,
             table_active: remote.payload.currentTable.isActive,
             players: clone(remote.payload.players),
@@ -979,4 +981,22 @@ it('does not warn about rounds that were known on opening or created by the same
   expect(await saveEntry('first-own', [other.id])).toHaveProperty('roundId');
   expect(await saveEntry('second-own', [other.id])).toHaveProperty('roundId');
   expect(remote.payload.rounds).toHaveLength(3);
+});
+
+it('neither lists nor opens a shared table of a newer mode', async () => {
+  await publishSharedTable();
+  remote.payload.currentTable.mode = 'watten';
+  mockRpc.mockClear();
+  actor('phone-b');
+  clearTable();
+  await refreshSharedTables();
+  expect(useSharedTableStatus.getState().tables).toEqual([]);
+  await expect(openSharedTable(remote.id)).rejects.toThrow(
+    UNSUPPORTED_TABLE_MESSAGE,
+  );
+  expect(useGameStore.getState().currentTable).toBeNull();
+  expect(useGameStore.getState().archivedGameDays).toEqual([]);
+  expect(
+    mockRpc.mock.calls.some(([, params]) => params.p_action === 'save'),
+  ).toBe(false);
 });

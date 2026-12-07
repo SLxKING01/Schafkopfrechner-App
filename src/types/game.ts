@@ -99,6 +99,12 @@ export type GameTable = {
   id: string;
   hashCode: string;
   name: string;
+  /**
+   * Game mode. Missing means Schafkopf. Newer app versions may write other
+   * modes; this version keeps such tables untouched and hides them
+   * (see utils/tableMode).
+   */
+  mode?: 'schafkopf' | (string & {});
   createdAt: string;
   isActive: boolean;
   isFavorite?: boolean;

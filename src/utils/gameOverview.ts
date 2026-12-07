@@ -26,6 +26,7 @@ import {
   type StatisticsSourceRound,
   type StatisticsTable,
 } from './statistics';
+import { isSupportedTable, supportedGameDays } from './tableMode';
 
 type OverviewInput = {
   currentTable: GameTable | null;
@@ -111,14 +112,15 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
       settlements: Settlement[];
     }
   >();
-  if (input.currentTable)
+  if (input.currentTable && isSupportedTable(input.currentTable))
     days.set(input.currentTable.id, {
       table: input.currentTable,
       players: input.players,
       rounds: input.rounds,
       settlements: input.settlements,
     });
-  for (const day of input.archivedGameDays) days.set(day.table.id, day);
+  for (const day of supportedGameDays(input.archivedGameDays))
+    days.set(day.table.id, day);
   function addRounds(
     key: string,
     tableName: string,

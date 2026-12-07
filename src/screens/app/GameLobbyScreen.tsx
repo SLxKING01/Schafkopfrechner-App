@@ -70,6 +70,7 @@ import {
   RUNNING_TABLE_LIMIT_MESSAGE,
   runningTableIds,
 } from '../../utils/runningTables';
+import { supportedGameDays } from '../../utils/tableMode';
 import {
   areTableOrderIdsEqual,
   sanitizeTableOrderIds,
@@ -318,7 +319,9 @@ export function GameLobbyScreen() {
       });
     }
 
-    const archivedTables: TablePreview[] = archivedGameDays.map((day) => {
+    const archivedTables: TablePreview[] = supportedGameDays(
+      archivedGameDays,
+    ).map((day) => {
       // A parked running table has only provisional balances, no payments yet.
       const openPayments = day.table.isActive
         ? 0

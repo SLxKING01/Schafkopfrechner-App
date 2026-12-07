@@ -8,6 +8,7 @@ import type {
 import { isPlayedRound } from './accounting';
 import { roundPlayers } from './dealerOrder';
 import { tableAccess } from './tableAccess';
+import { supportedGameDays } from './tableMode';
 
 export const quickRoundURL = 'stammtischrechner://spiel-eintragen';
 
@@ -68,7 +69,9 @@ export function quickRoundTables(
       });
   }
   addLocal(state.currentTable, state.players, state.activeGame, state.rounds);
-  for (const { table, players, rounds } of state.archivedGameDays)
+  for (const { table, players, rounds } of supportedGameDays(
+    state.archivedGameDays,
+  ))
     addLocal(table, players, table.isActive, rounds);
 
   for (const { id, ownerId, role, name, players, active } of sharedTables) {
