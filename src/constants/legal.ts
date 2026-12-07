@@ -44,6 +44,26 @@ export function openLegalLink(link: LegalLink) {
   return Linking.openURL(link.url).catch(() => undefined);
 }
 
+export const SUPPORT_EMAIL = 'stammtischrechner@gmail.com';
+
+/** Help section of the legal site start page, on the same host as the legal pages. */
+export function buildHelpUrl(legalUrl: string | null | undefined) {
+  if (!legalUrl) return null;
+  return new URL('/#hilfe', legalUrl).toString();
+}
+
+const helpUrl = buildHelpUrl(legalLinks[0]?.url);
+
+/** Opens a mail to support; without a mail app it falls back to the help page. */
+export async function openSupport() {
+  const mail = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Stammtischrechner')}`;
+  try {
+    await Linking.openURL(mail);
+  } catch {
+    if (helpUrl) await Linking.openURL(helpUrl).catch(() => undefined);
+  }
+}
+
 export function legalLinkFor(page: LegalPage) {
   return legalLinks.find((link) => link.key === page);
 }

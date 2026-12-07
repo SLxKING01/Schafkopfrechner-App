@@ -1,4 +1,8 @@
-import { buildLegalLinks, validLegalUrl } from '../constants/legal';
+import {
+  buildHelpUrl,
+  buildLegalLinks,
+  validLegalUrl,
+} from '../constants/legal';
 
 test('accepts only https URLs', () => {
   expect(validLegalUrl('https://example.com/datenschutz')).toBe(
@@ -22,4 +26,11 @@ test('lists configured links in order and leaves out missing ones', () => {
     ),
   ).toEqual(['imprint']);
   expect(buildLegalLinks({})).toEqual([]);
+});
+
+test('points help to the start page of the legal site', () => {
+  expect(buildHelpUrl('https://example.com/datenschutz')).toBe(
+    'https://example.com/#hilfe',
+  );
+  expect(buildHelpUrl(null)).toBeNull();
 });
