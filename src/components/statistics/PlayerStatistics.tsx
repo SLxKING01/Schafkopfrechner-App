@@ -1,44 +1,36 @@
-import { ChevronDown, ChevronRight } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { ChevronRight } from 'lucide-react-native';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { authColors, authInteraction, authSpacing } from '../../theme';
 import { authTypography } from '../../theme/typography';
+import { formatRoundGameType } from '../../utils/cardSuits';
 import {
+  groupStatistics,
   type StatisticsEntry,
-  type StatisticsRound,
-  summarizePlayPositions,
   summarizeStatistics,
 } from '../../utils/statistics';
 import { AppIcon } from '../ui/AppIcon';
 import { AppText } from '../ui/AppText';
 import { PersonalBalanceOverview } from './PersonalBalanceOverview';
-import {
-  average,
-  BonusStatistics,
-  GameTypeStatistics,
-  money,
-  rate,
-  StatHeading,
-  StatNote,
-  StatPanel,
-} from './StatisticsPanels';
+import { money, rate, StatNote } from './StatisticsPanels';
 
 export function PlayerStatistics({
   entries,
-  onOpen,
+  onOpenType,
+  onOpenPositions,
   title,
 }: {
   entries: StatisticsEntry[];
-  onOpen: (round: StatisticsRound) => void;
-  /** Heading of the balance card, e.g. "Bilanz als Gast". */
+  onOpenType: (gameType: string) => void;
+  onOpenPositions: () => void;
+  /** Heading of the balance, e.g. "Bilanz als Gast". */
   title?: string;
 }) {
-  const [detail, setDetail] = useState<'types' | 'positions'>();
   const summary = useMemo(() => summarizeStatistics(entries), [entries]);
-  const playPositions = useMemo(
-    () => (detail === 'positions' ? summarizePlayPositions(entries) : null),
-    [detail, entries],
+  const types = useMemo(
+    () => groupStatistics(entries, (r) => r.type),
+    [entries],
   );
   if (!entries.length) {
     return <StatNote>Noch keine gespielten Spiele für diese Person.</StatNote>;
@@ -50,117 +42,124 @@ export function PlayerStatistics({
         summary={summary}
         title={title}
       />
-      <View style={styles.details}>
-        <DetailRow
-          title="Nach Spielart"
-          expanded={detail === 'types'}
-          onPress={() => setDetail(detail === 'types' ? undefined : 'types')}
-        />
-        {detail === 'types' ? (
-          <View style={styles.detailBody}>
-            <GameTypeStatistics entries={entries} personal onOpen={onOpen} />
-            <BonusStatistics entries={entries} />
-            <StatPanel>
-              <StatHeading>Weitere Kennzahlen</StatHeading>
-              <StatNote>
-                Selbst angesagt gewonnen · {summary.ownWins} von {summary.own} (
-                {rate(summary.ownWins, summary.own)})
-              </StatNote>
-              <StatNote>
-                Ø je Runde · {average(summary.balance, summary.count)}
-              </StatNote>
-              <StatNote>
-                Größter Gewinn · {money(Math.max(0, summary.best ?? 0))}
-              </StatNote>
-              <StatNote>
-                Größter Verlust · {money(Math.min(0, summary.worst ?? 0))}
-              </StatNote>
-            </StatPanel>
-          </View>
-        ) : null}
-        <DetailRow
-          title="Nach Spielposition"
-          expanded={detail === 'positions'}
-          onPress={() =>
-            setDetail(detail === 'positions' ? undefined : 'positions')
-          }
-        />
-        {playPositions ? (
-          <View style={styles.detailBody}>
-            {playPositions.positions.map(({ label, games, wins }) => (
-              <View key={label} style={styles.position}>
-                <StatHeading>{label}</StatHeading>
-                <StatNote>
-                  {games
-                    ? `${wins} von ${games} gewonnen · ${rate(wins, games)}`
-                    : 'Keine Spiele auf dieser Position'}
-                </StatNote>
-              </View>
-            ))}
-            {playPositions.unknown ? (
-              <StatNote>
-                {playPositions.unknown === 1
-                  ? 'Position bei einem Spiel unbekannt'
-                  : `Position bei ${playPositions.unknown} Spielen unbekannt`}
-              </StatNote>
-            ) : null}
-          </View>
-        ) : null}
+      <View style={styles.section}>
+        <AppText accessibilityRole="header" style={styles.heading}>
+          Spielarten
+        </AppText>
+        <View style={styles.list}>
+          {types.map((type, i) => {
+            const name = formatRoundGameType(type.id);
+            const count = type.summary.count;
+            const quote = rate(type.summary.wins, type.summary.knownResults);
+            const balance = type.summary.balance;
+            return (
+              <Pressable
+                key={type.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${name}, ${count} ${count === 1 ? 'Spiel' : 'Spiele'}, ${quote} gewonnen, ${money(balance)}`}
+                accessibilityHint="Öffnet die Details dieser Spielart"
+                onPress={() => onOpenType(type.id)}
+                style={({ pressed }) => [
+                  styles.row,
+                  i > 0 && styles.divided,
+                  pressed && authInteraction.pressed,
+                ]}
+              >
+                <AppText style={styles.name} numberOfLines={1}>
+                  {name} <AppText style={styles.count}>{count}</AppText>
+                </AppText>
+                <AppText style={styles.rate}>{quote}</AppText>
+                <AppText
+                  style={[
+                    styles.balance,
+                    balance > 0 && styles.positive,
+                    balance < 0 && styles.negative,
+                  ]}
+                >
+                  {money(balance)}
+                </AppText>
+                <AppIcon
+                  icon={ChevronRight}
+                  size="sm"
+                  color={authColors.goldHighlight}
+                />
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Nach Spielposition"
+        onPress={onOpenPositions}
+        style={({ pressed }) => [
+          styles.list,
+          styles.row,
+          pressed && authInteraction.pressed,
+        ]}
+      >
+        <AppText style={styles.name}>Nach Spielposition</AppText>
+        <AppIcon
+          icon={ChevronRight}
+          size="sm"
+          color={authColors.goldHighlight}
+        />
+      </Pressable>
     </>
   );
 }
 
-function DetailRow({
-  title,
-  expanded,
-  onPress,
-}: {
-  title: string;
-  expanded: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ expanded }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.detailRow,
-        pressed && authInteraction.pressed,
-      ]}
-    >
-      <AppText style={styles.detailTitle}>{title}</AppText>
-      {expanded ? (
-        <AppIcon icon={ChevronDown} color={authColors.goldHighlight} />
-      ) : (
-        <AppIcon icon={ChevronRight} color={authColors.goldHighlight} />
-      )}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  details: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: authColors.listSeparator,
+  section: { gap: authSpacing.sm },
+  heading: {
+    marginLeft: authSpacing.xs,
+    fontSize: authTypography.button,
+    fontWeight: '800',
   },
-  detailRow: {
+  list: {
+    borderWidth: 1,
+    borderColor: authColors.borderSoft,
+    borderRadius: 18,
+    backgroundColor: authColors.surfaceElevated,
+    overflow: 'hidden',
+  },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: authSpacing.sm,
-    minHeight: 54,
-    paddingVertical: authSpacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: authColors.listSeparator,
+    minHeight: 52,
+    paddingLeft: authSpacing.md,
+    paddingRight: authSpacing.sm,
   },
-  detailTitle: {
-    flexShrink: 1,
+  divided: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: authColors.listSeparator,
+  },
+  name: {
+    flex: 1,
+    minWidth: 0,
     fontSize: authTypography.button,
     fontWeight: '700',
   },
-  detailBody: { gap: authSpacing.md, paddingVertical: authSpacing.lg },
-  position: { gap: authSpacing.xs, paddingVertical: authSpacing.xs },
+  count: {
+    fontSize: authTypography.caption,
+    fontWeight: '400',
+    color: authColors.textMutedGreen,
+  },
+  rate: {
+    width: 56,
+    textAlign: 'right',
+    fontSize: authTypography.control,
+    color: authColors.textSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  balance: {
+    minWidth: 76,
+    textAlign: 'right',
+    fontSize: authTypography.label,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  positive: { color: authColors.accentGreen },
+  negative: { color: authColors.errorText },
 });

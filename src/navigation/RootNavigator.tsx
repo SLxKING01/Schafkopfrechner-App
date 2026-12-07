@@ -28,6 +28,10 @@ import { PayPalMeScreen } from '../screens/app/PayPalMeScreen';
 import { PersonalSettlementsScreen } from '../screens/app/PersonalSettlementsScreen';
 import { QuickRoundScreen } from '../screens/app/QuickRoundScreen';
 import { SettlementScreen } from '../screens/app/SettlementScreen';
+import {
+  StatisticsGameTypeScreen,
+  StatisticsPositionsScreen,
+} from '../screens/app/StatisticsDetailScreens';
 import { TableInvitationsScreen } from '../screens/app/TableInvitationsScreen';
 import { TableStatisticsScreen } from '../screens/app/TableStatisticsScreen';
 import { LegalScreen } from '../screens/LegalScreen';
@@ -214,6 +218,16 @@ function AppStackNavigator() {
       <AppStack.Screen
         name="TableStatistics"
         component={TableStatisticsScreen}
+        options={{ headerShown: false }}
+      />
+      <AppStack.Screen
+        name="StatisticsGameType"
+        component={StatisticsGameTypeScreen}
+        options={{ headerShown: false }}
+      />
+      <AppStack.Screen
+        name="StatisticsPositions"
+        component={StatisticsPositionsScreen}
         options={{ headerShown: false }}
       />
     </AppStack.Navigator>

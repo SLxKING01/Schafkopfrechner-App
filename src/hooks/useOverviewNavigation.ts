@@ -21,6 +21,10 @@ export function useOverviewNavigation() {
     openProfile: () => navigation.navigate('AppTabs', { screen: 'Profile' }),
     openTableStatistics: (tableKey: string) =>
       navigation.navigate('TableStatistics', { tableKey }),
+    openStatisticsGameType: (gameType: string, period: 'month' | 'all') =>
+      navigation.navigate('StatisticsGameType', { gameType, period }),
+    openStatisticsPositions: (period: 'month' | 'all') =>
+      navigation.navigate('StatisticsPositions', { period }),
     openStatisticsRound: (table: StatisticsTable, round: StatisticsRound) => {
       if (table.target.kind === 'active')
         navigation.navigate('ActiveGame', { roundId: round.id });

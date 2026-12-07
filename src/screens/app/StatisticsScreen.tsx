@@ -1,5 +1,5 @@
 import { BarChart3, Check, ChevronDown } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AuthBackground } from '../../components/auth/AuthBackground';
@@ -16,9 +16,12 @@ import { AppIcon } from '../../components/ui/AppIcon';
 import { AppText } from '../../components/ui/AppText';
 import { InteractionSheet } from '../../components/ui/InteractionSheet';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { useGameOverview } from '../../hooks/useGameOverview';
 import { useOverviewNavigation } from '../../hooks/useOverviewNavigation';
-import { useAuthStore } from '../../store/authStore';
+import {
+  type StatisticsPeriod,
+  statisticsPeriods,
+  usePersonalStatistics,
+} from '../../hooks/usePersonalStatistics';
 import {
   authColors,
   authControlSizes,
@@ -26,64 +29,31 @@ import {
   authSpacing,
 } from '../../theme';
 import { authTypography } from '../../theme/typography';
-import { dashboardPersonal } from '../../utils/dashboardPersonal';
-import type { StatisticsRound } from '../../utils/statistics';
-
-const periods = [
-  { id: 'month', label: '30 Tage', title: 'Letzte 30 Tage' },
-  { id: 'all', label: 'Gesamter Zeitraum', title: 'Gesamter Zeitraum' },
-] as const;
-
-type Period = (typeof periods)[number]['id'];
 
 export function StatisticsScreen() {
-  const userId = useAuthStore((s) => s.user?.id);
-  const overview = useGameOverview();
-  const { openTables, openStatisticsRound } = useOverviewNavigation();
   const [tableId, setTableId] = useState<string>();
-  const [period, setPeriod] = useState<Period>('month');
+  const [period, setPeriod] = useState<StatisticsPeriod>('month');
   const [picker, setPicker] = useState<'scope' | 'period'>();
-  const tables = overview.statisticsTables;
-  const personal = useMemo(
-    () => dashboardPersonal(tables, userId),
-    [tables, userId],
-  );
+  const { userId, tables, personal, entries } = usePersonalStatistics(period);
+  const {
+    openTables,
+    openStatisticsRound,
+    openStatisticsGameType,
+    openStatisticsPositions,
+  } = useOverviewNavigation();
   const table = tables.find((item) => item.id === tableId);
-  const since = new Date(overview.asOf);
-  since.setDate(since.getDate() - 29);
-  const cutoff = since.getTime();
-  const entries = useMemo(
-    () =>
-      personal.entries.filter(
-        ({ round }) =>
-          period === 'all' || Date.parse(round.createdAt) >= cutoff,
-      ),
-    [cutoff, period, personal.entries],
-  );
 
   function selectTable(id?: string) {
     setTableId(id);
     setPicker(undefined);
   }
 
-  function changePeriod(next: Period) {
+  function changePeriod(next: StatisticsPeriod) {
     setPeriod(next);
     setPicker(undefined);
   }
 
-  function openRound(round: StatisticsRound) {
-    const source = tables.find((item) => item.id === round.tableKey);
-    if (source) openStatisticsRound(source, round);
-  }
-
-  const header = (
-    <View style={styles.header}>
-      <PageHeader title="Statistik" />
-      <AppText style={styles.subtitle}>
-        {table ? 'Wie lief dieser Spielabend?' : 'Wie lief es für mich?'}
-      </AppText>
-    </View>
-  );
+  const header = <PageHeader title="Statistik" />;
   const filters = tables.length ? (
     <View style={styles.filters}>
       <FilterField
@@ -92,17 +62,14 @@ export function StatisticsScreen() {
         expanded={picker === 'scope'}
         onPress={() => setPicker('scope')}
       />
-      <FilterField
-        label="Zeitraum auswählen"
-        value={
-          table
-            ? periods[1].label
-            : periods.find((item) => item.id === period)!.label
-        }
-        expanded={picker === 'period'}
-        disabled={!!table}
-        onPress={() => setPicker('period')}
-      />
+      {table ? null : (
+        <FilterField
+          label="Zeitraum auswählen"
+          value={statisticsPeriods.find((item) => item.id === period)!.label}
+          expanded={picker === 'period'}
+          onPress={() => setPicker('period')}
+        />
+      )}
     </View>
   ) : null;
 
@@ -151,7 +118,8 @@ export function StatisticsScreen() {
           <PlayerStatistics
             key={period}
             entries={entries}
-            onOpen={openRound}
+            onOpenType={(gameType) => openStatisticsGameType(gameType, period)}
+            onOpenPositions={() => openStatisticsPositions(period)}
             title={userId ? undefined : 'Bilanz als Gast'}
           />
         )}
@@ -165,7 +133,7 @@ export function StatisticsScreen() {
                 : 'Zeitraum auswählen'}
             </StatHeading>
             {picker === 'period' ? (
-              periods.map((item) => (
+              statisticsPeriods.map((item) => (
                 <PickerRow
                   key={item.id}
                   title={item.title}
@@ -283,15 +251,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: authSpacing.lgPlus,
     paddingTop: authSpacing.sm,
     paddingBottom: 120,
-    gap: authSpacing.xxl,
+    gap: authSpacing.lgPlus,
   },
   top: { gap: authSpacing.md },
-  header: { gap: authSpacing.xs },
-  subtitle: {
-    color: authColors.textMutedGreen,
-    fontSize: authTypography.label,
-    lineHeight: 21,
-  },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: authSpacing.sm },
   // Compact chips instead of two wide fields.
   filter: {
