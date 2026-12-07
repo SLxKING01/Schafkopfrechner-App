@@ -17,9 +17,8 @@ jest.mock('react-native', () => {
   });
 });
 
-it('configures a game bonus separately from the global tariff', async () => {
+it('offers neither house rules nor a Stoß factor, and toggles the misdeal penalty', async () => {
   let observed = createDefaultTableSettings();
-  observed.games.bettel.enabled = true;
   function Editor() {
     const [settings, setSettings] = useState(observed);
     return (
@@ -36,25 +35,22 @@ it('configures a game bonus separately from the global tariff', async () => {
   await act(async () => {
     view = renderer.create(<Editor />);
   });
-  await act(async () =>
-    view.root
-      .findAllByProps({ accessibilityLabel: 'Hausregeln Bettel' })
-      .find(
-        (node: { props: { onPress?: unknown } }) =>
-          typeof node.props.onPress === 'function',
-      )!
-      .props.onPress(),
-  );
-  const toggle = view.root
-    .findAllByProps({ accessibilityLabel: 'bettel: Schneider erlauben' })
+  const text = JSON.stringify(view.toJSON());
+  expect(text).not.toContain('Hausregeln');
+  expect(text).not.toContain('Stoß');
+  expect(text).toContain('Grundeinstellungen');
+  expect(text).not.toContain('Bonusregeln');
+  const misdeal = view.root
+    .findAllByType(Switch)
     .find(
-      (node: { props: { onValueChange?: unknown } }) =>
-        typeof node.props.onValueChange === 'function',
+      (node: { props: { accessibilityLabel?: string } }) =>
+        node.props.accessibilityLabel === 'Strafe bei zweimaligem Vergeben',
     )!;
-  expect(toggle.props.value).toBe(false);
-  await act(async () => toggle.props.onValueChange(true));
-  expect(getGameRules(observed, 'bettel').bonuses.schneider).toBe(true);
-  expect(observed.bonusRules.schneider.value).toBe(0.1);
+  await act(async () => misdeal.props.onValueChange(true));
+  expect(observed.misdealPenaltyEnabled).toBe(true);
+  expect(observed.bonusRules.stoss).toEqual(
+    createDefaultTableSettings().bonusRules.stoss,
+  );
   expect(getGameRules(observed, 'rufspiel').laufendeMin).toBe(3);
   await act(async () => view.unmount());
 });
@@ -155,7 +151,7 @@ it('steps, edits and rounds tariffs, and preserves tariffs when toggled', async 
         (node: { props: { accessibilityLabel?: string } }) =>
           node.props.accessibilityLabel === 'Stoß aktivieren',
       ),
-  ).toBe(true);
+  ).toBe(false);
   expect(
     view.root
       .findAllByType(Switch)
@@ -164,6 +160,10 @@ it('steps, edits and rounds tariffs, and preserves tariffs when toggled', async 
           node.props.accessibilityLabel === 'Leger aktivieren',
       ),
   ).toBe(true);
+  await act(async () => button('Leger: Faktor erhöhen').props.onPress());
+  expect(
+    view.root.findAllByProps({ accessibilityLabel: 'Leger: Faktor 3' }).length,
+  ).toBeGreaterThan(0);
   await act(async () => view.unmount());
 });
 
@@ -186,82 +186,39 @@ it('offers exclusive Stock/Ramsch/off choices and an independent first stake pro
   await act(async () => {
     view = renderer.create(<Editor />);
   });
-  const press = async (label: string) =>
-    act(async () =>
-      view.root
-        .findAllByProps({ accessibilityLabel: label })
-        .find(
-          (n: { props: { onPress?: unknown } }) =>
-            typeof n.props.onPress === 'function',
-        )!
-        .props.onPress(),
-    );
-  const stockToggle = () =>
+  const button = (label: string) =>
     view.root
-      .findAllByType(Switch)
+      .findAllByProps({ accessibilityLabel: label })
       .find(
-        (node: { props: { accessibilityLabel?: string } }) =>
-          node.props.accessibilityLabel === 'Stock aktivieren',
+        (n: { props: { onPress?: unknown } }) =>
+          typeof n.props.onPress === 'function',
       )!;
-  await act(async () => stockToggle().props.onValueChange(true));
+  const press = async (label: string) =>
+    act(async () => button(label).props.onPress());
+  const switchLabels = view.root
+    .findAllByType(Switch)
+    .map(
+      (node: { props: { accessibilityLabel?: string } }) =>
+        node.props.accessibilityLabel,
+    );
+  expect(switchLabels).not.toContain('Stock aktivieren');
+  expect(switchLabels).not.toContain('Ramsch aktivieren');
+  await press('Weiter-Regel Stock');
   expect(observed.games.stock).toMatchObject({ enabled: true, value: 0.35 });
   expect(observed.games.ramsch.enabled).toBe(false);
   await press('Stock: Tarif um 0,10 € erhöhen');
   expect(observed.games.stock.value).toBe(0.45);
   expect(observed.games.rufspiel.value).toBe(0.35);
-  const beforeConflict = structuredClone(observed);
   await press('Weiter-Regel Ramsch');
-  expect(observed).toEqual(beforeConflict);
-  expect(JSON.stringify(view.toJSON())).toContain('Deaktiviere zuerst Stock');
-  await press('Verstanden');
-  const ramschToggle = () =>
-    view.root
-      .findAllByType(Switch)
-      .find(
-        (node: { props: { accessibilityLabel?: string } }) =>
-          node.props.accessibilityLabel === 'Ramsch aktivieren',
-      )!;
-  await act(async () => ramschToggle().props.onValueChange(true));
-  expect(observed).toEqual(beforeConflict);
-  await press('Verstanden');
-  await press('Weiter-Regel Beides aus');
-  await act(async () => ramschToggle().props.onValueChange(true));
   expect(observed.games.ramsch.enabled).toBe(true);
   expect(observed.games.stock.enabled).toBe(false);
-  await press('Weiter-Regel Stock');
-  expect(observed.games.stock.enabled).toBe(false);
-  expect(observed.games.ramsch.enabled).toBe(true);
-  expect(JSON.stringify(view.toJSON())).toContain('Deaktiviere zuerst Ramsch');
-  await press('Verstanden');
-  await act(async () => stockToggle().props.onValueChange(true));
-  expect(observed.games.stock.enabled).toBe(false);
-  expect(observed.games.ramsch.enabled).toBe(true);
-  await press('Verstanden');
-  await act(async () => ramschToggle().props.onValueChange(false));
-  expect(observed.games.ramsch.enabled).toBe(false);
-  await press('Weiter-Regel Ramsch');
+  expect(button('Stock: Tarif um 0,10 € erhöhen').props.disabled).toBe(true);
   await press('Weiter-Regel Beides aus');
   expect(observed.games.stock.enabled).toBe(false);
   expect(observed.games.ramsch.enabled).toBe(false);
   await press('Weiter-Regel Stock');
   expect(observed.games.stock.value).toBe(0.45);
   expect(observed.games.rufspiel.enabled).toBe(true);
-  expect(
-    view.root
-      .findAllByType(Switch)
-      .filter(
-        (node: { props: { accessibilityLabel?: string } }) =>
-          node.props.accessibilityLabel === 'Stock aktivieren',
-      ),
-  ).toHaveLength(1);
-  expect(
-    view.root
-      .findAllByType(Switch)
-      .filter(
-        (node: { props: { accessibilityLabel?: string } }) =>
-          node.props.accessibilityLabel === 'Ramsch aktivieren',
-      ),
-  ).toHaveLength(1);
   await act(async () => view.unmount());
 });
 it('explains a funded Stock mode-switch refusal while allowing changes to future stakes', async () => {
