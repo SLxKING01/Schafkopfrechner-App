@@ -182,13 +182,27 @@ it('keeps saving available during the first profile setup', async () => {
   expect(save.props.disabled).toBe(false);
   await act(async () => view!.unmount());
 });
-it('shows an invalid birthday and prevents saving, while allowing removal', async () => {
+it('picks the birthday from the calendar and allows removal', async () => {
+  jest
+    .mocked(saveOwnProfile)
+    .mockResolvedValue({ ...initial, birthDate: '2000-02-14', version: 2 });
   const ui = await mount();
-  await ui.type('Vorname', 'Zoë');
-  await ui.type('Geburtsdatum', '31.02.2000');
-  expect(ui.button('Speichern').props.disabled).toBe(true);
-  await ui.type('Geburtsdatum', '');
+  await ui.press('Geburtsdatum');
+  await ui.press('2000');
+  await ui.press('Februar');
+  await ui.press('14. Februar 2000');
   expect(ui.button('Speichern').props.disabled).toBe(false);
+  await ui.press('Geburtsdatum');
+  await ui.press('Entfernen');
+  expect(ui.button('Speichern').props.disabled).toBe(true);
+  await ui.press('Geburtsdatum');
+  await ui.press('2000');
+  await ui.press('Februar');
+  await ui.press('14. Februar 2000');
+  await ui.press('Speichern');
+  expect(jest.mocked(saveOwnProfile).mock.calls[0][1].fields.birthDate).toBe(
+    '2000-02-14',
+  );
   await act(async () => ui.view.unmount());
 });
 it('retains drafts on the common close path used by back gestures', async () => {

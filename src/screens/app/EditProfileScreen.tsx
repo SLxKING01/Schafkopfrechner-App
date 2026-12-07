@@ -3,7 +3,7 @@ import {
   usePreventRemove,
 } from '@react-navigation/native';
 import * as crypto from 'expo-crypto';
-import { CalendarDays, Camera, User } from 'lucide-react-native';
+import { Camera, User } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -19,6 +19,7 @@ import { AuthBackground } from '../../components/auth/AuthBackground';
 import { AuthInput } from '../../components/auth/AuthInput';
 import { GoldButton } from '../../components/auth/GoldButton';
 import { AnimalAvatar } from '../../components/game/AnimalAvatar';
+import { BirthDatePicker } from '../../components/profile/BirthDatePicker';
 import { ProfileAvatar } from '../../components/profile/ProfileAvatar';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppText } from '../../components/ui/AppText';
@@ -57,7 +58,6 @@ import type {
   ProfileFields,
 } from '../../types/profile';
 import {
-  birthDateFromInput,
   birthDateInput,
   profileFields,
   validateProfile,
@@ -136,9 +136,6 @@ export function ProfileEditor({
     version: initialProfile.version,
     operationId: crypto.randomUUID(),
   }));
-  const [birthText, setBirthText] = useState(
-    birthDateInput(initialProfile.birthDate),
-  );
   const [loading, setLoading] = useState(true);
   const [draftLoadFailed, setDraftLoadFailed] = useState(false);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
@@ -176,7 +173,6 @@ export function ProfileEditor({
         )
           return;
         setDraft(restored);
-        setBirthText(birthDateInput(restored.fields.birthDate));
       })
       .catch(() => {
         if (alive.current) {
@@ -311,7 +307,6 @@ export function ProfileEditor({
       operationId: crypto.randomUUID(),
       ...(keep && draft.photoUri ? { photoUri: draft.photoUri } : {}),
     });
-    setBirthText(birthDateInput(fields.birthDate));
     setConflict(null);
     setShowConflict(false);
     setError('');
@@ -499,31 +494,11 @@ export function ProfileEditor({
             <AppText style={s.error}>{errors.lastName}</AppText>
           ) : null}
           <AppText style={s.label}>Geburtsdatum</AppText>
-          <AuthInput
-            icon={CalendarDays}
-            accessibilityLabel="Geburtsdatum"
-            placeholder="TT.MM.JJJJ"
-            keyboardType="number-pad"
-            value={birthText}
-            editable={!disabled}
-            onChangeText={(value) => {
-              if (!disabled) {
-                const input = /^\d{4}-\d{2}-\d{2}$/.test(value.trim())
-                  ? birthDateInput(value.trim())
-                  : value;
-                const digits = input.replace(/\D/g, '').slice(0, 8);
-                const formatted = [
-                  digits.slice(0, 2),
-                  digits.slice(2, 4),
-                  digits.slice(4),
-                ]
-                  .filter(Boolean)
-                  .join('.');
-                setBirthText(formatted);
-                patch({ birthDate: birthDateFromInput(formatted) });
-              }
-            }}
+          <BirthDatePicker
+            value={draft.fields.birthDate}
+            disabled={disabled}
             hasError={!!errors.birthDate}
+            onChange={(birthDate) => patch({ birthDate })}
           />
           {errors.birthDate ? (
             <AppText selectable style={s.error}>
