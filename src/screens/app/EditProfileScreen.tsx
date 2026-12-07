@@ -3,7 +3,7 @@ import {
   usePreventRemove,
 } from '@react-navigation/native';
 import * as crypto from 'expo-crypto';
-import { CalendarDays, User } from 'lucide-react-native';
+import { CalendarDays, Camera, User } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -131,7 +131,6 @@ export function ProfileEditor({
 }) {
   const actor = initialProfile.id;
   const userId = useAuthStore((state) => state.user?.id);
-  const email = useAuthStore((state) => state.user?.email);
   const [draft, setDraft] = useState<ProfileDraft>(() => ({
     fields: profileFields(initialProfile),
     version: initialProfile.version,
@@ -336,48 +335,45 @@ export function ProfileEditor({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={s.content}
         >
-          <PageHeader
-            title="Profil bearbeiten"
-            onBack={requestClose}
-            action={
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Abbrechen"
-                onPress={requestClose}
-                disabled={busy || picking || loading}
-                style={s.cancel}
-              >
-                <AppText style={s.cancelText}>Abbrechen</AppText>
-              </Pressable>
-            }
-          />
+          <PageHeader title="Profil bearbeiten" onBack={requestClose} />
           <View style={s.preview}>
-            <ProfileAvatar
-              profile={draft.fields}
-              previewUri={draft.photoUri}
-              size={84}
-            />
-            <AppText style={s.hint}>
-              Vorschau · wird erst mit „Speichern“ übernommen
-            </AppText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Profilbild ändern"
+              disabled={disabled}
+              onPress={choosePhoto}
+              style={({ pressed }) => pressed && s.pressed}
+            >
+              <ProfileAvatar
+                profile={draft.fields}
+                previewUri={draft.photoUri}
+                size={96}
+              />
+              <View style={s.cameraBadge}>
+                <Camera size={16} color={c.background} strokeWidth={2.5} />
+              </View>
+            </Pressable>
           </View>
           <View style={s.choiceRow}>
             <AppButton
-              title={picking ? 'Lädt …' : 'Foto wählen'}
+              title={picking ? 'Lädt …' : 'Foto'}
+              accessibilityLabel="Foto wählen"
               variant="secondary"
               disabled={disabled}
               onPress={choosePhoto}
               style={s.choice}
             />
             <AppButton
-              title="Tieravatar"
+              title="Tier"
+              accessibilityLabel="Tieravatar wählen"
               variant="secondary"
               disabled={disabled}
               onPress={() => setShowAnimals(!showAnimals)}
               style={s.choice}
             />
             <AppButton
-              title="Kein Bild"
+              title="Keins"
+              accessibilityLabel="Kein Bild"
               variant="secondary"
               disabled={disabled}
               onPress={() =>
@@ -436,7 +432,29 @@ export function ProfileEditor({
               }
             />
           ) : null}
-          <AppText style={s.label}>Anzeigename *</AppText>
+          <View style={s.swatches}>
+            {(
+              Object.keys(PROFILE_ACCENTS) as (keyof typeof PROFILE_ACCENTS)[]
+            ).map((id) => (
+              <Pressable
+                key={id}
+                accessibilityRole="button"
+                accessibilityLabel={`Akzentfarbe ${PROFILE_ACCENT_LABELS[id]}`}
+                accessibilityState={{ selected: draft.fields.accentId === id }}
+                disabled={disabled}
+                onPress={() => patch({ accentId: id })}
+                style={[
+                  s.swatch,
+                  {
+                    backgroundColor: PROFILE_ACCENTS[id],
+                    borderColor:
+                      draft.fields.accentId === id ? c.gold : c.borderSoft,
+                  },
+                ]}
+              />
+            ))}
+          </View>
+          <AppText style={s.label}>Anzeigename</AppText>
           <AuthInput
             icon={User}
             accessibilityLabel="Anzeigename"
@@ -446,31 +464,15 @@ export function ProfileEditor({
             onChangeText={(displayName) => patch({ displayName })}
             hasError={!!errors.displayName}
           />
-          <AppText style={s.hint}>
-            So sehen dich andere in der Kontosuche und am Tisch.
-          </AppText>
           {errors.displayName ? (
             <AppText selectable style={s.error}>
               {errors.displayName}
             </AppText>
           ) : null}
-          {email ? (
-            <View>
-              <AppText style={s.label}>E-Mail-Adresse</AppText>
-              <AppText selectable style={s.hint}>
-                {email}
-              </AppText>
-            </View>
-          ) : null}
-          <AppText accessibilityRole="header" variant="subtitle">
-            Private Angaben
+          <AppText accessibilityRole="header" style={s.section}>
+            Privat <AppText style={s.private}>· nur für dich sichtbar</AppText>
           </AppText>
-          <AppText style={s.hint}>
-            Freiwillig und nur für dich sichtbar.
-          </AppText>
-          <AppText style={s.label}>
-            Vorname <AppText style={s.private}>· privat</AppText>
-          </AppText>
+          <AppText style={s.label}>Vorname</AppText>
           <AuthInput
             icon={User}
             accessibilityLabel="Vorname"
@@ -483,9 +485,7 @@ export function ProfileEditor({
           {errors.firstName ? (
             <AppText style={s.error}>{errors.firstName}</AppText>
           ) : null}
-          <AppText style={s.label}>
-            Nachname <AppText style={s.private}>· privat</AppText>
-          </AppText>
+          <AppText style={s.label}>Nachname</AppText>
           <AuthInput
             icon={User}
             accessibilityLabel="Nachname"
@@ -498,9 +498,7 @@ export function ProfileEditor({
           {errors.lastName ? (
             <AppText style={s.error}>{errors.lastName}</AppText>
           ) : null}
-          <AppText style={s.label}>
-            Geburtsdatum <AppText style={s.private}>· privat</AppText>
-          </AppText>
+          <AppText style={s.label}>Geburtsdatum</AppText>
           <AuthInput
             icon={CalendarDays}
             accessibilityLabel="Geburtsdatum"
@@ -527,42 +525,11 @@ export function ProfileEditor({
             }}
             hasError={!!errors.birthDate}
           />
-          <AppText style={s.hint}>Optional, z. B. 05031990.</AppText>
           {errors.birthDate ? (
             <AppText selectable style={s.error}>
               {errors.birthDate}
             </AppText>
           ) : null}
-          <View style={s.accentHeading}>
-            <AppText accessibilityRole="header" style={s.label}>
-              Akzentfarbe
-            </AppText>
-            <AppText style={s.hint}>
-              {PROFILE_ACCENT_LABELS[draft.fields.accentId]}
-            </AppText>
-          </View>
-          <View style={s.actions}>
-            {(
-              Object.keys(PROFILE_ACCENTS) as (keyof typeof PROFILE_ACCENTS)[]
-            ).map((id) => (
-              <Pressable
-                key={id}
-                accessibilityRole="button"
-                accessibilityLabel={`Akzentfarbe ${PROFILE_ACCENT_LABELS[id]}`}
-                accessibilityState={{ selected: draft.fields.accentId === id }}
-                disabled={disabled}
-                onPress={() => patch({ accentId: id })}
-                style={[
-                  s.swatch,
-                  {
-                    backgroundColor: PROFILE_ACCENTS[id],
-                    borderColor:
-                      draft.fields.accentId === id ? c.gold : c.borderSoft,
-                  },
-                ]}
-              />
-            ))}
-          </View>
           {error ? <Notice>{error}</Notice> : null}
           {conflict ? (
             <View style={s.card}>
@@ -620,10 +587,9 @@ export function ProfileEditor({
         </ScrollView>
         <View style={s.bottomBar}>
           <GoldButton
-            title={
-              draft.uncertain ? 'Speicherstand prüfen' : 'Profil speichern'
-            }
+            title={draft.uncertain ? 'Speicherstand prüfen' : 'Speichern'}
             disabled={
+              (!dirty && !draft.uncertain && initialProfile.setupCompleted) ||
               loading ||
               draftLoadFailed ||
               picking ||
@@ -691,12 +657,6 @@ const s = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  cancel: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
-  cancelText: {
-    color: c.goldHighlight,
-    fontSize: authTypography.label,
-    fontWeight: '700',
-  },
   choiceRow: { flexDirection: 'row', gap: sp.sm },
   choice: { flex: 1, paddingHorizontal: sp.sm },
   label: {
@@ -709,11 +669,11 @@ const s = StyleSheet.create({
     fontSize: authTypography.label,
     fontWeight: '400',
   },
-  accentHeading: {
-    alignItems: 'baseline',
-    flexDirection: 'row',
-    gap: sp.sm,
-    marginTop: sp.sm,
+  section: {
+    color: c.textPrimary,
+    fontSize: authTypography.label,
+    fontWeight: '700',
+    marginTop: sp.md,
   },
   bottomBar: {
     backgroundColor: c.background,
@@ -722,13 +682,28 @@ const s = StyleSheet.create({
     paddingHorizontal: sp.lgPlus,
     paddingVertical: sp.md,
   },
-  preview: { alignItems: 'center', gap: sp.md, paddingVertical: sp.md },
-  hint: {
-    color: c.textSecondary,
-    fontSize: authTypography.caption,
-    lineHeight: 20,
+  preview: { alignItems: 'center', paddingVertical: sp.sm },
+  pressed: { opacity: 0.8 },
+  cameraBadge: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.gold,
+    borderWidth: 2,
+    borderColor: c.background,
   },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
+  swatches: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: sp.sm,
+    marginBottom: sp.sm,
+  },
   animals: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -744,7 +719,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  swatch: { width: 48, height: 48, borderRadius: 24, borderWidth: 3 },
+  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 3 },
   error: { color: c.errorText, lineHeight: 21 },
   card: {
     padding: sp.lg,
