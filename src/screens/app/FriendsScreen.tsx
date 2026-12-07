@@ -766,10 +766,10 @@ export function FriendsContent({
               <ContactIdentity entry={confirmation.entry} />
               <AppText selectable>
                 {confirmation.action === 'block'
-                  ? 'Eine bestehende Freundschaft und offene Freundschaftsanfragen werden entfernt. Neue Kontaktanfragen sind danach in beide Richtungen gesperrt. Gemeinsame Tische und bestehende Tischrechte bleiben erhalten.'
+                  ? 'Freundschaft und Anfragen werden entfernt, neue Anfragen sind gesperrt. Tischrechte bleiben erhalten.'
                   : confirmation.action === 'remove'
-                    ? 'Ihr seid danach nicht mehr befreundet. Eine neue Anfrage bleibt möglich. Bestehende gemeinsame Tischrechte bleiben erhalten.'
-                    : 'Deine eigene Blockierung wird aufgehoben. Eine frühere Freundschaft oder Anfrage wird nicht wiederhergestellt.'}
+                    ? 'Eine neue Anfrage ist später wieder möglich.'
+                    : 'Eine frühere Freundschaft wird nicht wiederhergestellt.'}
               </AppText>
               {own && cache.error ? <Notice>{cache.error}</Notice> : null}
               <GoldButton

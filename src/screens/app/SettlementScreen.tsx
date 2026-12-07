@@ -336,8 +336,8 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
                                 .record(settlement.id, action)
                                 .catch(() =>
                                   appAlert(
-                                    'Zahlungsstatus konnte nicht geändert werden',
-                                    'Der aktuelle Stand wird neu geladen. Bitte prüfe ihn und versuche es bei Bedarf erneut.',
+                                    'Zahlung nicht aktualisiert',
+                                    'Der aktuelle Stand wird neu geladen.',
                                   ),
                                 );
                             }}

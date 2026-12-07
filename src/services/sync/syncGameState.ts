@@ -340,7 +340,7 @@ async function resolveConflict(
   const local = captureGameState();
   validateSnapshot(local);
   if (useAuthStore.getState().user?.id !== owner)
-    throw new Error('Das Konto hat sich geändert.');
+    throw new Error('Das Konto wurde gewechselt.');
   if (
     remote.version !== expected.remoteVersion ||
     fingerprint(local) !== fingerprint(expected.local) ||
@@ -385,8 +385,7 @@ async function resolveConflict(
       p_expected_version: remote.version,
     });
     if (writeError) throw writeError;
-    if (!data?.[0])
-      throw new Error('Die Cloud hat die Übernahme nicht bestätigt.');
+    if (!data?.[0]) throw new Error('Übernahme in die Cloud fehlgeschlagen.');
     if (useAuthStore.getState().user?.id !== owner) return;
     useGameStore.setState({
       cloudOwnerId: owner,
@@ -548,7 +547,7 @@ async function synchronize(): Promise<void> {
     if (saveError) throw saveError;
     if (!stillSameUser()) return;
     const row = saved?.[0];
-    if (!row) throw new Error('Die Cloud hat das Speichern nicht bestätigt.');
+    if (!row) throw new Error('Speichern in der Cloud fehlgeschlagen.');
     store.setState({
       cloudOwnerId: owner,
       cloudVersion: row.version,

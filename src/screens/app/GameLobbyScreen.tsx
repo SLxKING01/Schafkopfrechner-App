@@ -393,7 +393,7 @@ export function GameLobbyScreen() {
       } else {
         appAlert(
           'Tisch nicht verfügbar',
-          'Dieser Tisch ist auf diesem Gerät nicht mehr gespeichert und kann nicht geöffnet werden.',
+          'Dieser Tisch ist auf diesem Gerät nicht mehr gespeichert.',
         );
       }
     },
@@ -413,7 +413,7 @@ export function GameLobbyScreen() {
       if (!isLocal) {
         appAlert(
           'Vorlage nicht möglich',
-          'Gemeinsame Tische lassen sich nicht als Vorlage nutzen. Lege dafür einen neuen Tisch an.',
+          'Gemeinsame Tische können keine Vorlage sein.',
         );
         return;
       }
@@ -444,10 +444,10 @@ export function GameLobbyScreen() {
         );
       if (!shared && (running || table.hasOpenPayments)) {
         appAlert(
-          'Noch nicht verlassen',
+          'Verlassen nicht möglich',
           running
-            ? 'An diesem Tisch läuft gerade der Spielabend. Schließe ihn zuerst ab, dann kannst du den Tisch verlassen.'
-            : 'Bei diesem Tisch sind noch Zahlungen offen. Sobald alles bezahlt ist, kannst du ihn verlassen.',
+            ? 'Schließe zuerst den Spielabend ab.'
+            : 'Es sind noch Zahlungen offen.',
         );
         return;
       }
@@ -1179,10 +1179,10 @@ function LeaveTableSheet({
           </AppText>
           <AppText style={styles.leaveHint}>
             {shared
-              ? 'Dein Zugriff auf Spiele und Tischdaten endet. Dein Spielerplatz bleibt erhalten und deine Zahlungen findest du unter „Frühere Abrechnungen“.'
+              ? 'Deine Zahlungen findest du danach unter „Frühere Abrechnungen“.'
               : isActive
-                ? 'Dieser Tisch bleibt in deiner Übersicht, solange der Spielabend läuft oder Zahlungen offen sind.'
-                : 'Der Tisch wird aus deiner Übersicht entfernt.'}
+                ? 'Er bleibt sichtbar, bis der Spielabend abgeschlossen und alles bezahlt ist.'
+                : 'Er wird aus deiner Übersicht entfernt.'}
           </AppText>
           {error ? <AppText accessibilityRole="alert">{error}</AppText> : null}
 

@@ -3,7 +3,7 @@ import type { ArchivedGameDay, GameTable } from '../types/game';
 /** Tables that may run side by side on one device, local and shared together. */
 export const MAX_RUNNING_TABLES = 5;
 
-export const RUNNING_TABLE_LIMIT_MESSAGE = `Es laufen bereits ${MAX_RUNNING_TABLES} Tische. Schließe zuerst einen ab, bevor du einen neuen startest.`;
+export const RUNNING_TABLE_LIMIT_MESSAGE = `Es laufen bereits ${MAX_RUNNING_TABLES} Tische. Schließe zuerst einen ab.`;
 
 type RunningTableState = {
   currentTable: GameTable | null;

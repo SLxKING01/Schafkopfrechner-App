@@ -601,10 +601,7 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
       await persistGame();
       navigation.navigate('AppTabs', { screen: 'GameLobby' });
     } catch {
-      appAlert(
-        'Speichern fehlgeschlagen',
-        'Dein Spiel bleibt geöffnet. Bitte versuche es erneut.',
-      );
+      appAlert('Speichern fehlgeschlagen', 'Bitte versuch es noch einmal.');
     } finally {
       leavingRef.current = false;
       setLeaving(false);
@@ -846,7 +843,7 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
             )
               appAlert(
                 'Reihenfolge nicht gespeichert',
-                'Der Tisch oder die Spieler haben sich geändert. Bitte erneut versuchen.',
+                'Die Spieler haben sich geändert. Bitte erneut versuchen.',
               );
           }}
           data={rankedPlayers}
@@ -1248,7 +1245,7 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
             else
               appAlert(
                 'Reihenfolge nicht gespeichert',
-                'Die Spieler haben sich geändert. Bitte öffne die Reihenfolge erneut.',
+                'Die Spieler haben sich geändert. Bitte erneut versuchen.',
               );
           }}
         />

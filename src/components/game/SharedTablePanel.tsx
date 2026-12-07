@@ -97,12 +97,12 @@ export function SharedTablePanel({
               accessibilityLabel="Aktuellen Tischstand laden"
               onPress={() =>
                 appAlert(
-                  'Aktuellen Tischstand laden?',
-                  'Deine noch nicht übertragenen Änderungen werden auf diesem Handy gesichert. Danach wird der gemeinsame Stand geladen; du kannst deine Eingabe erneut eintragen.',
+                  'Stand der anderen laden?',
+                  'Deine nicht übertragenen Änderungen bleiben auf diesem Gerät gesichert.',
                   [
                     { text: 'Abbrechen', style: 'cancel' },
                     {
-                      text: 'Stand laden',
+                      text: 'Laden',
                       onPress: () => {
                         void loadSharedTableAfterConflict().catch(
                           (reason: Error) =>
@@ -158,12 +158,12 @@ export function SharedTableConflictNotice() {
         style={styles.action}
         onPress={() =>
           appAlert(
-            'Gemeinsamen Stand laden?',
-            'Deine ausstehenden Änderungen werden auf diesem Handy gesichert. Danach wird der Stand der anderen Handys geladen.',
+            'Stand der anderen laden?',
+            'Deine nicht übertragenen Änderungen bleiben auf diesem Gerät gesichert.',
             [
               { text: 'Abbrechen', style: 'cancel' },
               {
-                text: 'Stand laden',
+                text: 'Laden',
                 onPress: () => {
                   void loadSharedTableAfterConflict().catch((reason: Error) =>
                     appAlert('Stand nicht geladen', reason.message),

@@ -167,7 +167,5 @@ it('rejects a foreign profile response', async () => {
     data: { ...server, id: other },
     error: null,
   });
-  await expect(readOwnProfile(actor)).rejects.toThrow(
-    'Ungültige Profilantwort',
-  );
+  await expect(readOwnProfile(actor)).rejects.toThrow('Verbindungsfehler');
 });

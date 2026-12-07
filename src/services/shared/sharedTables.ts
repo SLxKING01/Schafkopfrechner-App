@@ -139,7 +139,7 @@ async function command(
     !Number.isSafeInteger(data.version) ||
     data.version < 1
   )
-    throw new Error('Ungültige Antwort vom Tischserver.');
+    throw new Error('Verbindungsfehler. Bitte erneut versuchen.');
   return data as Remote;
 }
 function isCurrent(id: string, actor: string) {
@@ -214,9 +214,7 @@ export async function publishSharedTable(expected?: {
     await syncGameState().catch(() => undefined);
   if (expected) {
     if (!isCurrent(expected.tableId, expected.actor))
-      throw new Error(
-        'Konto oder Tisch hat sich geändert. Bitte erneut öffnen.',
-      );
+      throw new Error('Konto oder Tisch wurde geändert. Bitte neu öffnen.');
     const meta = useGameStore.getState().currentTable?.shared;
     if (meta?.ownerId === expected.actor && meta.userId === expected.actor)
       return meta.code;
@@ -269,7 +267,7 @@ export async function openSharedTable(tableId: string) {
   );
   if (parked?.table.shared?.userId === actor) {
     if (!useGameStore.getState().resumeTable(tableId))
-      throw new Error('Tisch inzwischen geändert. Bitte erneut öffnen.');
+      throw new Error('Der Tisch wurde geändert. Bitte neu öffnen.');
     await syncSharedTable();
     return;
   }
@@ -303,7 +301,7 @@ export async function openSharedTable(tableId: string) {
     useAuthStore.getState().user?.id !== actor ||
     fingerprint(sharedSnapshot()) !== before
   )
-    throw new Error('Tisch inzwischen geändert. Bitte erneut öffnen.');
+    throw new Error('Der Tisch wurde geändert. Bitte neu öffnen.');
   // Another running table is parked with its pending changes, never dropped:
   // it stays under "Tische", and parked shared tables keep syncing from there.
   if (!staleCopy)
@@ -383,7 +381,7 @@ export async function saveSharedTableCorrection(
   if (error) throw new Error(error.message);
   assertSnapshot(data?.payload);
   if (data.id !== table.id || data.payload.currentTable.id !== table.id)
-    throw new Error('Ungültige Antwort vom Tischserver.');
+    throw new Error('Verbindungsfehler. Bitte erneut versuchen.');
   if (isPresent(table.id, actor)) apply(data, actor);
 }
 async function hideForeignSharedCache(actor: string) {
@@ -448,7 +446,7 @@ async function discoverSharedTables() {
     if (useAuthStore.getState().user?.id !== actor) return;
     const tables: SharedTableSummary[] = (data ?? []).map((row) => {
       if (typeof row.name !== 'string' || !Array.isArray(row.players))
-        throw new Error('Ungültige Vorschau eines gemeinsamen Tisches.');
+        throw new Error('Tisch konnte nicht geladen werden.');
       return {
         id: row.id,
         version: row.version,
@@ -463,7 +461,7 @@ async function discoverSharedTables() {
             !('name' in player) ||
             typeof player.name !== 'string'
           )
-            throw new Error('Ungültiger Spielerplatz in der Tischvorschau.');
+            throw new Error('Tisch konnte nicht geladen werden.');
           return {
             name: player.name,
             isPaused: 'isPaused' in player && player.isPaused === true,

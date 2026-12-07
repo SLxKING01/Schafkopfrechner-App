@@ -105,7 +105,7 @@ export function executeFriendCommand(
 ): Promise<FriendsState> {
   if (!isFriendCommand(command))
     return Promise.reject(
-      new FriendError('Ungültiger Kontaktauftrag.', 'INVALID_COMMAND'),
+      new FriendError('Das hat nicht geklappt.', 'INVALID_COMMAND'),
     );
   command = {
     ...command,
@@ -115,9 +115,7 @@ export function executeFriendCommand(
   const current = running.get(actor);
   if (current) {
     if (current.key === key) return current.promise;
-    return Promise.reject(
-      new FriendError('Ein anderer Kontaktauftrag wird noch geprüft.', 'BUSY'),
-    );
+    return Promise.reject(new FriendError('Bitte kurz warten.', 'BUSY'));
   }
   const promise = execute(actor, command).finally(() => {
     if (running.get(actor)?.promise === promise) running.delete(actor);
@@ -131,7 +129,7 @@ async function execute(
 ): Promise<FriendsState> {
   assertFriendActor(actor);
   if (!isFriendCommand(command) || command.targetId === actor)
-    throw new FriendError('Ungültiger Kontaktauftrag.', 'INVALID_COMMAND');
+    throw new FriendError('Das hat nicht geklappt.', 'INVALID_COMMAND');
   const previous = await readFriendOperation(actor);
   assertFriendActor(actor);
   if (previous && friendCommandKey(previous) !== friendCommandKey(command))
