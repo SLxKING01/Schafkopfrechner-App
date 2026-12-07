@@ -20,7 +20,7 @@ export type TableGameTypeId =
   | 'hochzeit'
   | 'kreuzbock'
   | 'stock';
-export type GameType = TableGameTypeId | 'sauspiel' | 'custom';
+export type GameType = TableGameTypeId | 'sauspiel' | 'custom' | 'watten';
 export type CardSuit = 'eichel' | 'gras' | 'herz' | 'schellen';
 
 export type BonusRuleId =
@@ -42,6 +42,62 @@ export type TableSettings = {
   gameRules?: Partial<Record<TableGameTypeId, GameRuleOptions>>;
   games: Record<TableGameTypeId, TableSettingEntry>;
   bonusRules: Record<BonusRuleId, TableSettingEntry>;
+  /** Only on Watten tables (see utils/watten). */
+  watten?: WattenSettings;
+};
+
+/** Rules of a Watten table, fixed for the whole evening. */
+export type WattenSettings = {
+  /** A Partie ends when a pair reaches these points (13, 15, …). */
+  targetPoints: number;
+  /** A pair is "gespannt" from these points on; usually target − 2. */
+  tensionAt: number;
+  /** Euro each loser pays per Partie before the factor. */
+  stakePerLoser: number;
+  /** Losers end with 0 points. value = factor (2). */
+  schneider: TableSettingEntry;
+  /** Winners came back from 0 against a gespannt pair. value = factor (4). */
+  retourSchneider: TableSettingEntry;
+};
+
+export type WattenTeam = 0 | 1;
+export type WattenPair = [string, string];
+
+/** One hand played: the winning pair and what it was worth. */
+export type WattenHand = {
+  id: string;
+  team: WattenTeam;
+  points: number;
+  createdAt: string;
+  actor: RoundHistoryActor;
+  deletedAt?: string;
+};
+
+/** Hands until one pair reaches the target. Only a finished Partie brings money. */
+export type WattenPartie = {
+  id: string;
+  number: number;
+  teams: [WattenPair, WattenPair];
+  hands: WattenHand[];
+  finishedAt?: string;
+  /** The money round booked for this Partie. */
+  roundId?: string;
+  /** A half Partie dropped when the evening ended. */
+  discardedAt?: string;
+};
+
+export type WattenState = {
+  current?: WattenPartie;
+  /** Finished or discarded Partien, oldest first. */
+  partien: WattenPartie[];
+};
+
+export type WattenResult = {
+  partieId: string;
+  score: [number, number];
+  factor: number;
+  reason?: 'schneider' | 'retourSchneider';
+  target: number;
 };
 
 export type GameRuleOptions = {
@@ -104,7 +160,9 @@ export type GameTable = {
    * modes; this version keeps such tables untouched and hides them
    * (see utils/tableMode).
    */
-  mode?: 'schafkopf' | (string & {});
+  mode?: 'schafkopf' | 'watten' | (string & {});
+  /** Only on Watten tables (see utils/watten). */
+  watten?: WattenState;
   createdAt: string;
   isActive: boolean;
   isFavorite?: boolean;
@@ -141,6 +199,8 @@ export type GameRound = {
   declarerWon?: boolean;
   roundContext?: RoundContext;
   updatedAt?: string;
+  /** Set on the money round of a Watten Partie. */
+  wattenResult?: WattenResult;
 };
 
 export type RoundHistoryActor =

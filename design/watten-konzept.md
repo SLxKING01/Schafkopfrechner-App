@@ -181,7 +181,7 @@ Jeder Verlierer zahlt den Betrag, jeder Gewinner erhält ihn.
 
 Beide Fälle schließen sich aus: Beim Retourschneider hat das Verliererpaar mindestens „gespannt ab“ Punkte, also nie 0. Schneider und Retourschneider werden **einmal pro Tisch** ein- oder ausgeschaltet (Standard: beide an). Die Faktoren ×2 und ×4 sind zusätzlich als Tischeinstellung änderbar, damit andere Stammtische andere Werte nehmen können.
 
-Gebucht wird eine **normale Runde**. Dadurch rechnen Salden, Abrechnung, Zwischenzahlungen, PayPal.me und Archiv ohne Sonderfall weiter. In `calculateRoundBalances` (`utils/accounting.ts`) ist noch zu prüfen, ob `amount` bei zwei Gewinnern und zwei Verlierern genau „je Spieler“ verteilt wird. Falls nicht, wird die Partie als `customAmounts` gebucht. Diese Buchungsart gibt es schon, und sie ist eindeutig.
+Gebucht wird eine **normale Runde**. Dadurch rechnen Salden, Abrechnung, Zwischenzahlungen, PayPal.me und Archiv ohne Sonderfall weiter. Geprüft (Paket 1): `calculateRoundBalances` (`utils/accounting.ts`) teilt `amount` auf die Verlierer und auf die Gewinner auf. Die Partie wird deshalb mit `amount` = Betrag je Verlierer × Faktor × 2 gebucht, ohne `customAmounts`.
 
 ### 3.4 Datenfelder (Entwurf; TypeScript dient nur der Beschreibung)
 
