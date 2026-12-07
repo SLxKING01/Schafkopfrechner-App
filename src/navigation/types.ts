@@ -29,6 +29,8 @@ export type AppStackParamList = {
   ActiveGame: { roundId?: string; quickRound?: true | string } | undefined;
   QuickRound: undefined;
   TableStatistics: { tableKey: string };
+  StatisticsGameType: { gameType: string; period: 'month' | 'all' };
+  StatisticsPositions: { period: 'month' | 'all' };
   Settlement: { tableId: string; roundId?: string } | undefined;
 };
 

@@ -143,10 +143,25 @@ it('offers only personal and table scopes, then shows player statistics inside t
   expect(
     button('Spielbilanz im Verlauf').props.accessibilityValue.text,
   ).toContain('-0,20 €');
-  await act(async () => button('Nach Spielart').props.onPress());
-  await act(async () => button('Rufspiel auswerten').props.onPress());
-  expect(JSON.stringify(view.toJSON())).toContain('Rolle im Spiel');
-  expect(JSON.stringify(view.toJSON())).toContain('Eichel');
+  // Game types are a plain list; each opens its own detail page.
+  expect(JSON.stringify(view.toJSON())).not.toContain('Weitere Kennzahlen');
+  expect(JSON.stringify(view.toJSON())).toContain('Schlechtester Tag');
+  const rufspiel = view.root
+    .findAllByProps({ accessibilityHint: 'Öffnet die Details dieser Spielart' })
+    .find(
+      (node: { props: { onPress?: unknown } }) =>
+        typeof node.props.onPress === 'function',
+    )!;
+  expect(rufspiel.props.accessibilityLabel).toMatch(/^Rufspiel, 2 Spiele/);
+  await act(async () => rufspiel.props.onPress());
+  expect(mockNavigate).toHaveBeenCalledWith('StatisticsGameType', {
+    gameType: 'rufspiel',
+    period: 'month',
+  });
+  await act(async () => button('Nach Spielposition').props.onPress());
+  expect(mockNavigate).toHaveBeenCalledWith('StatisticsPositions', {
+    period: 'month',
+  });
   await act(async () => button('Zeitraum auswählen').props.onPress());
   await act(async () => button('Gesamter Zeitraum').props.onPress());
   expect(button('Zeitraum auswählen').props.accessibilityValue.text).toBe(
@@ -165,7 +180,11 @@ it('offers only personal and table scopes, then shows player statistics inside t
   expect(JSON.stringify(view.toJSON())).not.toContain(
     'Tischstatistik separat öffnen',
   );
-  expect(JSON.stringify(view.toJSON())).toContain('Rufspiel-Partnerschaften');
+  // The period only applies to the personal view.
+  expect(button('Zeitraum auswählen')).toBeUndefined();
+  expect(JSON.stringify(view.toJSON())).toContain('Rangliste');
+  expect(button('Partnerschaft A und B öffnen')).toBeUndefined();
+  await act(async () => button('Rufspiel-Partnerschaften').props.onPress());
   await act(async () => button('Partnerschaft A und B öffnen').props.onPress());
   expect(JSON.stringify(view.toJSON())).toContain(
     'Gemeinsame Spiele nach Farbe',

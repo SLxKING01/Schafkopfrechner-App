@@ -9,7 +9,7 @@ import type {
   StatisticsSummary,
 } from '../../utils/statistics';
 import { AppText } from '../ui/AppText';
-import { money, rate } from './StatisticsPanels';
+import { average, money, rate } from './StatisticsPanels';
 
 const dateLabel = new Intl.DateTimeFormat('de-DE', {
   day: 'numeric',
@@ -42,10 +42,11 @@ function balanceDays(entries: StatisticsEntry[]) {
 export function PersonalBalanceOverview({
   entries,
   summary,
-  title = 'Spielbilanz',
+  title,
 }: {
   entries: StatisticsEntry[];
   summary: StatisticsSummary;
+  /** Optional heading, e.g. "Bilanz als Gast". */
   title?: string;
 }) {
   const { days, undated } = useMemo(() => balanceDays(entries), [entries]);
@@ -55,7 +56,7 @@ export function PersonalBalanceOverview({
   const selectedIndex = days.findIndex(({ day }) => day === selectedDay);
   const point = days[selectedIndex] ?? last;
   const index = selectedIndex < 0 ? days.length - 1 : selectedIndex;
-  const left = Math.min(66, width / 3);
+  const left = Math.min(58, width / 3);
   const right = Math.max(left + 1, width - 9);
   const first = days[0]?.day ?? 0;
   const start = first - 86400000;
@@ -65,13 +66,14 @@ export function PersonalBalanceOverview({
   const high = days.reduce((max, { balance }) => Math.max(max, balance), 0);
   const padding = Math.max(1, (high - low) * 0.08);
   const y = (cents: number) =>
-    8 + ((high + padding - cents) / (high - low + 2 * padding)) * 136;
+    8 + ((high + padding - cents) / (high - low + 2 * padding)) * 84;
   const dates = days.length > 1 ? [days[0], last!] : last ? [last] : [];
   const annotation = point
     ? point.day === last?.day
       ? 'Letzter Spieltag'
       : dateLabel.format(point.day)
     : '';
+  const changes = days.map(({ change }) => change);
 
   function selectNearest(offset: number) {
     let nearest = 0;
@@ -87,25 +89,29 @@ export function PersonalBalanceOverview({
 
   return (
     <View style={s.container}>
-      <View style={s.headline}>
+      {title ? (
         <AppText accessibilityRole="header" style={s.heading}>
           {title}
         </AppText>
+      ) : null}
+      <View style={s.headline}>
         <AppText
           selectable
           style={[s.balance, summary.balance < 0 && s.negative]}
         >
           {money(summary.balance)}
         </AppText>
+        <View style={s.results}>
+          <AppText style={s.resultsCount}>
+            {summary.count} {summary.count === 1 ? 'Spiel' : 'Spiele'}
+          </AppText>
+          <AppText style={s.resultsRate}>
+            {rate(summary.wins, summary.count)} gewonnen
+          </AppText>
+        </View>
       </View>
       {point ? (
         <View style={s.chart}>
-          <View style={s.annotation} accessibilityLiveRegion="polite">
-            <AppText style={s.annotationLabel}>
-              {annotation}{' '}
-              <AppText style={s.annotationValue}>{money(point.change)}</AppText>
-            </AppText>
-          </View>
           <Pressable
             accessibilityRole="adjustable"
             accessibilityLabel="Spielbilanz im Verlauf"
@@ -129,8 +135,8 @@ export function PersonalBalanceOverview({
             <View pointerEvents="none" accessible={false}>
               <Svg
                 width="100%"
-                height={174}
-                viewBox={`0 0 ${width} 174`}
+                height={118}
+                viewBox={`0 0 ${width} 118`}
                 accessible={false}
               >
                 <Line
@@ -145,7 +151,7 @@ export function PersonalBalanceOverview({
                   x1={x(point.day)}
                   x2={x(point.day)}
                   y1={y(point.balance)}
-                  y2={147}
+                  y2={95}
                   stroke={authColors.borderGold}
                   strokeDasharray="3 4"
                 />
@@ -188,7 +194,7 @@ export function PersonalBalanceOverview({
                   <SvgText
                     key={day}
                     x={dates.length > 1 && i === 0 ? left : right}
-                    y={166}
+                    y={113}
                     textAnchor={dates.length > 1 && i === 0 ? 'start' : 'end'}
                     fontSize={11}
                     fill={authColors.textMutedGreen}
@@ -199,69 +205,134 @@ export function PersonalBalanceOverview({
               </Svg>
             </View>
           </Pressable>
+          <View style={s.caption} accessibilityLiveRegion="polite">
+            <AppText style={s.note}>
+              {annotation}{' '}
+              <AppText style={s.annotationValue}>{money(point.change)}</AppText>
+            </AppText>
+            <AppText style={s.note}>Ohne Stock und Zahlungen</AppText>
+          </View>
         </View>
       ) : null}
-      <View style={s.summary}>
-        <AppText style={s.results}>
-          {summary.count} {summary.count === 1 ? 'Spiel' : 'Spiele'} ·{' '}
-          {summary.wins} gewonnen{' '}
-          <AppText style={s.annotationValue}>
-            ({rate(summary.wins, summary.count)})
-          </AppText>
+      {undated ? (
+        <AppText style={s.note}>
+          Im Verlauf fehlen {undated} {undated === 1 ? 'Spiel' : 'Spiele'} ohne
+          bekanntes Datum.
         </AppText>
-        <AppText style={s.note}>Ohne Stock und Zahlungen</AppText>
-        {undated ? (
-          <AppText style={s.note}>
-            Im Verlauf fehlen {undated} {undated === 1 ? 'Spiel' : 'Spiele'}{' '}
-            ohne bekanntes Datum.
-          </AppText>
-        ) : null}
+      ) : null}
+      <View style={s.figures}>
+        <Figure
+          label="Ø je Spiel"
+          value={average(summary.balance, summary.count)}
+          tone={summary.balance}
+        />
+        <Figure
+          label="Bester Tag"
+          value={changes.length ? money(Math.max(...changes)) : '–'}
+          tone={changes.length ? Math.max(...changes) : 0}
+          align="center"
+        />
+        <Figure
+          label="Schlechtester Tag"
+          value={changes.length ? money(Math.min(...changes)) : '–'}
+          tone={changes.length ? Math.min(...changes) : 0}
+          align="flex-end"
+        />
       </View>
     </View>
   );
 }
 
+function Figure({
+  label,
+  value,
+  tone,
+  align = 'flex-start',
+}: {
+  label: string;
+  value: string;
+  tone: number;
+  align?: 'flex-start' | 'center' | 'flex-end';
+}) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
+      style={[s.figure, { alignItems: align }]}
+    >
+      <AppText
+        style={[s.figureValue, tone > 0 && s.positive, tone < 0 && s.negative]}
+      >
+        {value}
+      </AppText>
+      <AppText style={s.note}>{label}</AppText>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
-  container: { gap: authSpacing.lg },
-  headline: { gap: authSpacing.xs },
+  container: { gap: authSpacing.md },
   heading: {
     fontSize: authTypography.subtitle,
-    lineHeight: 29,
+    lineHeight: 26,
     fontWeight: '800',
   },
+  headline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: authSpacing.md,
+  },
   balance: {
+    flexShrink: 1,
     color: authColors.goldHighlight,
     fontSize: authTypography.amount,
-    lineHeight: 53,
+    lineHeight: 44,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
   negative: { color: authColors.errorText },
-  chart: { gap: authSpacing.xs },
-  annotation: {
-    alignSelf: 'flex-end',
-    borderColor: authColors.borderSoft,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: authSpacing.sm,
-    paddingVertical: authSpacing.xs,
-    backgroundColor: authColors.surface,
+  positive: { color: authColors.accentGreen },
+  results: { alignItems: 'flex-end' },
+  resultsCount: {
+    fontSize: authTypography.caption,
+    lineHeight: 18,
+    color: authColors.textMutedGreen,
   },
-  annotationLabel: { fontSize: authTypography.control },
+  resultsRate: {
+    fontSize: authTypography.label,
+    lineHeight: 20,
+    fontWeight: '800',
+  },
+  chart: { gap: authSpacing.xs },
+  caption: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: authSpacing.sm,
+  },
   annotationValue: {
     color: authColors.goldHighlight,
-    fontSize: authTypography.label,
     fontWeight: '800',
   },
-  summary: { gap: authSpacing.xs },
-  results: {
+  figures: {
+    flexDirection: 'row',
+    gap: authSpacing.sm,
+    paddingVertical: authSpacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: authColors.listSeparator,
+  },
+  figure: { flex: 1, minWidth: 0, gap: 2 },
+  figureValue: {
     fontSize: authTypography.button,
-    lineHeight: 24,
+    lineHeight: 22,
     fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   note: {
     fontSize: authTypography.caption,
-    lineHeight: 19,
+    lineHeight: 18,
     color: authColors.textMutedGreen,
   },
 });
