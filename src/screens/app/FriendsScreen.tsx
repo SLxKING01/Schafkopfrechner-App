@@ -125,6 +125,14 @@ export function FriendsContent({
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [notice, setNotice] = useState('');
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    },
+    [],
+  );
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [report, setReport] = useState<{
@@ -241,7 +249,10 @@ export function FriendsContent({
       });
       assertFriendActor(actor);
       if (alive.current) {
-        setNotice('Freundescode kopiert.');
+        // The button itself confirms the copy; screen readers get an announcement.
+        setCopied(true);
+        if (copiedTimer.current) clearTimeout(copiedTimer.current);
+        copiedTimer.current = setTimeout(() => setCopied(false), 2000);
         AccessibilityInfo.announceForAccessibility('Freundescode kopiert.');
       }
     } catch {
@@ -532,14 +543,22 @@ export function FriendsContent({
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Code kopieren"
+              accessibilityLabel={copied ? 'Code kopiert' : 'Code kopieren'}
               onPress={copyCode}
               style={({ pressed }) => [
                 s.secondaryButton,
+                copied && s.copiedButton,
                 pressed && { opacity: 0.8 },
               ]}
             >
-              <AppText style={s.secondaryText}>Kopieren</AppText>
+              {copied ? (
+                <View style={s.copiedContent}>
+                  <AppIcon icon={Check} size="sm" color={c.accentGreen} />
+                  <AppText style={s.copiedText}>Kopiert</AppText>
+                </View>
+              ) : (
+                <AppText style={s.secondaryText}>Kopieren</AppText>
+              )}
             </Pressable>
           </View>
         </View>
@@ -1009,6 +1028,12 @@ const s = StyleSheet.create({
     borderColor: c.borderGold,
   },
   secondaryText: { color: c.goldHighlight, fontWeight: '600' },
+  copiedButton: {
+    backgroundColor: 'rgba(107, 163, 110, 0.18)',
+    borderColor: c.accentGreen,
+  },
+  copiedContent: { flexDirection: 'row', alignItems: 'center', gap: sp.xs },
+  copiedText: { color: c.accentGreen, fontWeight: '600' },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   more: {
     width: 40,
