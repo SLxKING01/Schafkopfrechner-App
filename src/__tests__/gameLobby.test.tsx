@@ -165,6 +165,62 @@ it('keeps a completed table removed after reopening the overview', async () => {
   await act(async () => view.unmount());
 });
 
+it('groups running tables before finished ones and keeps a pin after reopening', async () => {
+  const players = [
+    { id: 'a', name: 'Anna', isLocal: true },
+    { id: 'b', name: 'Max', isLocal: true },
+  ];
+  useGameStore.getState().createTable('Fertiger Abend', players);
+  useGameStore.getState().finishGameDay();
+  useGameStore.getState().createTable('Laufender Abend', players);
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(<GameLobbyScreen />);
+  });
+  const rows = () =>
+    view.root
+      .findByType(FlatList)
+      .props.data.map(
+        (table: {
+          name: string;
+          status: string;
+          groupStart?: boolean;
+          isFavorite?: boolean;
+        }) => [
+          table.name,
+          table.status,
+          !!table.groupStart,
+          !!table.isFavorite,
+        ],
+      );
+  expect(rows()).toEqual([
+    ['Laufender Abend', 'running', true, false],
+    ['Fertiger Abend', 'done', true, false],
+  ]);
+  expect(
+    view.root.findAllByProps({ children: 'Laufend' }).length,
+  ).toBeGreaterThan(0);
+  expect(
+    view.root.findAllByProps({ children: 'Abgeschlossen' }).length,
+  ).toBeGreaterThan(0);
+  const finished = view.root.findByType(FlatList).props.data[1];
+  const card = view.root.findAll(
+    (node: { props: { table?: { id: string }; onToggleFavorite?: unknown } }) =>
+      node.props.table?.id === finished.id &&
+      typeof node.props.onToggleFavorite === 'function',
+  )[0];
+  await act(async () => {
+    card.props.onToggleFavorite(finished);
+    await reliableStorage.flush();
+  });
+  await act(async () => view.unmount());
+  await act(async () => {
+    view = renderer.create(<GameLobbyScreen />);
+  });
+  expect(rows()[1]).toEqual(['Fertiger Abend', 'done', true, true]);
+  await act(async () => view.unmount());
+});
+
 it.each([false, true])(
   'opens working settings instead of a placeholder, active table=%s',
   async (active) => {
