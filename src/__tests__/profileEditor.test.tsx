@@ -144,24 +144,51 @@ it('retains the draft after failure and closes only after a successful retry', a
     .mockResolvedValueOnce({ ...initial, firstName: 'Zoë', version: 2 });
   const ui = await mount();
   await ui.type('Vorname', 'Zoë');
-  await ui.press('Profil speichern');
+  await ui.press('Speichern');
   expect(ui.done).not.toHaveBeenCalled();
   expect(JSON.stringify(ui.view.toJSON())).toContain(
     'Speichern nicht bestätigt',
   );
-  await ui.press('Profil speichern');
+  await ui.press('Speichern');
   expect(jest.mocked(saveOwnProfile).mock.calls[1][1].fields.firstName).toBe(
     'Zoë',
   );
   expect(ui.done).toHaveBeenCalledTimes(1);
   await act(async () => ui.view.unmount());
 });
+it('enables saving only after a change', async () => {
+  const ui = await mount();
+  expect(ui.button('Speichern').props.disabled).toBe(true);
+  await ui.type('Vorname', 'Zoë');
+  expect(ui.button('Speichern').props.disabled).toBe(false);
+  await act(async () => ui.view.unmount());
+});
+it('keeps saving available during the first profile setup', async () => {
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(
+      <ProfileEditor
+        initialProfile={{ ...initial, setupCompleted: false }}
+        onDone={jest.fn()}
+      />,
+    );
+  });
+  const save = view!.root
+    .findAllByProps({ accessibilityLabel: 'Speichern' })
+    .find(
+      (node: { props: { onPress?: unknown } }) =>
+        typeof node.props.onPress === 'function',
+    )!;
+  expect(save.props.disabled).toBe(false);
+  await act(async () => view!.unmount());
+});
 it('shows an invalid birthday and prevents saving, while allowing removal', async () => {
   const ui = await mount();
+  await ui.type('Vorname', 'Zoë');
   await ui.type('Geburtsdatum', '31.02.2000');
-  expect(ui.button('Profil speichern').props.disabled).toBe(true);
+  expect(ui.button('Speichern').props.disabled).toBe(true);
   await ui.type('Geburtsdatum', '');
-  expect(ui.button('Profil speichern').props.disabled).toBe(false);
+  expect(ui.button('Speichern').props.disabled).toBe(false);
   await act(async () => ui.view.unmount());
 });
 it('retains drafts on the common close path used by back gestures', async () => {
@@ -203,11 +230,11 @@ it('shows the other device’s version and rebases only after explicit choice', 
   });
   const ui = await mount();
   await ui.type('Vorname', 'Eigener Entwurf');
-  await ui.press('Profil speichern');
+  await ui.press('Speichern');
   await ui.press('Aktuellen Stand ansehen');
   expect(JSON.stringify(ui.view.toJSON())).toContain('Aktueller Name');
   await ui.press('Eigene Änderungen auf diesen Stand anwenden');
-  await ui.press('Profil speichern');
+  await ui.press('Speichern');
   expect(jest.mocked(saveOwnProfile).mock.calls[1][1]).toMatchObject({
     version: 2,
     fields: { firstName: 'Eigener Entwurf' },
@@ -223,10 +250,11 @@ it('blocks duplicate submission and does not apply a delayed save after account 
       }),
   );
   const ui = await mount();
+  await ui.type('Vorname', 'Zoë');
   let first: Promise<void>;
   await act(async () => {
-    first = ui.button('Profil speichern').props.onPress();
-    ui.button('Profil speichern').props.onPress();
+    first = ui.button('Speichern').props.onPress();
+    ui.button('Speichern').props.onPress();
   });
   expect(saveOwnProfile).toHaveBeenCalledTimes(1);
   await act(async () => {
