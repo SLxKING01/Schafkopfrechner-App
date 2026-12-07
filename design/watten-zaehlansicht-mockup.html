@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watten – Zählansicht (Mockup, abgenommen)</title>
+<!-- Mockup zum Konzept design/watten-konzept.md, Abschnitt 2.2. Kein App-Code. -->
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" rel="stylesheet">
+<style>
+body{margin:0;background:#e9e8e3;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px 0}
+.mode{display:flex;gap:8px;justify-content:center;margin-bottom:12px}
+.mode button{font:inherit;font-size:14px;padding:6px 12px;border-radius:8px;border:1px solid #bbb;background:#fff;cursor:pointer}
+.mode button.on{font-weight:600;border-color:#555}
+.ph{box-sizing:border-box;width:300px;height:580px;margin:0 auto;background:#0B1D16;border-radius:32px;border:7px solid #161616;color:#F5F5F5;position:relative;overflow:hidden;user-select:none;display:flex;flex-direction:column}
+.rot{transform:rotate(180deg)}
+.n{font-family:'Caveat',cursive;font-size:34px;font-weight:500;color:rgba(245,245,245,.72);line-height:1.05}
+.n.new{color:#F2C94C;font-weight:700}
+.tl{flex:1;position:relative;display:grid;grid-template-columns:1fr 1fr;overflow:hidden}
+.tl:before{content:'';position:absolute;left:50%;top:6px;bottom:6px;width:2px;margin-left:-1px;border-radius:2px;background:rgba(212,175,55,.55)}
+.col{display:flex;flex-direction:column;align-items:center;padding:6px 0;overflow:hidden;cursor:pointer;border-radius:10px;margin:0 8px}
+.col.sel{background:rgba(212,175,55,.08)}
+.chip{font-size:11px;color:#F2C94C;border:1px solid rgba(212,175,55,.45);border-radius:999px;padding:0 8px}
+.lk{background:none;border:none;color:rgba(245,245,245,.5);font-size:12px;cursor:pointer;padding:2px 0;display:flex;align-items:center;gap:3px;font-family:inherit}
+.k{border-radius:14px;background:rgba(22,51,40,.55);border:1px solid rgba(212,175,55,.45);color:#F5F5F5;cursor:pointer;padding:0;font-family:inherit}
+.k:active{background:#D4AF37;color:#17150B}
+/* Variante 1: jedes Team trägt selbst ein */
+.end{flex:none;padding:12px 12px 14px;display:flex;flex-direction:column;gap:8px}
+.bar{display:flex;align-items:center;gap:6px;font-size:11px;color:#A8B9AD}
+.bar .nm{font-size:13px;font-weight:500;color:#F5F5F5}
+.bar .stv{color:#F5F5F5;font-variant-numeric:tabular-nums}
+.sp{flex:1}
+.keys4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.keys4 .k{height:56px;font-size:24px}
+/* Variante 2: einer trägt für beide ein */
+.top{flex:none;display:flex;justify-content:space-between;padding:12px 14px 4px;font-size:11px;color:rgba(245,245,245,.4)}
+.heads{flex:none;display:grid;grid-template-columns:1fr 1fr}
+.hd{text-align:center;font-size:12px;padding:2px 0}
+.hd .nm{font-weight:500}
+.hd .stv{color:#A8B9AD;margin-left:5px}
+.ctl{flex:none;padding:10px 12px 14px;border-top:1px solid rgba(245,245,245,.06);display:flex;flex-direction:column;gap:8px}
+.lab{font-size:11px;color:rgba(245,245,245,.45);text-align:center}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sb{height:38px;border-radius:10px;background:transparent;border:1px solid rgba(245,245,245,.18);color:#F5F5F5;font-size:13px;cursor:pointer;font-family:inherit}
+.sb.on{background:rgba(212,175,55,.22);border-color:#D4AF37;color:#F2C94C;font-weight:500}
+.off .k{opacity:.35}
+.sub{display:flex;justify-content:space-between}
+/* Partie-Ende */
+.ov{position:absolute;inset:0;background:rgba(5,12,8,.88);display:flex;flex-direction:column}
+.half{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;text-align:center}
+.big{font-family:'Caveat',cursive;font-size:52px;font-weight:700;color:#F2C94C;line-height:1}
+.gold{height:42px;padding:0 18px;border-radius:12px;background:#D4AF37;color:#17150B;border:none;font-size:14px;font-weight:500;cursor:pointer;margin-top:10px;font-family:inherit}
+.sec{min-height:38px;padding:0 12px;border-radius:12px;background:transparent;color:#F5F5F5;border:1px solid rgba(245,245,245,.18);font-size:13px;cursor:pointer;margin-top:8px;width:100%;font-family:inherit}
+.note{max-width:320px;margin:12px auto 0;font-size:13px;color:#555;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="mode"><button id="m1" class="on">Jedes Team trägt selbst ein</button><button id="m2">Einer trägt für beide ein</button></div>
+<div class="ph" id="ph"></div>
+<p class="note" id="note"></p>
+<script>
+const T=[{n:'Anna · Bernd'},{n:'Carlo · Dora'}];
+let hands=[{t:1,p:4},{t:1,p:5},{t:1,p:3},{t:0,p:4},{t:1,p:3},{t:0,p:3}],partie=3,stake=0.5,mir=true,sel=null;
+const sum=t=>hands.filter(h=>h.t===t).reduce((a,h)=>a+h.p,0);
+const gespannt=t=>sum(t)>=11&&sum(t)<13;
+function retour(){let s=[0,0];for(const h of hands){s[h.t]+=h.p;for(const x of[0,1])if(s[x]>=11&&s[1-x]===0)return 1-x;}return null}
+function cols(max){const lastT=hands.length?hands[hands.length-1].t:-1;return [0,1].map(t=>{const own=hands.filter(h=>h.t===t).slice(-max);return '<div class="col'+(mir&&t===0?' rot':'')+(!mir&&sel===t?' sel':'')+'" data-c="'+t+'">'+own.map((h,i)=>'<div class="n'+(i===own.length-1&&lastT===t?' new':'')+'">'+h.p+'</div>').join('')+'</div>'}).join('')}
+function endBlock(t){return '<div class="end'+(t===0?' rot':'')+'"><div class="bar"><span class="nm">'+T[t].n+'</span><span class="stv">'+sum(t)+'</span>'+(gespannt(t)?'<span class="chip">gespannt</span>':'')+'<span class="sp"></span><span>Partie '+partie+' · bis 13</span><button class="lk" data-t="'+t+'" data-p="6"><i class="ti ti-plus" aria-hidden="true"></i>mehr</button><button class="lk" data-u="'+t+'" aria-label="letztes eigenes Spiel zurück"><i class="ti ti-arrow-back-up" aria-hidden="true"></i></button></div><div class="keys4">'+[2,3,4,5].map(p=>'<button class="k" data-t="'+t+'" data-p="'+p+'">'+p+'</button>').join('')+'</div></div>'}
+function render(){
+ const ph=document.getElementById('ph');
+ if(mir){
+  ph.innerHTML=endBlock(0)+'<div class="tl">'+cols(8)+'</div>'+endBlock(1)+'<div class="ov" id="ov" style="visibility:hidden"></div>';
+  document.getElementById('note').textContent='Jedes Team tippt an seinem Ende (oben gedreht). Doppeltipp auf die eigene Spalte = +2, der Pfeil nimmt das letzte eigene Spiel zurück. Bei 13 erscheint das Partie-Ende oben gedreht und unten aufrecht.';
+ }else{
+  ph.innerHTML='<div class="top"><span>Partie '+partie+'</span><span>bis 13 · gespannt ab 11</span></div><div class="heads">'+[0,1].map(t=>'<div class="hd"><span class="nm">'+T[t].n+'</span><span class="stv">'+sum(t)+'</span><br><span class="chip" style="visibility:'+(gespannt(t)?'visible':'hidden')+'">gespannt</span></div>').join('')+'</div><div class="tl">'+cols(6)+'</div><div class="ctl"><div class="lab" id="lab">Wer hat gewonnen?</div><div class="seg">'+[0,1].map(t=>'<button class="sb'+(sel===t?' on':'')+'" data-s="'+t+'">'+T[t].n+'</button>').join('')+'</div><div class="keys4'+(sel===null?' off':'')+'">'+[2,3,4,5].map(p=>'<button class="k" data-p="'+p+'">'+p+'</button>').join('')+'</div><div class="sub"><button class="lk" data-p="6"><i class="ti ti-plus" aria-hidden="true"></i>mehr</button><button class="lk" data-u="all"><i class="ti ti-arrow-back-up" aria-hidden="true"></i>letztes Spiel zurück</button></div></div><div class="ov" id="ov" style="visibility:hidden"></div>';
+  document.getElementById('note').textContent='Erst das Gewinnerteam wählen (Knopf oder Spalte antippen), dann die Punkte. Doppeltipp auf eine Spalte = +2 direkt. Nach jedem Eintrag ist die Auswahl wieder leer.';
+ }
+}
+function add(t,p){hands.push({t,p});sel=null;render();if(sum(t)>=13)setTimeout(()=>end(t),350)}
+function endHalf(w,rot){
+ const l=1-w,sl=sum(l);let f=1,why='';
+ if(sl===0){f=2;why='Schneider ×2'}else if(retour()===w){f=4;why='Retourschneider ×4'}
+ const amt=(stake*f).toFixed(2).replace('.',',');
+ return '<div class="half'+(rot?' rot':'')+'"><div style="font-size:12px;color:#A8B9AD">Partie '+partie+' · '+T[w].n+' gewinnen</div><div class="big">'+sum(w)+' : '+sl+'</div>'+(why?'<div style="font-size:12px;color:#F2C94C;margin-top:2px">'+why+'</div>':'')+'<div style="font-size:13px;margin-top:8px;color:#A8B9AD">'+T[l].n+' zahlen je <span style="color:#F5F5F5">'+amt+' €</span></div>'+(rot?'':'<div style="display:flex;gap:8px;align-items:center"><button class="sec" id="back" style="width:auto">Zurücknehmen</button><button class="gold" id="ok">Partie werten</button></div>')+'</div>'
+}
+function end(w){
+ const ov=document.getElementById('ov');
+ ov.innerHTML=(mir?endHalf(w,true)+'<div style="height:2px;background:rgba(212,175,55,.55);margin:0 40px"></div>':'')+endHalf(w,false);
+ ov.style.visibility='visible';
+ document.getElementById('ok').onclick=pair;
+ document.getElementById('back').onclick=()=>{hands.pop();render()};
+}
+function pair(){
+ const P=[['Anna · Bernd','Carlo · Dora'],['Anna · Carlo','Bernd · Dora'],['Anna · Dora','Bernd · Carlo']],ov=document.getElementById('ov');
+ ov.innerHTML='<div class="half"><div style="font-size:17px;font-weight:500;margin-bottom:6px">Wer spielt mit wem?</div>'+P.map((p,i)=>'<button class="sec" style="min-height:44px" data-i="'+i+'">'+p[0]+'  gegen  '+p[1]+'</button>').join('')+'</div>';
+ ov.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const p=P[+b.dataset.i];T[0].n=p[0];T[1].n=p[1];hands=[];partie++;sel=null;render()});
+}
+const ph=document.getElementById('ph');
+ph.addEventListener('click',e=>{
+ if(e.target.closest('#ov'))return;
+ const s=e.target.closest('[data-s]');if(s){sel=+s.dataset.s;render();return}
+ const u=e.target.closest('[data-u]');if(u){if(u.dataset.u==='all')hands.pop();else{const t=+u.dataset.u,i=hands.map(h=>h.t).lastIndexOf(t);if(i>=0)hands.splice(i,1)}render();return}
+ const k=e.target.closest('[data-p]');
+ if(k){const t=k.dataset.t!==undefined?+k.dataset.t:sel;if(t===null){document.getElementById('lab').style.color='#F2C94C';return}add(t,+k.dataset.p);return}
+ const c=e.target.closest('[data-c]');if(c&&!mir){sel=+c.dataset.c;render()}
+});
+ph.addEventListener('dblclick',e=>{const c=e.target.closest('[data-c]');if(c)add(+c.dataset.c,2)});
+function setMode(m){mir=m;sel=null;document.getElementById('m1').classList.toggle('on',m);document.getElementById('m2').classList.toggle('on',!m);render()}
+document.getElementById('m1').onclick=()=>setMode(true);
+document.getElementById('m2').onclick=()=>setMode(false);
+render();
+</script>
+</body>
+</html>
