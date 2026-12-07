@@ -48,3 +48,31 @@ it('keeps the table visible on a storage failure and allows retry', async () => 
   await restarted.getState().hydrate();
   expect(restarted.getState().hiddenByScope.guest).toEqual(['one']);
 });
+
+it('keeps renamed and pinned tables after a fresh start', async () => {
+  const first = createTableVisibilityStore();
+  await first.getState().renameTable('guest', 'one', '  Stammtisch  ');
+  await first.getState().togglePinned('guest', 'one');
+  await first.getState().togglePinned('guest', 'two');
+  await first.getState().togglePinned('guest', 'two');
+  const restarted = createTableVisibilityStore();
+  await restarted.getState().hydrate();
+  expect(restarted.getState().namesByScope).toEqual({
+    guest: { one: 'Stammtisch' },
+  });
+  expect(restarted.getState().pinnedByScope).toEqual({ guest: ['one'] });
+  await restarted.getState().renameTable('guest', 'one', '');
+  expect(restarted.getState().namesByScope.guest).toEqual({});
+});
+
+it('reads hidden tables saved before names and pins existed', async () => {
+  await AsyncStorage.setItem(
+    'schafkopfrechner-table-visibility',
+    JSON.stringify({ schemaVersion: 1, hiddenByScope: { guest: ['old'] } }),
+  );
+  const store = createTableVisibilityStore();
+  await store.getState().hydrate();
+  expect(store.getState().hiddenByScope).toEqual({ guest: ['old'] });
+  expect(store.getState().namesByScope).toEqual({});
+  expect(store.getState().pinnedByScope).toEqual({});
+});

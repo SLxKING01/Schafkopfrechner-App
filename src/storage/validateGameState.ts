@@ -455,6 +455,9 @@ export function validCloudSnapshot(value: unknown): boolean {
   }
   return true;
 }
+const idList = (ids: unknown) =>
+  Array.isArray(ids) && ids.every((id) => typeof id === 'string' && !!id);
+
 export function validateStoredValue(key: string, value: unknown): boolean {
   if (
     key.startsWith('shared-conflict-backup:') ||
@@ -482,13 +485,21 @@ export function validateStoredValue(key: string, value: unknown): boolean {
   if (key === 'schafkopfrechner-table-visibility')
     return (
       record(value) &&
-      value.schemaVersion === 1 &&
+      (value.schemaVersion === 1 || value.schemaVersion === 2) &&
       record(value.hiddenByScope) &&
-      Object.values(value.hiddenByScope).every(
-        (ids) =>
-          Array.isArray(ids) &&
-          ids.every((id) => typeof id === 'string' && !!id),
-      )
+      Object.values(value.hiddenByScope).every(idList) &&
+      (value.pinnedByScope === undefined ||
+        (record(value.pinnedByScope) &&
+          Object.values(value.pinnedByScope).every(idList))) &&
+      (value.namesByScope === undefined ||
+        (record(value.namesByScope) &&
+          Object.values(value.namesByScope).every(
+            (names) =>
+              record(names) &&
+              Object.values(names).every(
+                (name) => typeof name === 'string' && !!name.trim(),
+              ),
+          )))
     );
   if (key === 'schafkopfrechner-sync-conflict-backup')
     return (

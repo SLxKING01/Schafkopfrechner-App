@@ -1,10 +1,8 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import {
   Bell,
-  ChevronRight,
   Copy,
   GripVertical,
   Heart,
@@ -63,7 +61,9 @@ import { useTableVisibilityStore } from '../../store/tableVisibilityStore';
 import { authColors } from '../../theme/colors';
 import { authControlSizes, authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
+import type { Player, PlayerBalance } from '../../types/game';
 import { isStockBooking } from '../../utils/accounting';
+import { formatOverviewMoney } from '../../utils/gameOverview';
 import {
   canStartAnotherTable,
   isParkedRunningTable,
@@ -134,12 +134,29 @@ const suitTheme = {
 >;
 
 type SchafkopfSuit = 'eichel' | 'gras' | 'herz' | 'schelle';
+const suits: SchafkopfSuit[] = ['eichel', 'gras', 'herz', 'schelle'];
+/** Stable per table, so each card keeps its symbol across restarts. */
+function suitFor(tableId: string): SchafkopfSuit {
+  let hash = 0;
+  for (const char of tableId) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return suits[Math.abs(hash) % suits.length];
+}
+const openPaymentsLabel = (count: number) =>
+  `${count} ${count === 1 ? 'Zahlung' : 'Zahlungen'} offen`;
+
+type TableStatus = 'running' | 'open' | 'done';
 
 type TablePreview = {
   id: string;
   name: string;
-  players: string;
-  lastPlayed: string;
+  /** Second line: games and players, or games and date once settled. */
+  detail: string;
+  status: TableStatus;
+  statusLabel?: string;
+  /** The signed-in player's (or guest's) own result in cents, if known. */
+  balance?: number;
+  /** First card of the "Laufend" or "Abgeschlossen" group. */
+  groupStart?: boolean;
   suit: SchafkopfSuit;
   isCurrent?: boolean;
   hasOpenPayments?: boolean;
@@ -180,6 +197,35 @@ function createUniqueTables(tables: TablePreview[]) {
   return uniqueTables;
 }
 
+const dayLabel = new Intl.DateTimeFormat('de-DE', {
+  day: 'numeric',
+  month: 'short',
+});
+
+function gamesLabel(games: number) {
+  return `${games} ${games === 1 ? 'Spiel' : 'Spiele'}`;
+}
+
+/** The seat of the signed-in account, or the guest's own seat. */
+function ownBalance(
+  players: Player[],
+  balances: PlayerBalance[],
+  userId: string | undefined,
+) {
+  const own = players.filter((player) =>
+    userId ? player.userId === userId : player.guestSelf,
+  );
+  if (own.length !== 1) return undefined;
+  const amount = balances.find(
+    (balance) => balance.playerId === own[0].id,
+  )?.amount;
+  return amount === undefined ? undefined : Math.round(amount * 100);
+}
+
+function groupOf(table: TablePreview) {
+  return table.status === 'done' ? 1 : 0;
+}
+
 export function GameLobbyScreen() {
   const navigation = useNavigation<GameLobbyNavigationProp>();
   const userId = useAuthStore((state) => state.user?.id);
@@ -190,14 +236,14 @@ export function GameLobbyScreen() {
   );
   const currentTable = useGameStore((state) => state.currentTable);
   const players = useGameStore((state) => state.players);
+  const rounds = useGameStore((state) => state.rounds);
+  const balances = useGameStore((state) => state.balances);
+  const settlements = useGameStore((state) => state.settlements);
   const archivedGameDays = useGameStore((state) => state.archivedGameDays);
   const activeGame = useGameStore((state) => state.activeGame);
   const tableOrderIds = useGameStore((state) => state.tableOrderIds);
   const setPersistedTableOrderIds = useGameStore(
     (state) => state.setTableOrderIds,
-  );
-  const [renamedTables, setRenamedTables] = useState<Record<string, string>>(
-    {},
   );
   const [renameTable, setRenameTable] = useState<TablePreview | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -207,13 +253,19 @@ export function GameLobbyScreen() {
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState('');
   const visibility = useTableVisibilityStore();
-  const { hydrate: hydrateVisibility, hideTable } = visibility;
+  const {
+    hydrate: hydrateVisibility,
+    hideTable,
+    renameTable: saveTableName,
+    togglePinned,
+  } = visibility;
   const scope = userId ? `user:${userId}` : 'guest';
   const removedTableIds = visibility.hiddenByScope[scope];
+  const tableNames = visibility.namesByScope[scope];
+  const pinnedTableIds = visibility.pinnedByScope[scope];
   useEffect(() => {
     void hydrateVisibility();
   }, [hydrateVisibility]);
-  const [favoriteTableIds, setFavoriteTableIds] = useState<string[]>([]);
   const receivedInvitations = useReceivedInvitations().length;
   const [focusCount, setFocusCount] = useState(0);
   useEffect(
@@ -233,22 +285,38 @@ export function GameLobbyScreen() {
   >(null);
 
   const baseTables = useMemo(() => {
-    const tables: TablePreview[] = currentTable
-      ? [
-          {
-            id: currentTable.id,
-            isCurrent: true,
-            lastPlayed: activeGame
-              ? 'Spielabend läuft'
-              : 'Spielabend abgeschlossen',
-            name: currentTable.name,
-            players: players.map((player) => player.name).join(' \u2022 '),
-            isFavorite: currentTable.isFavorite,
-            sortOrder: currentTable.sortOrder ?? 0,
-            suit: 'schelle' as const,
-          },
-        ]
-      : [];
+    const playerNames = (list: Pick<Player, 'name'>[]) =>
+      list.map((player) => player.name).join(', ');
+    const tables: TablePreview[] = [];
+    if (currentTable) {
+      const games = rounds.filter((round) => !isStockBooking(round)).length;
+      const openPayments = settlements.filter(
+        (payment) => !payment.isPaid,
+      ).length;
+      const status: TableStatus = activeGame
+        ? 'running'
+        : openPayments > 0
+          ? 'open'
+          : 'done';
+      tables.push({
+        id: currentTable.id,
+        isCurrent: true,
+        detail: `${gamesLabel(games)} · ${playerNames(players)}`,
+        status,
+        statusLabel:
+          status === 'running'
+            ? 'Läuft'
+            : status === 'open'
+              ? openPaymentsLabel(openPayments)
+              : undefined,
+        balance: ownBalance(players, balances, userId),
+        name: currentTable.name,
+        hasOpenPayments: !activeGame && openPayments > 0,
+        isFavorite: currentTable.isFavorite,
+        sortOrder: currentTable.sortOrder ?? 0,
+        suit: suitFor(currentTable.id),
+      });
+    }
 
     const archivedTables: TablePreview[] = archivedGameDays.map((day) => {
       // A parked running table has only provisional balances, no payments yet.
@@ -257,12 +325,30 @@ export function GameLobbyScreen() {
         : (serverOpenPayments[day.table.id] ??
           day.settlements.filter((payment) => !payment.isPaid).length);
       const games = day.rounds.filter((round) => !isStockBooking(round)).length;
+      const status: TableStatus = day.table.isActive
+        ? 'running'
+        : openPayments > 0
+          ? 'open'
+          : 'done';
+      const lastDate = Date.parse(
+        day.completedAt ?? day.rounds.at(-1)?.createdAt ?? '',
+      );
       return {
         id: day.table.id,
         name: day.table.name,
-        players: day.players.map((player) => player.name).join(' · '),
-        lastPlayed: `${games} ${games === 1 ? 'Spiel' : 'Spiele'} · ${day.table.isActive ? 'Läuft' : openPayments > 0 ? `${openPayments} ${openPayments === 1 ? 'Zahlung' : 'Zahlungen'} offen` : 'Abgerechnet'}`,
-        suit: 'schelle',
+        detail:
+          status === 'done' && Number.isFinite(lastDate)
+            ? `${gamesLabel(games)} · ${dayLabel.format(lastDate)}`
+            : `${gamesLabel(games)} · ${playerNames(day.players)}`,
+        status,
+        statusLabel:
+          status === 'running'
+            ? 'Läuft'
+            : status === 'open'
+              ? openPaymentsLabel(openPayments)
+              : undefined,
+        balance: ownBalance(day.players, day.balances, userId),
+        suit: suitFor(day.table.id),
         isCurrent: false,
         hasOpenPayments: openPayments > 0,
         isFavorite: day.table.isFavorite,
@@ -272,11 +358,10 @@ export function GameLobbyScreen() {
     const automaticTables: TablePreview[] = remoteTables.map((remote) => ({
       id: remote.id,
       name: remote.name,
-      players: remote.players.map((player) => player.name).join(' · '),
-      lastPlayed: remote.active
-        ? 'Gemeinsamer Tisch · läuft'
-        : 'Gemeinsamer Tisch · abgeschlossen',
-      suit: 'schelle',
+      detail: `Gemeinsamer Tisch · ${playerNames(remote.players)}`,
+      status: remote.active ? 'running' : 'done',
+      statusLabel: remote.active ? 'Läuft' : undefined,
+      suit: suitFor(remote.id),
       isCurrent: remote.id === currentTable?.id,
     }));
     // Prefer the archived snapshot for a completed table, without duplicating it.
@@ -288,10 +373,14 @@ export function GameLobbyScreen() {
   }, [
     activeGame,
     archivedGameDays,
+    balances,
     currentTable,
     players,
     remoteTables,
+    rounds,
     serverOpenPayments,
+    settlements,
+    userId,
   ]);
 
   const availableTableIds = useMemo(
@@ -322,11 +411,12 @@ export function GameLobbyScreen() {
   );
 
   const visibleTables = useMemo(() => {
-    return baseTables
+    const sorted = baseTables
       .map((table) => ({
         ...table,
-        isFavorite: favoriteTableIds.includes(table.id) || table.isFavorite,
-        name: renamedTables[table.id] ?? table.name,
+        isFavorite:
+          (pinnedTableIds ?? []).includes(table.id) || table.isFavorite,
+        name: tableNames?.[table.id] ?? table.name,
         sortOrder: getTableOrder(table, safeTableOrderIds),
       }))
       .filter(
@@ -336,21 +426,24 @@ export function GameLobbyScreen() {
           table.hasOpenPayments ||
           !removedTableIds?.includes(table.id),
       )
-      .sort((firstTable, secondTable) => {
-        if (firstTable.isFavorite === secondTable.isFavorite) {
-          return firstTable.sortOrder - secondTable.sortOrder;
-        }
-
-        return firstTable.isFavorite ? -1 : 1;
-      });
+      .sort(
+        (first, second) =>
+          groupOf(first) - groupOf(second) ||
+          Number(!!second.isFavorite) - Number(!!first.isFavorite) ||
+          first.sortOrder - second.sortOrder,
+      );
+    return sorted.map((table, index) => ({
+      ...table,
+      groupStart: index === 0 || groupOf(sorted[index - 1]) !== groupOf(table),
+    }));
   }, [
     activeGame,
     baseTables,
-    favoriteTableIds,
+    pinnedTableIds,
     removedTableIds,
-    renamedTables,
     runningIds,
     safeTableOrderIds,
+    tableNames,
   ]);
 
   const visibleTableIds = useMemo(
@@ -457,26 +550,26 @@ export function GameLobbyScreen() {
     [activeGame, archivedGameDays, currentTable?.id, remoteTables, userId],
   );
 
-  const toggleFavoriteTable = useCallback((table: TablePreview) => {
-    setFavoriteTableIds((current) =>
-      current.includes(table.id)
-        ? current.filter((tableId) => tableId !== table.id)
-        : [...current, table.id],
-    );
-  }, []);
+  const toggleFavoriteTable = useCallback(
+    (table: TablePreview) => {
+      void togglePinned(scope, table.id).catch((error: Error) =>
+        appAlert('Nicht gespeichert', error.message),
+      );
+    },
+    [scope, togglePinned],
+  );
 
   const reorderTables = useCallback(
     (nextTables: TablePreview[]) => {
-      const favoriteIds = nextTables
-        .filter((table) => table.isFavorite)
-        .map((table) => table.id);
-      const regularIds = nextTables
-        .filter((table) => !table.isFavorite)
-        .map((table) => table.id);
-      const nextTableOrderIds = sanitizeTableOrderIds(
-        [...favoriteIds, ...regularIds],
-        visibleTableIds,
-      );
+      // Tables keep their group; pinned ones stay on top within it.
+      const ordered = [0, 1].flatMap((group) => {
+        const inGroup = nextTables.filter((table) => groupOf(table) === group);
+        return [
+          ...inGroup.filter((table) => table.isFavorite),
+          ...inGroup.filter((table) => !table.isFavorite),
+        ].map((table) => table.id);
+      });
+      const nextTableOrderIds = sanitizeTableOrderIds(ordered, visibleTableIds);
 
       setPersistedTableOrderIds(nextTableOrderIds);
     },
@@ -575,16 +668,31 @@ export function GameLobbyScreen() {
       return;
     }
 
-    setRenamedTables((current) => ({
-      ...current,
-      [renameTable.id]: nextName,
-    }));
+    const original = baseTables.find((table) => table.id === renameTable.id);
+    // Typing the table's own name again removes the personal label.
+    void saveTableName(
+      scope,
+      renameTable.id,
+      nextName === original?.name ? '' : nextName,
+    ).catch((error: Error) => appAlert('Nicht gespeichert', error.message));
     closeRenameTable();
-  }, [closeRenameTable, renameTable, renameValue]);
+  }, [
+    baseTables,
+    closeRenameTable,
+    renameTable,
+    renameValue,
+    saveTableName,
+    scope,
+  ]);
 
   const renderTableItem = useCallback(
     (params: TableRenderParams) => (
       <View style={styles.tableListItem}>
+        {params.item.groupStart ? (
+          <AppText accessibilityRole="header" style={styles.groupTitle}>
+            {groupOf(params.item) === 0 ? 'Laufend' : 'Abgeschlossen'}
+          </AppText>
+        ) : null}
         <TableCard
           table={params.item}
           canReorder={'drag' in params}
@@ -647,19 +755,17 @@ export function GameLobbyScreen() {
               pressed && styles.tablePressed,
             ]}
           >
-            <View style={styles.shortcutTop}>
-              <View style={styles.shortcutIcon}>
-                <AppIcon icon={Mail} color={screenColors.gold} />
+            <AppIcon icon={Mail} size="sm" color={screenColors.gold} />
+            <AppText style={styles.shortcutTitle} numberOfLines={1}>
+              Einladungen
+            </AppText>
+            {receivedInvitations ? (
+              <View style={styles.shortcutBadge}>
+                <AppText style={styles.shortcutBadgeText}>
+                  {receivedInvitations}
+                </AppText>
               </View>
-              {receivedInvitations ? (
-                <View style={styles.shortcutBadge}>
-                  <AppText style={styles.shortcutBadgeText}>
-                    {receivedInvitations}
-                  </AppText>
-                </View>
-              ) : null}
-            </View>
-            <AppText style={styles.shortcutTitle}>Einladungen</AppText>
+            ) : null}
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -670,25 +776,13 @@ export function GameLobbyScreen() {
               pressed && styles.tablePressed,
             ]}
           >
-            <View style={styles.shortcutTop}>
-              <View style={styles.shortcutIcon}>
-                <AppIcon icon={ReceiptText} color={screenColors.gold} />
-              </View>
-            </View>
-            <AppText style={styles.shortcutTitle}>
-              {'Frühere Abrech­nungen'}
+            <AppIcon icon={ReceiptText} size="sm" color={screenColors.gold} />
+            <AppText style={styles.shortcutTitle} numberOfLines={1}>
+              Abrechnungen
             </AppText>
           </Pressable>
         </View>
       ) : null}
-
-      <View style={styles.sectionHeader}>
-        <AppText style={styles.sectionTitle}>Deine Tische</AppText>
-        <AppText style={styles.sectionHint}>
-          {visibleTables.length}{' '}
-          {visibleTables.length === 1 ? 'Tisch' : 'Tische'}
-        </AppText>
-      </View>
     </>
   );
 
@@ -956,52 +1050,66 @@ const TableCard = memo(function TableCard({
                   {
                     backgroundColor: suit.background,
                     borderColor: suit.border,
-                    shadowColor: suit.glow,
                   },
                 ]}
               >
-                <LinearGradient
-                  colors={[
-                    'rgba(255, 255, 255, 0.16)',
-                    'rgba(255, 255, 255, 0)',
-                  ]}
-                  pointerEvents="none"
-                  style={styles.symbolGloss}
-                />
                 <AppIcon
                   icon={SuitIcon}
-                  size="lg"
+                  size="md"
                   weight="strong"
                   color={suit.tone}
                 />
-                <AppText style={[styles.symbolLabel, { color: suit.tone }]}>
-                  {suit.label}
-                </AppText>
               </View>
               <View style={styles.tableBody}>
                 <View style={styles.tableTitleRow}>
-                  <AppText style={styles.tableName}>{table.name}</AppText>
+                  <AppText style={styles.tableName} numberOfLines={1}>
+                    {table.name}
+                  </AppText>
                   {table.isFavorite ? (
-                    <View style={styles.favoriteBadge}>
-                      <AppIcon
-                        icon={Pin}
-                        size="xs"
-                        weight="strong"
-                        color={screenColors.gold}
-                      />
-                    </View>
+                    <AppIcon
+                      icon={Pin}
+                      size="xs"
+                      weight="strong"
+                      color={screenColors.gold}
+                      accessibilityLabel="Angepinnt"
+                    />
                   ) : null}
                 </View>
-                <Text numberOfLines={2} style={styles.tablePlayers}>
-                  {table.players}
+                <Text numberOfLines={1} style={styles.tablePlayers}>
+                  {table.detail}
                 </Text>
-                <AppText style={styles.tableDate}>{table.lastPlayed}</AppText>
+                {table.statusLabel ? (
+                  <View
+                    style={[
+                      styles.statusBadge,
+                      table.status === 'open' && styles.statusBadgeOpen,
+                    ]}
+                  >
+                    <AppText
+                      style={[
+                        styles.statusText,
+                        table.status === 'open' && styles.statusTextOpen,
+                      ]}
+                    >
+                      {table.statusLabel}
+                    </AppText>
+                  </View>
+                ) : null}
               </View>
-              <AppIcon
-                icon={ChevronRight}
-                size="md"
-                color={screenColors.soft}
-              />
+              {table.balance !== undefined ? (
+                <View style={styles.balance}>
+                  <AppText
+                    style={[
+                      styles.balanceValue,
+                      table.balance > 0 && styles.balancePositive,
+                      table.balance < 0 && styles.balanceNegative,
+                    ]}
+                  >
+                    {`${table.balance > 0 ? '+' : ''}${formatOverviewMoney(table.balance)}`}
+                  </AppText>
+                  <AppText style={styles.balanceLabel}>deine Bilanz</AppText>
+                </View>
+              ) : null}
             </Pressable>
             {canReorder ? (
               <Pressable
@@ -1262,63 +1370,42 @@ const styles = StyleSheet.create({
     top: -88,
     transform: [{ rotate: '12deg' }],
   },
-  sectionHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 24,
-    marginBottom: 2,
-  },
-  sectionTitle: {
-    color: screenColors.text,
-    fontSize: authTypography.subhead,
-    fontWeight: '700',
-  },
-  sectionHint: {
-    color: screenColors.soft,
+  groupTitle: {
+    color: authColors.textMutedGreen,
     fontSize: authTypography.caption,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    marginBottom: authSpacing.sm,
+    marginLeft: authSpacing.xs,
+    marginTop: authSpacing.md,
+    textTransform: 'uppercase',
   },
   tableListItem: {
     marginTop: authSpacing.md,
   },
   shortcutRow: {
     flexDirection: 'row',
-    gap: authSpacing.md,
+    gap: authSpacing.sm,
     marginTop: authSpacing.lg,
   },
   shortcutCard: {
-    backgroundColor: '#1A3025',
+    alignItems: 'center',
+    backgroundColor: authColors.tableCard,
     borderColor: 'rgba(245,245,245,0.09)',
-    borderRadius: 22,
-    borderWidth: 1,
-    flex: 1,
-    gap: authSpacing.sm,
-    justifyContent: 'space-between',
-    minHeight: 106,
-    padding: 14,
-  },
-  shortcutTop: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  shortcutIcon: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(231, 198, 92, 0.12)',
-    borderColor: screenColors.border,
     borderRadius: 14,
     borderWidth: 1,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
+    flex: 1,
+    flexDirection: 'row',
+    gap: authSpacing.sm,
+    minHeight: authControlSizes.touch + 4,
+    paddingHorizontal: authSpacing.md,
   },
   shortcutBadge: {
     backgroundColor: screenColors.gold,
     borderRadius: authRadius.pill,
-    minWidth: 24,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    minWidth: 22,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
   },
   shortcutBadgeText: {
     color: '#17150B',
@@ -1328,7 +1415,8 @@ const styles = StyleSheet.create({
   },
   shortcutTitle: {
     color: screenColors.text,
-    fontSize: authTypography.label,
+    flex: 1,
+    fontSize: authTypography.control,
     fontWeight: '700',
   },
   loading: {
@@ -1400,8 +1488,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     flexDirection: 'row',
     gap: 8,
-    minHeight: 106,
-    padding: 14,
+    minHeight: 84,
+    paddingVertical: authSpacing.md,
+    paddingLeft: 14,
+    paddingRight: authSpacing.sm,
   },
   tableTapTarget: {
     alignItems: 'center',
@@ -1433,25 +1523,42 @@ const styles = StyleSheet.create({
   },
   tableSymbol: {
     alignItems: 'center',
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
-    height: 48,
+    height: 40,
     justifyContent: 'center',
-    overflow: 'hidden',
-    width: 48,
-  },
-  symbolGloss: { height: 0 },
-  symbolLabel: {
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.6,
-    marginTop: 1,
-    textTransform: 'uppercase',
+    width: 40,
   },
   tableBody: {
+    alignItems: 'flex-start',
     flex: 1,
+    gap: 3,
     minWidth: 0,
   },
+  statusBadge: {
+    backgroundColor: 'rgba(111, 169, 114, 0.18)',
+    borderRadius: authRadius.pill,
+    marginTop: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+  },
+  statusBadgeOpen: { backgroundColor: 'rgba(242, 201, 76, 0.16)' },
+  statusText: {
+    color: authColors.accentGreen,
+    fontSize: authTypography.tiny,
+    fontWeight: '800',
+  },
+  statusTextOpen: { color: screenColors.gold },
+  balance: { alignItems: 'flex-end', gap: 2 },
+  balanceValue: {
+    color: screenColors.text,
+    fontSize: authTypography.label,
+    fontVariant: ['tabular-nums'],
+    fontWeight: '800',
+  },
+  balancePositive: { color: authColors.accentGreen },
+  balanceNegative: { color: authColors.errorText },
+  balanceLabel: { color: screenColors.soft, fontSize: authTypography.tiny },
   dragHandle: {
     alignItems: 'center',
     backgroundColor: 'rgba(242, 201, 76, 0.1)',
@@ -1478,28 +1585,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 21,
   },
-  favoriteBadge: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(242, 201, 76, 0.12)',
-    borderColor: 'rgba(242, 201, 76, 0.22)',
-    borderRadius: authRadius.pill,
-    borderWidth: 1,
-    height: 22,
-    justifyContent: 'center',
-    width: 22,
-  },
   tablePlayers: {
+    alignSelf: 'stretch',
     color: screenColors.muted,
     fontSize: authTypography.control,
     fontWeight: '400',
     lineHeight: 17,
-    marginTop: 4,
-  },
-  tableDate: {
-    color: authColors.textMutedGreen,
-    fontSize: authTypography.tiny,
-    fontWeight: '500',
-    marginTop: 7,
   },
   fab: {
     alignItems: 'center',
