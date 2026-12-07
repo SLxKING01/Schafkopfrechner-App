@@ -182,6 +182,26 @@ it('shows a resolved empty list and copies the formatted personal code', async (
   });
   await act(async () => ui.view.unmount());
 });
+it('fills in and searches the code from a friend link', async () => {
+  const used = jest.fn();
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(
+      <FriendsContent
+        actor={actor}
+        linkCode="CCCC3333DDDD"
+        onLinkCodeUsed={used}
+        onBack={jest.fn()}
+      />,
+    );
+  });
+  expect(used).toHaveBeenCalledTimes(1);
+  expect(findFriend).toHaveBeenCalledTimes(1);
+  expect(findFriend).toHaveBeenCalledWith(actor, 'CCCC-3333-DDDD');
+  expect(JSON.stringify(view!.toJSON())).toContain('Kontakt Anna');
+  expect(executeFriendCommand).not.toHaveBeenCalled();
+  await act(async () => view!.unmount());
+});
 it('checks the full code and target preview before sending', async () => {
   const ui = await mount();
   await ui.press('Freund hinzufügen');

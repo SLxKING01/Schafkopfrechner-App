@@ -50,7 +50,9 @@ import type {
   FriendRelation,
   FriendSearch,
 } from '../../types/friends';
+import { friendLink } from '../../utils/friendLink';
 import {
+  extractFriendCode,
   formatFriendCode,
   normalizeFriendCode,
   validFriendCode,
@@ -61,7 +63,10 @@ type Confirmation = {
   action: 'remove' | 'block' | 'unblock';
   entry: FriendEntry;
 };
-export function FriendsScreen({ navigation }: AppStackScreenProps<'Friends'>) {
+export function FriendsScreen({
+  navigation,
+  route,
+}: AppStackScreenProps<'Friends'>) {
   const actor = useAuthStore((state) => state.user?.id);
   const focused = useIsFocused();
   if (!actor)
@@ -78,6 +83,8 @@ export function FriendsScreen({ navigation }: AppStackScreenProps<'Friends'>) {
       key={actor}
       actor={actor}
       active={focused}
+      linkCode={route.params?.code}
+      onLinkCodeUsed={() => navigation.setParams({ code: undefined })}
       onBack={() => navigation.goBack()}
     />
   );
@@ -86,10 +93,15 @@ export function FriendsScreen({ navigation }: AppStackScreenProps<'Friends'>) {
 export function FriendsContent({
   actor,
   active = true,
+  linkCode,
+  onLinkCodeUsed,
   onBack,
 }: {
   actor: string;
   active?: boolean;
+  /** Code from a friend link: filled in and searched automatically. */
+  linkCode?: string;
+  onLinkCodeUsed?: () => void;
   onBack: () => void;
 }) {
   const currentActor = useAuthStore((state) => state.user?.id);
@@ -123,6 +135,7 @@ export function FriendsContent({
     error: string;
   } | null>(null);
   const searchSequence = useRef(0);
+  const searchLinkCode = useRef(false);
   const mutationLock = useRef(false);
   const alive = useRef(true);
   useEffect(() => {
@@ -142,7 +155,7 @@ export function FriendsContent({
   function updateCode(value: string) {
     searchSequence.current++;
     setSearching(false);
-    setCode(value);
+    setCode(extractFriendCode(value) ?? value);
     setResult(null);
     setSearchError('');
     setNotice('');
@@ -178,11 +191,40 @@ export function FriendsContent({
         setSearching(false);
     }
   }
+  // A new code from a friend link opens the search with the code filled in.
+  const [seenLinkCode, setSeenLinkCode] = useState<string | undefined>();
+  if (linkCode !== seenLinkCode) {
+    setSeenLinkCode(linkCode);
+    if (linkCode && validFriendCode(linkCode)) {
+      setMode('friends');
+      setAdding(true);
+      setCode(formatFriendCode(linkCode));
+      setSearching(false);
+      setResult(null);
+      setSearchError('');
+      setNotice('');
+    }
+  }
+  useEffect(() => {
+    if (!linkCode || !validFriendCode(linkCode)) return;
+    searchLinkCode.current = true;
+    onLinkCodeUsed?.();
+    // Only a new link code matters, not a new callback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkCode]);
+  useEffect(() => {
+    // Search as soon as the friends list is ready for it.
+    if (!searchLinkCode.current || unavailable || !validFriendCode(code))
+      return;
+    searchLinkCode.current = false;
+    void search();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, unavailable]);
   async function shareCode() {
     if (!data) return;
     try {
       await Share.share({
-        message: `Mein Freundescode für den Stammtischrechner: ${formatFriendCode(data.code)}`,
+        message: `Füg mich im Stammtischrechner als Freund hinzu:\n${friendLink(data.code)}\n\nOder gib den Code ein: ${formatFriendCode(data.code)}`,
       });
     } catch {
       setNotice(
@@ -519,7 +561,7 @@ export function FriendsContent({
             placeholder="XXXX-XXXX-XXXX"
             autoCapitalize="characters"
             autoCorrect={false}
-            maxLength={40}
+            maxLength={300}
             value={code}
             onChangeText={updateCode}
             editable={!busy && !pending}
@@ -529,7 +571,11 @@ export function FriendsContent({
             <AppText style={s.hint}>
               Bitte alle zwölf Zeichen des Codes eingeben.
             </AppText>
-          ) : null}
+          ) : (
+            <AppText style={s.hint}>
+              Du kannst auch die ganze Nachricht mit dem Code einfügen.
+            </AppText>
+          )}
           <GoldButton
             title={searching ? 'Kontakt wird gesucht …' : 'Kontakt suchen'}
             loading={searching}
