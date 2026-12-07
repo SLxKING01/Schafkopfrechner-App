@@ -89,8 +89,8 @@ export function PayPalMeScreen() {
 
   function confirmRemove() {
     appAlert(
-      'Link entfernen?',
-      'Wer dir aus gemeinsamen Abrechnungen Geld schuldet, kann dann nicht mehr direkt per PayPal bezahlen.',
+      'PayPal.Me-Link entfernen?',
+      'Andere können dich dann nicht mehr direkt per PayPal bezahlen.',
       [
         { text: 'Abbrechen', style: 'cancel' },
         {

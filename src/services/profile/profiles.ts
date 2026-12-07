@@ -41,7 +41,7 @@ export async function readOwnProfile(actor: string): Promise<OwnProfile> {
   const data: unknown = await rpc('sk_profile_own');
   assertProfileActor(actor);
   if (!isOwnProfile(data) || data.id !== actor)
-    throw new Error('Ungültige Profilantwort. Bitte erneut versuchen.');
+    throw new Error('Verbindungsfehler. Bitte erneut versuchen.');
   await cacheOwnProfile(data).catch(() => {});
   return data;
 }
@@ -122,7 +122,7 @@ export async function saveOwnProfile(
     });
     assertProfileActor(actor);
     if (!isOwnProfile(result) || result.id !== actor)
-      throw new Error('Ungültige Speicherantwort. Bitte erneut speichern.');
+      throw new Error('Speichern fehlgeschlagen. Bitte erneut versuchen.');
     await cacheOwnProfile(result).catch(() => {});
     if (previous.photoPath && previous.photoPath !== result.photoPath)
       await queuePhotoCleanup(actor, previous.photoPath);

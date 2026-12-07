@@ -274,7 +274,7 @@ export function CreateTableScreen({
         if (failed.length && useAuthStore.getState().user?.id === actor)
           appAlert(
             'Einladung nicht verschickt',
-            `${failed.join(', ')} ${failed.length === 1 ? 'hat' : 'haben'} noch keine Einladung bekommen. Du kannst sie im Tischmenü unter „Freunde einladen“ erneut verschicken.`,
+            `${failed.join(', ')} ${failed.length === 1 ? 'hat' : 'haben'} keine Einladung bekommen. Erneut senden unter „Freunde einladen“.`,
           );
       });
   }

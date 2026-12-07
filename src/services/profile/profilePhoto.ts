@@ -25,7 +25,7 @@ export async function selectProfilePhoto(
   });
   if (result.canceled) return null;
   if (useAuthStore.getState().user?.id !== actor)
-    throw new Error('Konto hat sich geändert.');
+    throw new Error('Das Konto wurde gewechselt.');
   const asset = result.assets[0];
   const sourceSize =
     asset.fileSize ??
@@ -63,7 +63,7 @@ export async function selectProfilePhoto(
       'Das aufbereitete Foto ist zu groß. Bitte ein anderes Foto auswählen.',
     );
   if (useAuthStore.getState().user?.id !== actor)
-    throw new Error('Konto hat sich geändert.');
+    throw new Error('Das Konto wurde gewechselt.');
   if (Platform.OS === 'web')
     return `data:image/jpeg;base64,${encodeBase64(bytes)}`;
   const file = new File(

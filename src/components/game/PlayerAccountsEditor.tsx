@@ -178,7 +178,7 @@ export function PlayerAccountsEditor({
               onPress={() =>
                 appAlert(
                   'Kontozugriff entfernen?',
-                  'Dieser Spieler bleibt in den bisherigen Spielen enthalten. Sein Konto kann den Tisch danach nicht mehr öffnen.',
+                  'Die Runden bleiben erhalten. Das Konto kann den Tisch danach nicht mehr öffnen.',
                   [
                     { text: 'Abbrechen', style: 'cancel' },
                     {

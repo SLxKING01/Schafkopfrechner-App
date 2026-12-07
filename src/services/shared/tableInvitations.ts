@@ -157,16 +157,14 @@ export function executeInvitation(
 ): Promise<InvitationState> {
   if (!isInvitationCommand(command))
     return Promise.reject(
-      new InvitationError('Ungültiger Einladungsauftrag.', 'INVALID_COMMAND'),
+      new InvitationError('Das hat nicht geklappt.', 'INVALID_COMMAND'),
     );
   const signature = JSON.stringify(command);
   const previous = running.get(actor);
   if (previous)
     return previous.signature === signature
       ? previous.task
-      : Promise.reject(
-          new InvitationError('Ein Auftrag wird noch geprüft.', 'BUSY'),
-        );
+      : Promise.reject(new InvitationError('Bitte kurz warten.', 'BUSY'));
   const task = execute(actor, command).finally(() => {
     if (running.get(actor)?.task === task) running.delete(actor);
   });

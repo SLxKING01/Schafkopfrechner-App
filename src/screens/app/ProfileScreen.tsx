@@ -95,8 +95,8 @@ export function ProfileScreen() {
     if (safe) return finishLogout();
     // Signing out removes the account's data from this device.
     appAlert(
-      'Noch nicht gesichert',
-      'Einige Spieldaten sind noch nicht in deiner Cloud-Sicherung, zum Beispiel weil keine Internetverbindung besteht. Beim Abmelden werden sie von diesem Gerät gelöscht.',
+      'Daten nicht gesichert',
+      'Einige Spieldaten sind noch nicht in der Cloud. Beim Abmelden gehen sie verloren.',
       [
         { text: 'Angemeldet bleiben', style: 'cancel' },
         {
@@ -150,9 +150,9 @@ export function ProfileScreen() {
   function confirmDeleteAccount() {
     const title = 'Konto endgültig löschen?';
     const message =
-      'Dein Profil, Profilfoto, Freundschaften, Einladungen, PayPal.Me-Link und die Cloud-Sicherung werden dauerhaft gelöscht. ' +
-      'Gemeinsame Tische, die du erstellt hast, gehen an ein anderes Tischmitglied über; ohne weitere Mitglieder werden sie gelöscht. ' +
-      'Dies kann nicht rückgängig gemacht werden.';
+      'Profil, Freunde, PayPal.Me-Link und Cloud-Sicherung werden gelöscht. ' +
+      'Deine gemeinsamen Tische übernimmt ein anderes Mitglied, sonst werden sie gelöscht.\n\n' +
+      'Das lässt sich nicht rückgängig machen.';
 
     appAlert(title, message, [
       { text: 'Abbrechen', style: 'cancel' },
