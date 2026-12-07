@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { authColors as c, authRadius, authSpacing as sp } from '../../theme';
@@ -58,7 +58,7 @@ export function BirthDatePicker({
   hasError?: boolean;
   today?: Date;
 }) {
-  const yearList = useRef<ScrollView>(null);
+  const yearList = useRef<ComponentRef<typeof ScrollView>>(null);
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<CalendarMode>('days');
   const [year, setYear] = useState(DEFAULT_YEAR);
