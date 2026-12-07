@@ -1,4 +1,5 @@
 import {
+  extractFriendCode,
   formatFriendCode,
   isFriendSearch,
   isFriendsState,
@@ -26,6 +27,21 @@ it('normalizes complete codes without accepting partial, ambiguous or injected i
     'AAAA2222BBBBCCCC',
   ])
     expect(validFriendCode(code)).toBe(false);
+});
+it('finds a friend code inside a pasted chat message', () => {
+  expect(
+    extractFriendCode(
+      'Füg mich im Stammtischrechner als Freund hinzu:\n\n8KT9-QFAT-FFWP',
+    ),
+  ).toBe('8KT9-QFAT-FFWP');
+  expect(
+    extractFriendCode(
+      'Mein Freundescode für den Stammtischrechner: 8kt9qfatffwp',
+    ),
+  ).toBe('8KT9-QFAT-FFWP');
+  expect(extractFriendCode('8KT9-QFAT-FFWP')).toBeNull();
+  expect(extractFriendCode('8KT9-QFAT')).toBeNull();
+  expect(extractFriendCode('Code: 8KT9-QFAT-FFWPX')).toBeNull();
 });
 it('validates owned state and prevents conflicting list membership', () => {
   expect(isFriendsState(state)).toBe(true);

@@ -26,6 +26,17 @@ export function validFriendCode(value: string) {
     normalizeFriendCode(value),
   );
 }
+const FRIEND_CODE_IN_TEXT =
+  /(?:^|[^A-Z0-9])([2-9A-HJ-NP-Z]{4})[\s-]?([2-9A-HJ-NP-Z]{4})[\s-]?([2-9A-HJ-NP-Z]{4})(?![A-Z0-9])/;
+/**
+ * Finds a friend code inside pasted text, e.g. a whole shared chat message.
+ * Returns the formatted code, or null when none (or the input already is one).
+ */
+export function extractFriendCode(value: string) {
+  if (validFriendCode(value)) return null;
+  const match = value.toUpperCase().match(FRIEND_CODE_IN_TEXT);
+  return match ? formatFriendCode(match.slice(1, 4).join('')) : null;
+}
 export function formatFriendCode(value: string) {
   return (
     normalizeFriendCode(value)

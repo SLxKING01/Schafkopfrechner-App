@@ -18,7 +18,7 @@ export type AppStackParamList = {
   PersonalSettlements: undefined;
   Legal: { page: LegalPage };
   TableInvitations: { tableId?: string; playerId?: string } | undefined;
-  Friends: undefined;
+  Friends: { code?: string } | undefined;
   EditProfile: undefined;
   PayPalMe: undefined;
   RequestPassword: { email?: string; fromAccount: true };

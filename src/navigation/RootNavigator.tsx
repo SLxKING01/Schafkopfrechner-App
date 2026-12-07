@@ -16,6 +16,7 @@ import { useFriendsSession } from '../hooks/useFriendsSession';
 import { useProfileSession } from '../hooks/useOwnProfile';
 import { useRestoreGame } from '../hooks/useRestoreGame';
 import { useStoresHydrated } from '../hooks/useStoresHydrated';
+import { appAlert } from '../lib/appAlert';
 import { clearRecoverySession } from '../lib/supabase';
 import { ActiveGameScreen } from '../screens/app/ActiveGameScreen';
 import { CreateTableScreen } from '../screens/app/CreateTableScreen';
@@ -43,6 +44,8 @@ import { useAuthStore } from '../store/authStore';
 import { useGameStore } from '../store/gameStore';
 import { useGuestModeStore } from '../store/guestModeStore';
 import { authColors } from '../theme/colors';
+import { parseFriendLink } from '../utils/friendLink';
+import { formatFriendCode } from '../utils/friends';
 import { quickRoundURL } from '../utils/quickRound';
 import { AppTabs } from './AppTabs';
 import {
@@ -221,6 +224,12 @@ export function RootNavigator() {
   const navigation = useNavigationContainerRef<RootStackParamList>();
   const [navigationReady, setNavigationReady] = useState(false);
   const [quickRoundPending, setQuickRoundPending] = useState(false);
+  // Each received link is its own object, so the same code can arrive twice.
+  const [friendLinkReceived, setFriendLinkReceived] = useState<{
+    code: string;
+  } | null>(null);
+  const friendLinkHinted = useRef<object | null>(null);
+  const friendLinkOpened = useRef<object | null>(null);
   const [recovery, setRecovery] =
     useState<ReturnType<typeof parseRecoveryLink>>(null);
   const lastRecoveryCode = useRef<string | null>(null);
@@ -331,6 +340,73 @@ export function RootNavigator() {
       subscription.remove();
     };
   }, []);
+
+  useEffect(() => {
+    // Friend links (…/freund/CODE) open Friends with the code filled in.
+    let mounted = true;
+    const receive = (url: string | null | undefined) => {
+      const code = parseFriendLink(url);
+      if (!mounted || !code) return;
+      if (Platform.OS === 'web')
+        window.history.replaceState(window.history.state, '', '/');
+      setFriendLinkReceived({ code });
+    };
+    const subscription = Linking.addEventListener('url', ({ url }) =>
+      receive(url),
+    );
+    if (Platform.OS === 'web') receive(window.location.href);
+    else
+      void Linking.getInitialURL()
+        .then(receive)
+        .catch(() => undefined);
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    // Friends need an account: the code waits until someone is signed in.
+    if (
+      loading ||
+      !friendLinkReceived ||
+      friendLinkOpened.current === friendLinkReceived ||
+      !navigationReady ||
+      !navigation.isReady()
+    )
+      return;
+    if (!isAuthenticated) {
+      if (friendLinkHinted.current === friendLinkReceived) return;
+      friendLinkHinted.current = friendLinkReceived;
+      appAlert(
+        'Freundescode erhalten',
+        `Melde dich an, um ${formatFriendCode(friendLinkReceived.code)} als Freund hinzuzufügen. Der Code wird danach automatisch eingetragen.`,
+        [
+          { text: 'Später', style: 'cancel' },
+          {
+            text: 'Anmelden',
+            onPress: () => {
+              if (navigation.isReady())
+                navigation.navigate('AuthStack', { screen: 'Login' });
+            },
+          },
+        ],
+      );
+      return;
+    }
+    friendLinkOpened.current = friendLinkReceived;
+    navigation.navigate('AppStack', {
+      screen: 'Friends',
+      params: { code: friendLinkReceived.code },
+      initial: false,
+    });
+  }, [
+    friendLinkReceived,
+    isAuthenticated,
+    loading,
+    navigation,
+    navigationReady,
+  ]);
 
   const guestMode = useGuestModeStore((state) => state.enabled);
   useEffect(() => {
