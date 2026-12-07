@@ -1,0 +1,604 @@
+/**
+ * Building blocks of the Watten counting screen (concept 2.2): the beer-mat
+ * columns, the point keys and the overlays for Partie end and pairing.
+ * They only draw and report taps; the screen holds the state.
+ */
+import { Plus, Undo2 } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { authColors } from '../../theme/colors';
+import {
+  authControlSizes,
+  authInteraction,
+  authRadius,
+  authSpacing,
+} from '../../theme/spacing';
+import { authTypography } from '../../theme/typography';
+import type { WattenHand, WattenTeam } from '../../types/game';
+import { WATTEN_POINT_KEYS } from '../../utils/watten';
+import { AppIcon } from '../ui/AppIcon';
+import { AppText } from '../ui/AppText';
+
+export const WATTEN_MORE_KEYS = [6, 7, 8, 9, 10] as const;
+const DOUBLE_TAP_MS = 320;
+const ROW_HEIGHT = 40;
+const KEY_HEIGHT = authControlSizes.primaryButton;
+
+export function formatWattenAmount(amount: number) {
+  return `${amount.toFixed(2).replace('.', ',')} €`;
+}
+
+/** Calls onDouble for two taps in quick succession; onSingle fires at once. */
+function useDoubleTap(onDouble?: () => void, onSingle?: () => void) {
+  const last = useRef(0);
+  return () => {
+    const now = Date.now();
+    if (onDouble && now - last.current < DOUBLE_TAP_MS) {
+      last.current = 0;
+      onDouble();
+      return;
+    }
+    last.current = now;
+    onSingle?.();
+  };
+}
+
+type ColumnProps = {
+  team: WattenTeam;
+  label: string;
+  hands: WattenHand[];
+  /** Id of the latest counted hand of the whole Partie. */
+  latestId?: string;
+  rotated?: boolean;
+  selected?: boolean;
+  onDoubleTap?: () => void;
+  onPress?: () => void;
+};
+
+/**
+ * One side of the middle line: the pair's hands without gaps, oldest first.
+ * When they no longer fit, the oldest drop out at the start.
+ */
+export function WattenColumn({
+  team,
+  label,
+  hands,
+  latestId,
+  rotated,
+  selected,
+  onDoubleTap,
+  onPress,
+}: ColumnProps) {
+  const [height, setHeight] = useState(0);
+  const max = Math.max(1, Math.floor(height / ROW_HEIGHT));
+  const shown = height ? hands.slice(-max) : hands;
+  const tap = useDoubleTap(onDoubleTap, onPress);
+  return (
+    <Pressable
+      testID={`watten-column-${team}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${hands.map((h) => h.points).join(', ') || 'noch keine Spiele'}`}
+      accessibilityHint="Doppelt tippen bucht 2 Punkte"
+      onPress={tap}
+      onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+      style={[
+        styles.column,
+        rotated && styles.rotated,
+        selected && styles.columnSelected,
+      ]}
+    >
+      {shown.map((hand) => (
+        <AppText
+          key={hand.id}
+          style={[styles.point, hand.id === latestId && styles.pointLatest]}
+        >
+          {hand.points}
+        </AppText>
+      ))}
+    </Pressable>
+  );
+}
+
+type KeysProps = {
+  values: readonly number[];
+  onPick: (points: number) => void;
+  dimmed?: boolean;
+  disabled?: boolean;
+  teamLabel?: string;
+};
+
+/** One row of point keys across the full width. */
+export function WattenKeys({
+  values,
+  onPick,
+  dimmed,
+  disabled,
+  teamLabel,
+}: KeysProps) {
+  return (
+    <View style={styles.keys}>
+      {values.map((points) => (
+        <Pressable
+          key={points}
+          testID={`watten-key-${points}`}
+          accessibilityRole="button"
+          accessibilityLabel={
+            teamLabel ? `${points} Punkte für ${teamLabel}` : `${points} Punkte`
+          }
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={() => onPick(points)}
+          style={({ pressed }) => [
+            styles.key,
+            dimmed && styles.keyDimmed,
+            pressed && styles.keyPressed,
+          ]}
+        >
+          {({ pressed }) => (
+            <AppText style={[styles.keyText, pressed && styles.keyTextPressed]}>
+              {points}
+            </AppText>
+          )}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+type LinkProps = {
+  label: string;
+  onPress: () => void;
+  icon?: 'more' | 'undo';
+  text?: string;
+  testID?: string;
+  active?: boolean;
+  disabled?: boolean;
+};
+
+export function WattenLink({
+  label,
+  onPress,
+  icon,
+  text,
+  testID,
+  active,
+  disabled,
+}: LinkProps) {
+  const color = active ? authColors.goldHighlight : authColors.textMuted;
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={authSpacing.sm}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.link,
+        (pressed || disabled) && styles.linkPressed,
+      ]}
+    >
+      {icon ? (
+        <AppIcon
+          icon={icon === 'more' ? Plus : Undo2}
+          size="sm"
+          color={color}
+        />
+      ) : null}
+      {text ? (
+        <AppText style={[styles.linkText, { color }]}>{text}</AppText>
+      ) : null}
+    </Pressable>
+  );
+}
+
+export function TensionChip() {
+  return (
+    <View style={styles.chip}>
+      <AppText style={styles.chipText}>gespannt</AppText>
+    </View>
+  );
+}
+
+type EndProps = {
+  team: WattenTeam;
+  label: string;
+  score: number;
+  tense: boolean;
+  info: string;
+  rotated?: boolean;
+  disabled?: boolean;
+  onPick: (points: number) => void;
+  onUndo: () => void;
+  canUndo: boolean;
+};
+
+/** Mirrored layout: the keys and the slim bar at one pair's end. */
+export function WattenTeamEnd({
+  team,
+  label,
+  score,
+  tense,
+  info,
+  rotated,
+  disabled,
+  onPick,
+  onUndo,
+  canUndo,
+}: EndProps) {
+  const [more, setMore] = useState(false);
+  return (
+    <View
+      testID={`watten-end-${team}`}
+      style={[styles.end, rotated && styles.rotated]}
+    >
+      <View style={styles.bar}>
+        <AppText numberOfLines={1} style={styles.barName}>
+          {label}
+        </AppText>
+        <AppText style={styles.barScore}>{score}</AppText>
+        {tense ? <TensionChip /> : null}
+        <View style={styles.spacer} />
+        <AppText numberOfLines={1} style={styles.barInfo}>
+          {info}
+        </AppText>
+        <WattenLink
+          testID={`watten-more-${team}`}
+          label={more ? 'Tasten 2 bis 5' : 'Mehr Punkte, 6 bis 10'}
+          icon="more"
+          text={more ? '2–5' : 'mehr'}
+          active={more}
+          onPress={() => setMore((value) => !value)}
+        />
+        <WattenLink
+          testID={`watten-undo-${team}`}
+          label={`Letztes Spiel von ${label} zurück`}
+          icon="undo"
+          disabled={!canUndo}
+          onPress={onUndo}
+        />
+      </View>
+      <WattenKeys
+        values={more ? WATTEN_MORE_KEYS : WATTEN_POINT_KEYS}
+        disabled={disabled}
+        teamLabel={label}
+        onPick={(points) => {
+          setMore(false);
+          onPick(points);
+        }}
+      />
+    </View>
+  );
+}
+
+export type PartieEndInfo = {
+  number: number;
+  winnerLabel: string;
+  loserLabel: string;
+  score: [number, number];
+  reason?: 'schneider' | 'retourSchneider';
+  factor: number;
+  amountPerPlayer: number;
+};
+
+function PartieEndHalf({
+  info,
+  rotated,
+  onBook,
+  onUndo,
+}: {
+  info: PartieEndInfo;
+  rotated?: boolean;
+  onBook?: () => void;
+  onUndo?: () => void;
+}) {
+  const reason =
+    info.reason === 'schneider'
+      ? `Schneider ×${info.factor}`
+      : info.reason === 'retourSchneider'
+        ? `Retourschneider ×${info.factor}`
+        : null;
+  return (
+    <View style={[styles.endHalf, rotated && styles.rotated]}>
+      <AppText style={styles.endCaption}>
+        Partie {info.number} · {info.winnerLabel} gewinnen
+      </AppText>
+      <AppText style={styles.endScore}>
+        {info.score[0]} : {info.score[1]}
+      </AppText>
+      {reason ? <AppText style={styles.endReason}>{reason}</AppText> : null}
+      <AppText style={styles.endAmount}>
+        {info.loserLabel} zahlen je{' '}
+        <AppText style={styles.endAmountValue}>
+          {formatWattenAmount(info.amountPerPlayer)}
+        </AppText>
+      </AppText>
+      {onBook && onUndo ? (
+        <View style={styles.endActions}>
+          <Pressable
+            testID="watten-end-undo"
+            accessibilityRole="button"
+            accessibilityLabel="Letztes Spiel zurücknehmen"
+            onPress={onUndo}
+            style={({ pressed }) => [
+              styles.secondaryButton,
+              pressed && styles.linkPressed,
+            ]}
+          >
+            <AppText style={styles.secondaryText}>Zurücknehmen</AppText>
+          </Pressable>
+          <Pressable
+            testID="watten-end-book"
+            accessibilityRole="button"
+            accessibilityLabel="Partie werten"
+            onPress={onBook}
+            style={({ pressed }) => [
+              styles.primaryButton,
+              pressed && styles.linkPressed,
+            ]}
+          >
+            <AppText style={styles.primaryText}>Partie werten</AppText>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Partie end: twice in the mirrored layout (top half turned), else once. */
+export function WattenPartieEnd({
+  info,
+  mirrored,
+  onBook,
+  onUndo,
+}: {
+  info: PartieEndInfo;
+  mirrored: boolean;
+  onBook: () => void;
+  onUndo: () => void;
+}) {
+  return (
+    <View testID="watten-partie-end" style={styles.overlay}>
+      {mirrored ? (
+        <>
+          <PartieEndHalf info={info} rotated />
+          <View style={styles.overlayLine} />
+        </>
+      ) : null}
+      <PartieEndHalf info={info} onBook={onBook} onUndo={onUndo} />
+    </View>
+  );
+}
+
+/** "Wer spielt mit wem?": the three pairings as large buttons. */
+export function WattenPairingPicker({
+  number,
+  options,
+  onPick,
+  onLeave,
+  onEndEvening,
+}: {
+  number: number;
+  options: string[];
+  onPick: (index: number) => void;
+  onLeave: () => void;
+  onEndEvening?: () => void;
+}) {
+  return (
+    <View testID="watten-pairing" style={styles.overlay}>
+      <View style={styles.pairing}>
+        <AppText style={styles.endCaption}>Partie {number}</AppText>
+        <AppText style={styles.pairingTitle}>Wer spielt mit wem?</AppText>
+        {options.map((label, index) => (
+          <Pressable
+            key={label}
+            testID={`watten-pairing-${index}`}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            onPress={() => onPick(index)}
+            style={({ pressed }) => [
+              styles.pairingButton,
+              pressed && styles.linkPressed,
+            ]}
+          >
+            <AppText style={styles.pairingText}>{label}</AppText>
+          </Pressable>
+        ))}
+        <View style={styles.pairingLinks}>
+          <WattenLink
+            testID="watten-pairing-leave"
+            label="Zur Tischübersicht"
+            text="Zur Tischübersicht"
+            onPress={onLeave}
+          />
+          {onEndEvening ? (
+            <WattenLink
+              testID="watten-pairing-end-evening"
+              label="Abend beenden"
+              text="Abend beenden"
+              onPress={onEndEvening}
+            />
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  rotated: { transform: [{ rotate: '180deg' }] },
+  column: {
+    flex: 1,
+    alignItems: 'center',
+    overflow: 'hidden',
+    paddingVertical: authSpacing.xs,
+    marginHorizontal: authSpacing.sm,
+    borderRadius: authRadius.sm,
+  },
+  columnSelected: { backgroundColor: authColors.selectedSurface },
+  point: {
+    fontSize: authTypography.hero,
+    lineHeight: ROW_HEIGHT,
+    fontWeight: '500',
+    color: authColors.textMuted,
+    fontVariant: ['tabular-nums'],
+  },
+  pointLatest: { color: authColors.goldHighlight, fontWeight: '700' },
+  keys: { flexDirection: 'row', gap: authSpacing.sm },
+  key: {
+    flex: 1,
+    height: KEY_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: authRadius.sm,
+    borderWidth: 1,
+    borderColor: authColors.borderGold,
+    backgroundColor: authColors.controlMuted,
+  },
+  keyDimmed: { opacity: 0.35 },
+  keyPressed: { backgroundColor: authColors.gold },
+  keyText: {
+    fontSize: authTypography.metric,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  keyTextPressed: { color: authColors.onGold },
+  link: {
+    minHeight: authControlSizes.counter,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: authSpacing.xs,
+    paddingHorizontal: authSpacing.xs,
+  },
+  linkPressed: authInteraction.pressed,
+  linkText: { fontSize: authTypography.caption },
+  chip: {
+    borderWidth: 1,
+    borderColor: authColors.borderGold,
+    borderRadius: authRadius.pill,
+    paddingHorizontal: authSpacing.sm,
+  },
+  chipText: {
+    fontSize: authTypography.tiny,
+    color: authColors.goldHighlight,
+  },
+  end: {
+    paddingHorizontal: authSpacing.md,
+    paddingTop: authSpacing.md,
+    paddingBottom: authSpacing.md,
+    gap: authSpacing.sm,
+  },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: authSpacing.sm },
+  barName: {
+    fontSize: authTypography.caption,
+    fontWeight: '600',
+    flexShrink: 0,
+  },
+  barScore: {
+    fontSize: authTypography.caption,
+    fontVariant: ['tabular-nums'],
+  },
+  barInfo: {
+    fontSize: authTypography.tiny,
+    color: authColors.textMutedGreen,
+    flexShrink: 1,
+  },
+  spacer: { flex: 1 },
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: authColors.tableBackground,
+  },
+  overlayLine: {
+    height: 2,
+    marginHorizontal: authSpacing.xxl,
+    backgroundColor: authColors.borderGold,
+  },
+  endHalf: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: authSpacing.lg,
+    gap: authSpacing.xs,
+  },
+  endCaption: {
+    fontSize: authTypography.caption,
+    color: authColors.textMutedGreen,
+    textAlign: 'center',
+  },
+  endScore: {
+    fontSize: authTypography.amount,
+    lineHeight: 44,
+    fontWeight: '700',
+    color: authColors.goldHighlight,
+    fontVariant: ['tabular-nums'],
+  },
+  endReason: {
+    fontSize: authTypography.caption,
+    color: authColors.goldHighlight,
+  },
+  endAmount: {
+    fontSize: authTypography.label,
+    color: authColors.textMutedGreen,
+    textAlign: 'center',
+    marginTop: authSpacing.xs,
+  },
+  endAmountValue: { color: authColors.textPrimary, fontWeight: '600' },
+  endActions: {
+    flexDirection: 'row',
+    gap: authSpacing.sm,
+    marginTop: authSpacing.lg,
+  },
+  primaryButton: {
+    minHeight: authControlSizes.touch,
+    paddingHorizontal: authSpacing.lg,
+    borderRadius: authRadius.sm,
+    backgroundColor: authColors.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryText: {
+    fontSize: authTypography.label,
+    fontWeight: '600',
+    color: authColors.onGold,
+  },
+  secondaryButton: {
+    minHeight: authControlSizes.touch,
+    paddingHorizontal: authSpacing.lg,
+    borderRadius: authRadius.sm,
+    borderWidth: 1,
+    borderColor: authColors.controlSeparator,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryText: { fontSize: authTypography.label },
+  pairing: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: authSpacing.xl,
+    gap: authSpacing.md,
+  },
+  pairingTitle: {
+    fontSize: authTypography.subtitle,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: authSpacing.sm,
+  },
+  pairingButton: {
+    minHeight: authControlSizes.primaryButton,
+    paddingHorizontal: authSpacing.lg,
+    borderRadius: authRadius.sm,
+    borderWidth: 1,
+    borderColor: authColors.borderGold,
+    backgroundColor: authColors.controlMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pairingText: { fontSize: authTypography.label, textAlign: 'center' },
+  pairingLinks: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: authSpacing.xl,
+  },
+});

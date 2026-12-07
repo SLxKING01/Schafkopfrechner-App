@@ -336,6 +336,16 @@ export function normalizeTableSettings(
       }),
       {} as TableSettings['games'],
     ),
+    // Watten rules are checked by storage/validateWatten; kept as they are.
+    ...(settings?.watten
+      ? {
+          watten: {
+            ...settings.watten,
+            schneider: { ...settings.watten.schneider },
+            retourSchneider: { ...settings.watten.retourSchneider },
+          },
+        }
+      : {}),
   };
 }
 

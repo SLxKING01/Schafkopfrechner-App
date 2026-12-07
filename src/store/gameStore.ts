@@ -22,6 +22,7 @@ import { syncSharedTable } from '../services/shared/sharedTables';
 import { syncGameState } from '../services/sync/syncGameState';
 import { reliableStorage } from '../storage/reliableStorage';
 import { normalizeRestoredTables } from '../storage/validateGameState';
+import { isValidWattenSettings } from '../storage/validateWatten';
 import type {
   ArchivedGameDay,
   CreateRoundPayload,
@@ -32,6 +33,8 @@ import type {
   PlayerBalance,
   Settlement,
   TableSettings,
+  WattenPair,
+  WattenTeam,
 } from '../types/game';
 import {
   calculateRoundBalances,
@@ -85,6 +88,16 @@ import {
   areTableOrderIdsEqual,
   sanitizeTableOrderIds,
 } from '../utils/tableOrder';
+import {
+  addHand,
+  buildPartieRound,
+  createWattenState,
+  discardPartie,
+  finishPartie,
+  startPartie,
+  undoLastHand,
+  WATTEN_TABLE_MODE,
+} from '../utils/watten';
 import { useAuthStore } from './authStore';
 import { useMatchDayStore } from './matchDayStore';
 import { usePlayerStore } from './playerStore';
@@ -133,6 +146,15 @@ type GameStore = {
   addPlayer: (name: string) => boolean;
   removePlayer: (id: string) => void;
   addRound: (round: CreateRoundPayload) => boolean;
+  /** Watten (local tables only for now): see utils/watten. */
+  startWattenPartie: (teams: [WattenPair, WattenPair]) => boolean;
+  addWattenHand: (team: WattenTeam, points: number) => boolean;
+  /** Without a team: the latest hand of either pair. */
+  undoWattenHand: (team?: WattenTeam) => boolean;
+  /** Book the decided Partie as a money round and close it. */
+  bookWattenPartie: () => boolean;
+  /** Drop the running Partie without money; it stays in the history. */
+  discardWattenPartie: () => boolean;
   roundError?: string;
   updateRound: (id: string, round: CreateRoundPayload) => boolean;
   undoLastRound: (
@@ -365,6 +387,95 @@ export function roundHistoryActor(): import('../types/game').RoundHistoryActor {
   };
 }
 
+type WattenChange =
+  | { kind: 'start'; teams: [WattenPair, WattenPair] }
+  | { kind: 'hand'; team: WattenTeam; points: number }
+  | { kind: 'undo'; team?: WattenTeam }
+  | { kind: 'book' }
+  | { kind: 'discard' };
+
+/**
+ * The store patch for one Watten action, or null when it does not apply.
+ * Shared tables come with package 5; until then only local tables count.
+ */
+export function planWattenChange(
+  state: Pick<GameStore, 'currentTable' | 'activeGame' | 'players' | 'rounds'>,
+  change: WattenChange,
+): Partial<GameStore> | null {
+  const table = state.currentTable;
+  const settings = table?.settings.watten;
+  if (
+    !table ||
+    table.mode !== WATTEN_TABLE_MODE ||
+    !table.isActive ||
+    !state.activeGame ||
+    table.shared ||
+    !isValidWattenSettings(settings)
+  )
+    return null;
+  const watten = table.watten ?? createWattenState();
+  const current = watten.current;
+  const withWatten = (next: typeof watten) => ({
+    currentTable: { ...table, watten: next },
+  });
+  try {
+    switch (change.kind) {
+      case 'start': {
+        const roster = new Set(state.players.map((p) => p.id));
+        if (
+          ![...change.teams[0], ...change.teams[1]].every((id) =>
+            roster.has(id),
+          )
+        )
+          return null;
+        return withWatten(startPartie(watten, change.teams));
+      }
+      case 'hand':
+        if (!current) return null;
+        return withWatten({
+          ...watten,
+          current: addHand(
+            current,
+            settings,
+            change.team,
+            change.points,
+            roundHistoryActor(),
+          ),
+        });
+      case 'undo': {
+        if (!current) return null;
+        const next = undoLastHand(current, change.team);
+        return next === current
+          ? null
+          : withWatten({ ...watten, current: next });
+      }
+      case 'book': {
+        if (!current) return null;
+        const round = buildPartieRound(table, current, settings);
+        if (!isValidRound(round, state.players)) return null;
+        const rounds = [...state.rounds, round];
+        return {
+          rounds,
+          ...recalculateGameState(state.players, rounds, table.interimPayments),
+          currentTable: appendRoundHistory(
+            { ...table, watten: finishPartie(watten, round.id) },
+            state.rounds,
+            rounds,
+            state.players,
+            roundHistoryActor(),
+            round.id,
+          ),
+          isOffline: false,
+        };
+      }
+      case 'discard':
+        return current ? withWatten(discardPartie(watten)) : null;
+    }
+  } catch {
+    return null;
+  }
+}
+
 function calculateMvpBalances(
   players: Player[],
   rounds: GameRound[],
@@ -542,6 +653,14 @@ function recalculateGameState(
       : finishGameDayService(outstandingBalances(balances, payments));
 
   return { balances, settlements };
+}
+
+function applyWattenChange(change: WattenChange) {
+  if (!hasTablePermission(false)) return false;
+  const patch = planWattenChange(useGameStore.getState(), change);
+  if (!patch) return false;
+  useGameStore.setState(patch);
+  return true;
 }
 
 function toPersistedGameState(state: GameStore) {
@@ -1234,6 +1353,12 @@ export const useGameStore = create<GameStore>()(
 
         return didAdd;
       },
+      startWattenPartie: (teams) => applyWattenChange({ kind: 'start', teams }),
+      addWattenHand: (team, points) =>
+        applyWattenChange({ kind: 'hand', team, points }),
+      undoWattenHand: (team) => applyWattenChange({ kind: 'undo', team }),
+      bookWattenPartie: () => applyWattenChange({ kind: 'book' }),
+      discardWattenPartie: () => applyWattenChange({ kind: 'discard' }),
       updateRound: (id, payload) => {
         if (!hasTablePermission(false)) return false;
         set({ roundError: undefined });

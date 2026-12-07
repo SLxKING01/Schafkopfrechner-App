@@ -28,6 +28,8 @@ export type AppStackParamList = {
   MatchDayDetails: { matchDayId: string };
   ActiveGame: { roundId?: string; quickRound?: true | string } | undefined;
   QuickRound: undefined;
+  /** Watten counting screen for the open Watten table. */
+  WattenGame: undefined;
   TableStatistics: { tableKey: string };
   StatisticsGameType: { gameType: string; period: 'month' | 'all' };
   StatisticsPositions: { period: 'month' | 'all' };

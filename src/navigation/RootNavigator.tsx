@@ -34,6 +34,7 @@ import {
 } from '../screens/app/StatisticsDetailScreens';
 import { TableInvitationsScreen } from '../screens/app/TableInvitationsScreen';
 import { TableStatisticsScreen } from '../screens/app/TableStatisticsScreen';
+import { WattenGameScreen } from '../screens/app/WattenGameScreen';
 import { LegalScreen } from '../screens/LegalScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { MatchDayDetailsScreen } from '../screens/MatchDayDetailsScreen';
@@ -193,6 +194,11 @@ function AppStackNavigator() {
       <AppStack.Screen
         name="ActiveGame"
         component={ActiveGameScreen}
+        options={{ headerShown: false }}
+      />
+      <AppStack.Screen
+        name="WattenGame"
+        component={WattenGameScreen}
         options={{ headerShown: false }}
       />
       <AppStack.Screen
