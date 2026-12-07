@@ -9,10 +9,10 @@ import {
   CreditCard,
   FileText,
   KeyRound,
+  LifeBuoy,
   LogOut,
+  Pencil,
   ShieldCheck,
-  Trash2,
-  UserRoundCog,
   Users,
 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
@@ -26,6 +26,8 @@ import { AppIcon, type AppIconComponent } from '../../components/ui/AppIcon';
 import { AppText } from '../../components/ui/AppText';
 import { Notice } from '../../components/ui/Notice';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { appVersion } from '../../constants/appVersion';
+import { openSupport } from '../../constants/legal';
 import { PROFILE_ACCENTS } from '../../constants/profileCustomization';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import { appAlert } from '../../lib/appAlert';
@@ -113,7 +115,7 @@ export function ProfileScreen() {
       ? (state.state?.incoming.length ?? 0)
       : 0,
   );
-  const accountRows: SettingRow[] = [
+  const friendRows: SettingRow[] = [
     {
       icon: Users,
       title: 'Freunde',
@@ -122,12 +124,19 @@ export function ProfileScreen() {
         : 'Freundescodes, Anfragen und blockierte Kontakte',
       onPress: () => navigation.navigate('Friends'),
     },
+  ];
+
+  const gameRows: SettingRow[] = [
     {
-      icon: UserRoundCog,
-      title: 'Profil bearbeiten',
-      subtitle: 'Anzeigename, Avatar, Akzentfarbe und Kontodaten',
-      onPress: openProfileEditor,
+      icon: CreditCard,
+      title: 'PayPal.Me-Link',
+      subtitle: 'Für Zahlungen aus gemeinsamen Tischabrechnungen',
+      tone: 'gold',
+      onPress: () => navigation.navigate('PayPalMe'),
     },
+  ];
+
+  const securityRows: SettingRow[] = [
     {
       icon: KeyRound,
       title: 'Passwort zurücksetzen',
@@ -137,13 +146,6 @@ export function ProfileScreen() {
           email: user?.email,
           fromAccount: true,
         }),
-    },
-    {
-      icon: CreditCard,
-      title: 'PayPal.Me-Link',
-      subtitle: 'Für Zahlungen aus gemeinsamen Tischabrechnungen',
-      tone: 'gold',
-      onPress: () => navigation.navigate('PayPalMe'),
     },
   ];
 
@@ -176,17 +178,13 @@ export function ProfileScreen() {
     }
   }
 
-  const privacyRows: SettingRow[] = [
+  const helpRows: SettingRow[] = [
     {
-      icon: Trash2,
-      title: deleting ? 'Konto wird gelöscht …' : 'Konto löschen',
-      subtitle: 'Profil und Cloud-Daten dauerhaft entfernen',
-      tone: 'danger',
-      onPress: deleting ? undefined : confirmDeleteAccount,
+      icon: LifeBuoy,
+      title: 'Hilfe & Kontakt',
+      subtitle: 'Fragen, Feedback und Fehler melden',
+      onPress: () => void openSupport(),
     },
-  ];
-
-  const legalRows: SettingRow[] = [
     {
       icon: ShieldCheck,
       title: 'Datenschutzerklärung',
@@ -232,31 +230,51 @@ export function ProfileScreen() {
           </View>
         ) : null}
         {userId ? (
-          <View style={[styles.profileHeader, { borderColor: accentColor }]}>
-            <View style={styles.avatarWrap}>
-              <View
-                style={[styles.avatarGlow, { backgroundColor: accentColor }]}
-              />
-              <Pressable
-                accessibilityLabel="Profil bearbeiten"
-                accessibilityRole="button"
-                onPress={openProfileEditor}
-                style={({ pressed }) => [
-                  styles.avatarButton,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <ProfileAvatar profile={profile} size={64} />
-              </Pressable>
+          <View
+            style={[
+              styles.profileHeader,
+              styles.profileCard,
+              { borderColor: accentColor },
+            ]}
+          >
+            <View style={styles.guestRow}>
+              <View style={styles.avatarWrap}>
+                <View
+                  style={[styles.avatarGlow, { backgroundColor: accentColor }]}
+                />
+                <Pressable
+                  accessibilityLabel="Profil bearbeiten"
+                  accessibilityRole="button"
+                  onPress={openProfileEditor}
+                  style={({ pressed }) => [
+                    styles.avatarButton,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <ProfileAvatar profile={profile} size={64} />
+                </Pressable>
+              </View>
+              <View style={styles.profileCopy}>
+                <Text numberOfLines={1} style={styles.name}>
+                  {username}
+                </Text>
+                <Text numberOfLines={1} style={styles.email}>
+                  {email}
+                </Text>
+              </View>
             </View>
-            <View style={styles.profileCopy}>
-              <Text numberOfLines={1} style={styles.name}>
-                {username}
-              </Text>
-              <Text numberOfLines={1} style={styles.email}>
-                {email}
-              </Text>
-            </View>
+            <AppButton
+              title="Profil bearbeiten"
+              variant="secondary"
+              icon={
+                <AppIcon
+                  icon={Pencil}
+                  size="sm"
+                  color={authColors.goldHighlight}
+                />
+              }
+              onPress={openProfileEditor}
+            />
           </View>
         ) : null}
 
@@ -268,14 +286,12 @@ export function ProfileScreen() {
             {error ? (
               <Notice>{`Profil konnte nicht aktualisiert werden. ${error}`}</Notice>
             ) : null}
-            <SettingsSection title="Account" rows={accountRows} />
-            <SettingsSection
-              title="Sicherheit & Datenschutz"
-              rows={privacyRows}
-            />
+            <SettingsSection title="Freunde" rows={friendRows} />
+            <SettingsSection title="Spiel & Abrechnung" rows={gameRows} />
+            <SettingsSection title="Konto & Sicherheit" rows={securityRows} />
           </>
         ) : null}
-        <SettingsSection title="Rechtliches" rows={legalRows} />
+        <SettingsSection title="Hilfe & Rechtliches" rows={helpRows} />
         {userId ? (
           <>
             <Pressable
@@ -290,7 +306,25 @@ export function ProfileScreen() {
               <AppIcon icon={LogOut} size="sm" color={authColors.error} />
               <AppText style={styles.logoutText}>Abmelden</AppText>
             </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={deleting ? undefined : confirmDeleteAccount}
+              disabled={deleting}
+              style={({ pressed }) => [
+                styles.deleteLink,
+                pressed && styles.pressed,
+              ]}
+            >
+              <AppText style={styles.deleteLinkText}>
+                {deleting ? 'Konto wird gelöscht …' : 'Konto löschen'}
+              </AppText>
+            </Pressable>
           </>
+        ) : null}
+        {appVersion ? (
+          <AppText style={styles.version}>
+            {`Stammtischrechner · Version ${appVersion}`}
+          </AppText>
         ) : null}
       </ScrollView>
     </AuthBackground>
@@ -393,6 +427,10 @@ const styles = StyleSheet.create({
     shadowOffset: { height: 16, width: 0 },
     shadowOpacity: 0.18,
     shadowRadius: 26,
+  },
+  profileCard: {
+    alignItems: 'stretch',
+    flexDirection: 'column',
   },
   guestCard: {
     alignItems: 'stretch',
@@ -508,10 +546,34 @@ const styles = StyleSheet.create({
   },
   logout: {
     alignItems: 'center',
-    alignSelf: 'center',
+    borderColor: 'rgba(248, 113, 113, 0.4)',
+    borderRadius: authRadius.lg,
+    borderWidth: 1,
     flexDirection: 'row',
     gap: authSpacing.sm,
-    padding: authSpacing.md,
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: authSpacing.md,
+  },
+  deleteLink: {
+    alignItems: 'center',
+    alignSelf: 'center',
+    justifyContent: 'center',
+    marginTop: -authSpacing.sm,
+    minHeight: 44,
+    paddingHorizontal: authSpacing.md,
+  },
+  deleteLinkText: {
+    color: authColors.errorText,
+    fontSize: authTypography.caption,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
+  version: {
+    color: authColors.textMuted,
+    fontSize: authTypography.caption,
+    marginTop: -authSpacing.sm,
+    textAlign: 'center',
   },
   logoutText: {
     color: authColors.error,
