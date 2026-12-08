@@ -167,6 +167,7 @@ describe('Watten im Store', () => {
 });
 
 type Node = {
+  type?: unknown;
   props: Record<string, unknown> & { testID?: string };
   findAll: (match: (node: Node) => boolean) => Node[];
 };
@@ -210,9 +211,9 @@ describe('Zählansicht', () => {
       .map((n) => n.props.accessibilityLabel);
     expect(new Set(labels)).toEqual(
       new Set([
-        'Anna · Bernd  gegen  Carlo · Dora',
-        'Anna · Carlo  gegen  Bernd · Dora',
-        'Anna · Dora  gegen  Bernd · Carlo',
+        'Anna · Bernd gegen Carlo · Dora',
+        'Anna · Carlo gegen Bernd · Dora',
+        'Anna · Dora gegen Bernd · Carlo',
       ]),
     );
     await press(view.root, 'watten-pairing-0');
@@ -264,6 +265,26 @@ describe('Zählansicht', () => {
     expect(store().rounds).toHaveLength(1);
     expect(store().rounds[0].winnerIds).toEqual(['bernd', 'carlo']);
     expect(within(view.root, 'watten-pairing')).toBeDefined();
+
+    // The last pairing comes first and is marked; the result is shown.
+    const order = view.root
+      .findAll(
+        (n) =>
+          /^watten-pairing-\d$/.test(n.props.testID ?? '') &&
+          typeof n.props.onPress === 'function',
+      )
+      .map((n) => n.props.testID);
+    expect(order[0]).toBe('watten-pairing-2');
+    expect(
+      pressable(view.root, 'watten-pairing-2').props.accessibilityLabel,
+    ).toBe('Anna · Dora gegen Bernd · Carlo, wie zuletzt');
+    const last = within(view.root, 'watten-last-partie')
+      .findAll((n) => n.type === 'Text')
+      .flatMap((n) => [n.props.children].flat())
+      .filter((c) => typeof c === 'string' || typeof c === 'number')
+      .join('');
+    expect(last).toContain('Zuletzt: Bernd · Carlo');
+    expect(last).toContain('13 : 0');
     view.unmount();
   });
 

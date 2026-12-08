@@ -71,6 +71,9 @@ type Props = AppStackScreenProps<'WattenGame'>;
 const TEAMS: WattenTeam[] = [0, 1];
 const NO_PARTIEN: WattenState = { partien: [] };
 
+const samePair = (a: WattenPair, b: WattenPair) =>
+  (a[0] === b[0] && a[1] === b[1]) || (a[0] === b[1] && a[1] === b[0]);
+
 // Without it, leaving before the wake lock is active rejects unhandled.
 const KEEP_AWAKE = { suppressDeactivateWarnings: true };
 
@@ -371,15 +374,36 @@ export function WattenGameScreen({ navigation }: Props) {
     </Pressable>
   );
 
-  const nextNumber = (watten.partien.at(-1)?.number ?? 0) + 1;
+  const previous = watten.partien.at(-1);
+  const nextNumber = (previous?.number ?? 0) + 1;
   if (!current) {
+    const lastIndex = previous
+      ? pairings.findIndex(([a]) =>
+          previous.teams.some((team) => samePair(team, a)),
+        )
+      : -1;
+    const lastScore = previous?.roundId ? wattenScore(previous) : null;
+    const lastWinner = lastScore ? (lastScore[1] > lastScore[0] ? 1 : 0) : 0;
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <WattenPairingPicker
           number={nextNumber}
-          options={pairings.map(
-            ([a, b]) => `${pairLabel(a)}  gegen  ${pairLabel(b)}`,
-          )}
+          options={pairings.map(([a, b]) => ({
+            left: pairLabel(a),
+            right: pairLabel(b),
+          }))}
+          lastIndex={lastIndex >= 0 ? lastIndex : undefined}
+          lastPartie={
+            previous && lastScore
+              ? {
+                  winnerLabel: pairLabel(previous.teams[lastWinner]),
+                  score: [
+                    lastScore[lastWinner],
+                    lastScore[otherTeam(lastWinner)],
+                  ],
+                }
+              : undefined
+          }
           onPick={(index) => {
             if (locked) return;
             void send({ kind: 'start', teams: pairings[index] }).then((ok) => {

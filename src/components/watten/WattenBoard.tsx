@@ -451,55 +451,103 @@ export function WattenDoubleTapTip({
   );
 }
 
-/** "Wer spielt mit wem?": the three pairings as large buttons. */
+export type PairingOption = { left: string; right: string };
+export type LastPartieInfo = {
+  winnerLabel: string;
+  score: [number, number];
+};
+
+/**
+ * "Wer spielt mit wem?": the three pairings as large buttons. The pairing of
+ * the last Partie comes first and is marked, since pairs mostly stay.
+ */
 export function WattenPairingPicker({
   number,
   options,
+  lastIndex,
+  lastPartie,
   onPick,
   onLeave,
   onEndEvening,
 }: {
   number: number;
-  options: string[];
+  options: PairingOption[];
+  lastIndex?: number;
+  lastPartie?: LastPartieInfo;
   onPick: (index: number) => void;
   onLeave: () => void;
   onEndEvening?: () => void;
 }) {
+  const order = options.map((_, index) => index);
+  if (lastIndex !== undefined && lastIndex > 0 && lastIndex < options.length)
+    order.unshift(...order.splice(lastIndex, 1));
   return (
     <View testID="watten-pairing" style={styles.overlay}>
       <View style={styles.pairing}>
-        <AppText style={styles.endCaption}>Partie {number}</AppText>
-        <AppText style={styles.pairingTitle}>Wer spielt mit wem?</AppText>
-        {options.map((label, index) => (
-          <Pressable
-            key={label}
-            testID={`watten-pairing-${index}`}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            onPress={() => onPick(index)}
-            style={({ pressed }) => [
-              styles.pairingButton,
-              pressed && styles.linkPressed,
-            ]}
-          >
-            <AppText style={styles.pairingText}>{label}</AppText>
-          </Pressable>
-        ))}
-        <View style={styles.pairingLinks}>
+        <View style={styles.pairingHead}>
+          <AppText style={styles.endCaption}>Partie {number}</AppText>
+          <AppText style={styles.pairingTitle}>Wer spielt mit wem?</AppText>
+          {lastPartie ? (
+            <AppText testID="watten-last-partie" style={styles.endCaption}>
+              Zuletzt: {lastPartie.winnerLabel}{' '}
+              <AppText style={styles.pairingScore}>
+                {lastPartie.score[0]} : {lastPartie.score[1]}
+              </AppText>
+            </AppText>
+          ) : null}
+        </View>
+        {order.map((index) => {
+          const { left, right } = options[index];
+          const last = index === lastIndex;
+          return (
+            <Pressable
+              key={`${left}|${right}`}
+              testID={`watten-pairing-${index}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${left} gegen ${right}${last ? ', wie zuletzt' : ''}`}
+              onPress={() => onPick(index)}
+              style={({ pressed }) => [
+                styles.pairingButton,
+                last && styles.pairingButtonLast,
+                pressed && styles.linkPressed,
+              ]}
+            >
+              {last ? (
+                <View style={styles.pairingBadge}>
+                  <AppText style={styles.pairingBadgeText}>wie zuletzt</AppText>
+                </View>
+              ) : null}
+              <AppText numberOfLines={1} style={styles.pairingName}>
+                {left}
+              </AppText>
+              <AppText style={styles.pairingVs}>gegen</AppText>
+              <AppText numberOfLines={1} style={styles.pairingName}>
+                {right}
+              </AppText>
+            </Pressable>
+          );
+        })}
+        <View style={styles.pairingFoot}>
+          {onEndEvening ? (
+            <Pressable
+              testID="watten-pairing-end-evening"
+              accessibilityRole="button"
+              accessibilityLabel="Abend beenden"
+              onPress={onEndEvening}
+              style={({ pressed }) => [
+                styles.pairingEndButton,
+                pressed && styles.linkPressed,
+              ]}
+            >
+              <AppText style={styles.pairingEndText}>Abend beenden</AppText>
+            </Pressable>
+          ) : null}
           <WattenLink
             testID="watten-pairing-leave"
             label="Zur Tischübersicht"
             text="Zur Tischübersicht"
             onPress={onLeave}
           />
-          {onEndEvening ? (
-            <WattenLink
-              testID="watten-pairing-end-evening"
-              label="Abend beenden"
-              text="Abend beenden"
-              onPress={onEndEvening}
-            />
-          ) : null}
         </View>
       </View>
     </View>
@@ -700,26 +748,78 @@ const styles = StyleSheet.create({
     padding: authSpacing.xl,
     gap: authSpacing.md,
   },
+  pairingHead: { gap: authSpacing.xs, marginBottom: authSpacing.sm },
   pairingTitle: {
     fontSize: authTypography.subtitle,
     fontWeight: '600',
     textAlign: 'center',
-    marginBottom: authSpacing.sm,
+  },
+  pairingScore: {
+    fontSize: authTypography.caption,
+    color: authColors.goldHighlight,
+    fontVariant: ['tabular-nums'],
   },
   pairingButton: {
     minHeight: authControlSizes.primaryButton,
-    paddingHorizontal: authSpacing.lg,
+    paddingHorizontal: authSpacing.sm,
     borderRadius: authRadius.sm,
     borderWidth: 1,
     borderColor: authColors.borderGold,
     backgroundColor: authColors.controlMuted,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  pairingButtonLast: {
+    borderColor: authColors.goldHighlight,
+    backgroundColor: authColors.selectedSurface,
+  },
+  // Equal outer columns keep "gegen" on one axis in every row.
+  pairingName: {
+    flex: 1,
+    fontSize: authTypography.label,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  pairingVs: {
+    width: 48,
+    fontSize: authTypography.tiny,
+    color: authColors.textMutedGreen,
+    textAlign: 'center',
+  },
+  pairingBadge: {
+    position: 'absolute',
+    top: -10,
+    alignSelf: 'center',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  pairingBadgeText: {
+    fontSize: authTypography.tiny,
+    fontWeight: '600',
+    color: authColors.onGold,
+    backgroundColor: authColors.goldHighlight,
+    borderRadius: authRadius.pill,
+    overflow: 'hidden',
+    paddingHorizontal: authSpacing.sm,
+  },
+  pairingFoot: {
+    alignItems: 'center',
+    gap: authSpacing.sm,
+    marginTop: authSpacing.md,
+  },
+  pairingEndButton: {
+    minHeight: authControlSizes.touch,
+    paddingHorizontal: authSpacing.xl,
+    borderRadius: authRadius.pill,
+    borderWidth: 1,
+    borderColor: authColors.borderGold,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pairingText: { fontSize: authTypography.label, textAlign: 'center' },
-  pairingLinks: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: authSpacing.xl,
+  pairingEndText: {
+    fontSize: authTypography.label,
+    fontWeight: '600',
+    color: authColors.goldHighlight,
   },
 });
