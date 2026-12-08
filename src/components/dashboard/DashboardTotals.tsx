@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
@@ -17,6 +18,7 @@ export function DashboardTotals({
   known,
   onPress,
   caption,
+  captionAction,
 }: {
   balance: number;
   count: number;
@@ -24,6 +26,8 @@ export function DashboardTotals({
   known: boolean;
   onPress: () => void;
   caption: string;
+  /** Sits right under the caption, e.g. the sign-in link it asks for. */
+  captionAction?: ReactNode;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const expanded = fontScale >= 1.3;
@@ -55,7 +59,11 @@ export function DashboardTotals({
           accessibilityLabel={`Gesamtbilanz: ${balanceItem.value}`}
           accessibilityHint="Öffnet die Statistik. Spielergebnisse ohne Stock und Zahlungen."
           onPress={onPress}
-          style={({ pressed }) => [s.hero, pressed && authInteraction.pressed]}
+          style={({ pressed }) => [
+            s.hero,
+            captionAction ? s.heroWithAction : null,
+            pressed && authInteraction.pressed,
+          ]}
         >
           <AppText style={s.heroLabel}>Gesamtbilanz</AppText>
           <AppText style={[s.heroValue, width < 350 && s.narrowHero]}>
@@ -63,6 +71,7 @@ export function DashboardTotals({
           </AppText>
           <AppText style={s.label}>{caption}</AppText>
         </Pressable>
+        {captionAction}
       </View>
       <View style={[s.strip, expanded && s.expanded]}>
         {values.slice(1).map((item, i) => (
@@ -91,6 +100,7 @@ export function DashboardTotals({
 const s = StyleSheet.create({
   heroWrap: { position: 'relative' },
   hero: { alignItems: 'center', gap: space.sm, paddingVertical: space.lg },
+  heroWithAction: { paddingBottom: 0 },
   heroLabel: { ...authTextStyles.subhead, color: c.textSecondary },
   heroValue: {
     ...authTextStyles.balanceHero,

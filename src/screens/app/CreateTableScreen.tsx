@@ -370,10 +370,6 @@ export function CreateTableScreen({
             }
           />
 
-          {limitReached ? (
-            <Notice tone="info">{RUNNING_TABLE_LIMIT_MESSAGE}</Notice>
-          ) : null}
-
           <Animated.View entering={formEntering} style={styles.card}>
             {wattenOnly ? null : (
               <View style={styles.fieldGroup}>
@@ -596,18 +592,26 @@ export function CreateTableScreen({
             { paddingBottom: Math.max(insets.bottom, authSpacing.md) },
           ]}
         >
-          <AppButton
-            title="Abbrechen"
-            variant="secondary"
-            onPress={closeCreateTable}
-            style={styles.cancel}
-          />
-          <GoldButton
-            title="Tisch starten"
-            disabled={!canCreateTable}
-            onPress={() => void startGame()}
-            style={styles.start}
-          />
+          {/* The reason the start button is locked sits right above it. */}
+          {limitReached ? (
+            <AppText accessibilityRole="alert" style={styles.blockedReason}>
+              {RUNNING_TABLE_LIMIT_MESSAGE}
+            </AppText>
+          ) : null}
+          <View style={styles.bottomButtons}>
+            <AppButton
+              title="Abbrechen"
+              variant="secondary"
+              onPress={closeCreateTable}
+              style={styles.cancel}
+            />
+            <GoldButton
+              title="Tisch starten"
+              disabled={!canCreateTable}
+              onPress={() => void startGame()}
+              style={styles.start}
+            />
+          </View>
         </View>
       </KeyboardAvoidingView>
 
@@ -776,10 +780,15 @@ const styles = StyleSheet.create({
     backgroundColor: c.background,
     borderTopColor: c.borderSoft,
     borderTopWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    gap: authSpacing.md,
+    gap: authSpacing.sm,
     paddingHorizontal: authSpacing.xl,
     paddingTop: authSpacing.md,
+  },
+  bottomButtons: { flexDirection: 'row', gap: authSpacing.md },
+  blockedReason: {
+    ...authTextStyles.caption,
+    color: c.textSecondary,
+    textAlign: 'center',
   },
   cancel: { flex: 1, minHeight: 56 },
   start: { flex: 2 },

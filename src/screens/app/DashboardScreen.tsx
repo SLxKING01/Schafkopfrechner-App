@@ -141,21 +141,23 @@ export function DashboardScreen() {
                 : 'Melde dich an, um deine Bilanz zu speichern.'
             }
             onPress={openStatistics}
+            captionAction={
+              signedIn ? undefined : (
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel="Anmelden"
+                  onPress={openLogin}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    s.loginLink,
+                    pressed && authInteraction.pressed,
+                  ]}
+                >
+                  <AppText style={s.loginText}>Anmelden</AppText>
+                </Pressable>
+              )
+            }
           />
-          {!signedIn ? (
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel="Anmelden"
-              onPress={openLogin}
-              hitSlop={8}
-              style={({ pressed }) => [
-                s.loginLink,
-                pressed && authInteraction.pressed,
-              ]}
-            >
-              <AppText style={s.loginText}>Anmelden</AppText>
-            </Pressable>
-          ) : null}
         </View>
 
         {invitations.length ? (

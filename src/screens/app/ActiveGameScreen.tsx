@@ -792,40 +792,47 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                 <View style={styles.sectionHeader}>
                   <View>
                     <AppText style={styles.sectionTitle}>Spielverlauf</AppText>
-                    <AppText style={styles.sectionSubtitle}>
-                      Zeile antippen für Bearbeitung und Verlauf
-                    </AppText>
+                    {recentRounds.length ? (
+                      <AppText style={styles.sectionSubtitle}>
+                        Zeile antippen für Bearbeitung und Verlauf
+                      </AppText>
+                    ) : null}
                   </View>
                 </View>
-                <View style={styles.historyColumns}>
-                  <AppText
-                    style={[
-                      styles.columnLabel,
-                      { width: historyColumnWidths.number },
-                    ]}
-                  >
-                    Nr.
-                  </AppText>
-                  <AppText
-                    style={[
-                      styles.columnLabel,
-                      { width: historyColumnWidths.game },
-                    ]}
-                  >
-                    Spiel
-                  </AppText>
-                  <AppText style={[styles.columnLabel, { flex: 1 }]}>
-                    Ergebnis
-                  </AppText>
-                  <AppText
-                    style={[
-                      styles.columnLabel,
-                      { width: historyColumnWidths.amount, textAlign: 'right' },
-                    ]}
-                  >
-                    Betrag
-                  </AppText>
-                </View>
+                {recentRounds.length ? (
+                  <View style={styles.historyColumns}>
+                    <AppText
+                      style={[
+                        styles.columnLabel,
+                        { width: historyColumnWidths.number },
+                      ]}
+                    >
+                      Nr.
+                    </AppText>
+                    <AppText
+                      style={[
+                        styles.columnLabel,
+                        { width: historyColumnWidths.game },
+                      ]}
+                    >
+                      Spiel
+                    </AppText>
+                    <AppText style={[styles.columnLabel, { flex: 1 }]}>
+                      Ergebnis
+                    </AppText>
+                    <AppText
+                      style={[
+                        styles.columnLabel,
+                        {
+                          width: historyColumnWidths.amount,
+                          textAlign: 'right',
+                        },
+                      ]}
+                    >
+                      Betrag
+                    </AppText>
+                  </View>
+                ) : null}
               </Animated.View>
             </>
           }
@@ -867,11 +874,6 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
           ListHeaderComponent={
             <>
               {tableOverviewHeader}
-              {participantIds.size !== 4 ? (
-                <AppText style={styles.dragHint}>
-                  Mindestens vier aktive Spieler erforderlich
-                </AppText>
-              ) : null}
               <View style={[styles.stack, styles.dragTableHeader]}>
                 <View style={styles.playerTableHeader}>
                   <View style={[styles.nameColumn, styles.orderHeader]}>
@@ -934,45 +936,26 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
           )}
           ListFooterComponent={
             <View>
-              <View style={styles.dragTableEnd} />
+              {/* Statements about the list close its card instead of floating around it. */}
+              <View style={styles.dragTableEnd}>
+                {participantIds.size !== 4 ? (
+                  <AppText style={styles.listStatus}>
+                    Mindestens vier aktive Spieler erforderlich
+                  </AppText>
+                ) : null}
+                {outstandingBalances(
+                  balances,
+                  currentTable?.interimPayments,
+                ).every((balance) => balance.amount === 0) ? (
+                  <AppText style={styles.listStatus}>
+                    Alle offenen Beträge ausgeglichen
+                  </AppText>
+                ) : null}
+              </View>
               <AppText style={styles.dragHint}>
                 Griff gedrückt halten und ziehen oder Listensymbol nutzen ·
                 Spielernamen für Aktionen gedrückt halten
               </AppText>
-              {outstandingBalances(
-                balances,
-                currentTable?.interimPayments,
-              ).every((balance) => balance.amount === 0) ? (
-                <AppText style={styles.balancedHint}>
-                  Alle offenen Beträge ausgeglichen
-                </AppText>
-              ) : null}
-              <View
-                style={[
-                  styles.turboCard,
-                  turboRamschEnabled && styles.turboCardActive,
-                ]}
-              >
-                <View style={styles.turboCopy}>
-                  <AppText style={styles.turboTitle}>Turbo Ramsch</AppText>
-                  <AppText style={styles.turboHint}>
-                    Spielwert ×2, zusätzlich zu den Legern
-                  </AppText>
-                </View>
-                <AppSwitch
-                  accessibilityLabel="Turbo Ramsch"
-                  disabled={!canWrite}
-                  accessibilityHint="Verdoppelt den Spielwert zusätzlich zu den Legern"
-                  value={turboRamschEnabled}
-                  onValueChange={setTurboRamsch}
-                  thumbColor="#F5F5F5"
-                  ios_backgroundColor="#3B4C42"
-                  trackColor={{
-                    false: authColors.disabled,
-                    true: authColors.accentGreen,
-                  }}
-                />
-              </View>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Zwischenabrechnung öffnen"
@@ -1015,8 +998,30 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
             >
               <AppText style={styles.multiplierKpiLabel}>
                 Gesamtfaktor · {placedCoinCount} Leger
-                {turboRamschEnabled ? ' + Turbo' : ''}
               </AppText>
+              <View style={styles.turboToggle}>
+                <AppText
+                  style={[
+                    styles.turboLabel,
+                    turboRamschEnabled && styles.turboLabelActive,
+                  ]}
+                >
+                  Turbo
+                </AppText>
+                <AppSwitch
+                  accessibilityLabel="Turbo Ramsch"
+                  disabled={!canWrite}
+                  accessibilityHint="Verdoppelt den Spielwert zusätzlich zu den Legern"
+                  value={turboRamschEnabled}
+                  onValueChange={setTurboRamsch}
+                  thumbColor="#F5F5F5"
+                  ios_backgroundColor="#3B4C42"
+                  trackColor={{
+                    false: authColors.disabled,
+                    true: authColors.accentGreen,
+                  }}
+                />
+              </View>
               <AppText style={styles.multiplierKpiValue}>
                 {roundMultiplier}×
               </AppText>
@@ -2079,33 +2084,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  turboCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 16,
-    marginTop: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(245,245,245,0.1)',
-    backgroundColor: authColors.tableBackgroundMid,
-  },
-  turboCardActive: { borderColor: 'rgba(231,198,92,0.4)' },
-  turboCopy: { flex: 1, minWidth: 0 },
-  turboTitle: {
-    color: screenColors.text,
-    fontSize: authTypography.body,
-    fontWeight: '700',
-  },
-  turboHint: {
+  turboToggle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  turboLabel: {
     color: screenColors.muted,
     fontSize: authTypography.control,
-    lineHeight: 17,
-    marginTop: 4,
+    fontWeight: '700',
   },
+  turboLabelActive: { color: screenColors.gold },
 
   dragTableEnd: {
-    height: 20,
+    minHeight: 20,
+    paddingBottom: 14,
+    gap: 4,
     backgroundColor: authColors.tableBackgroundMid,
     borderLeftWidth: 1,
     borderRightWidth: 1,
@@ -2128,6 +2118,12 @@ const styles = StyleSheet.create({
     borderLeftWidth: 1,
     borderRightWidth: 1,
     borderColor: 'rgba(245,245,245,0.1)',
+  },
+  listStatus: {
+    color: screenColors.soft,
+    fontSize: authTypography.control,
+    textAlign: 'center',
+    paddingHorizontal: 16,
   },
   dragHint: {
     color: screenColors.soft,
@@ -2252,12 +2248,6 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     paddingHorizontal: 6,
     paddingVertical: 2,
-  },
-  balancedHint: {
-    color: screenColors.soft,
-    fontSize: authTypography.control,
-    textAlign: 'center',
-    marginTop: 16,
   },
   actionDock: {
     backgroundColor: authColors.tableBackground,
