@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
   // Compact chips instead of two wide fields.
   filter: {
     maxWidth: '100%',
-    minHeight: 36,
+    minHeight: authControlSizes.touch,
     flexDirection: 'row',
     alignItems: 'center',
     gap: authSpacing.xs,

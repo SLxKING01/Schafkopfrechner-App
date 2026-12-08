@@ -14,7 +14,15 @@ import {
   UserPlus,
   UsersRound,
 } from 'lucide-react-native';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   FlatList,
   type LayoutChangeEvent,
@@ -30,7 +38,9 @@ import {
 import DraggableFlatList from 'react-native-draggable-flatlist';
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -1842,17 +1852,19 @@ const PlayerRankingRow = memo(function PlayerRankingRow({
           ) : null}
         </View>
       </Pressable>
-      <Text
-        style={[
-          styles.playerAmount,
-          isPositive && styles.amountPositive,
-          isNegative && styles.amountNegative,
-          !isPositive && !isNegative && styles.amountNeutral,
-        ]}
-      >
-        {isPositive ? '+' : ''}
-        {formatAmount(player.amount)}
-      </Text>
+      <PulsingAmount amount={player.amount}>
+        <Text
+          style={[
+            styles.playerAmount,
+            isPositive && styles.amountPositive,
+            isNegative && styles.amountNegative,
+            !isPositive && !isNegative && styles.amountNeutral,
+          ]}
+        >
+          {isPositive ? '+' : ''}
+          {formatAmount(player.amount)}
+        </Text>
+      </PulsingAmount>
       {participating ? (
         <CoinMultiplierBadge
           disabled={dragging}
@@ -1882,6 +1894,55 @@ const PlayerRankingRow = memo(function PlayerRankingRow({
     </View>
   );
 });
+
+// Briefly lights up an amount after it changed, so everyone sees whom the
+// last round affected. Reduced motion keeps the colour and drops the scale.
+function PulsingAmount({
+  amount,
+  children,
+}: {
+  amount: number;
+  children: ReactNode;
+}) {
+  const reduceMotion = useReducedMotion();
+  const pulse = useSharedValue(0);
+  const previous = useRef(amount);
+  const [tone, setTone] = useState<'positive' | 'negative' | 'neutral'>(
+    'neutral',
+  );
+
+  useEffect(() => {
+    if (previous.current === amount) return;
+    previous.current = amount;
+    setTone(amount > 0 ? 'positive' : amount < 0 ? 'negative' : 'neutral');
+    pulse.value = withSequence(
+      withTiming(1, { duration: 150 }),
+      withTiming(0, { duration: 450 }),
+    );
+  }, [amount, pulse]);
+
+  const amountStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: reduceMotion ? 1 : 1 + pulse.value * 0.12 }],
+  }));
+  const haloStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
+
+  return (
+    <View style={styles.amountSlot}>
+      <Animated.View style={amountStyle}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.amountHalo,
+            tone === 'positive' && styles.amountHaloPositive,
+            tone === 'negative' && styles.amountHaloNegative,
+            haloStyle,
+          ]}
+        />
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
 
 const CardStackIcon = memo(function CardStackIcon({
   isDealer,
@@ -2559,6 +2620,30 @@ const styles = StyleSheet.create({
     width: 82,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
+  },
+  amountSlot: {
+    alignItems: 'flex-end',
+    flexShrink: 1,
+    width: 82,
+  },
+  amountHalo: {
+    backgroundColor: 'rgba(245, 245, 245, 0.12)',
+    borderColor: 'rgba(245, 245, 245, 0.35)',
+    borderRadius: authRadius.pill,
+    borderWidth: 1.5,
+    bottom: -3,
+    left: -8,
+    position: 'absolute',
+    right: -8,
+    top: -3,
+  },
+  amountHaloPositive: {
+    backgroundColor: 'rgba(242, 201, 76, 0.22)',
+    borderColor: 'rgba(242, 201, 76, 0.6)',
+  },
+  amountHaloNegative: {
+    backgroundColor: 'rgba(248, 113, 113, 0.2)',
+    borderColor: 'rgba(248, 113, 113, 0.55)',
   },
   amountPositive: {
     color: screenColors.gold,

@@ -24,7 +24,7 @@ import {
   recordSettlementEvent,
 } from '../../services/shared/settlementEvents';
 import { useAuthStore } from '../../store/authStore';
-import { authColors, authSpacing } from '../../theme';
+import { authColors, authControlSizes, authSpacing } from '../../theme';
 import { authTypography } from '../../theme/typography';
 import type { Settlement } from '../../types/game';
 import { paypalMePaymentURL } from '../../utils/paypalMe';
@@ -422,5 +422,5 @@ const styles = StyleSheet.create({
   },
   positive: { color: '#8FD19A' },
   negative: { color: authColors.errorText },
-  disclosure: { justifyContent: 'center', minHeight: 36 },
+  disclosure: { justifyContent: 'center', minHeight: authControlSizes.touch },
 });

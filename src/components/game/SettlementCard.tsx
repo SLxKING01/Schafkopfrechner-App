@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { authColors } from '../../theme/colors';
-import { authRadius, authSpacing } from '../../theme/spacing';
+import { authControlSizes, authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
 import { AppIcon } from '../ui/AppIcon';
 import { AppText } from '../ui/AppText';
@@ -246,8 +246,8 @@ const styles = StyleSheet.create({
     borderRadius: authRadius.pill,
     borderWidth: 1,
     justifyContent: 'center',
-    minHeight: 36,
-    paddingHorizontal: authSpacing.md,
+    minHeight: authControlSizes.touch,
+    paddingHorizontal: authSpacing.lg,
   },
   chipPrimary: {
     backgroundColor: authColors.gold,
