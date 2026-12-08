@@ -22,6 +22,7 @@ import { AnimalAvatar } from '../../components/game/AnimalAvatar';
 import { BirthDatePicker } from '../../components/profile/BirthDatePicker';
 import { ProfileAvatar } from '../../components/profile/ProfileAvatar';
 import { AppButton } from '../../components/ui/AppButton';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { AppText } from '../../components/ui/AppText';
 import { Notice } from '../../components/ui/Notice';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -345,7 +346,12 @@ export function ProfileEditor({
                 size={96}
               />
               <View style={s.cameraBadge}>
-                <Camera size={16} color={c.background} strokeWidth={2.5} />
+                <AppIcon
+                  icon={Camera}
+                  size="sm"
+                  weight="strong"
+                  color={c.onGold}
+                />
               </View>
             </Pressable>
           </View>
