@@ -694,7 +694,7 @@ export function RoundEntrySheet({
     draft.gameType !== 'ramsch' &&
     !draft.solo
   )
-    hint = 'Bitte Alleinspieler w?hlen.';
+    hint = 'Bitte Alleinspieler wählen.';
   else if (!editingRound && players.length !== 4)
     hint = 'Für Stock müssen vier Spieler am Tisch sein.';
   else if (stockPayout && stockBefore <= 0)

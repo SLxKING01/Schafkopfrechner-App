@@ -350,6 +350,12 @@ it('opens an archived evening alongside a new table and updates only its payment
   await act(async () =>
     detail.root.findByType(SettlementCard).props.onMarkPaid(),
   );
+  // Once everything is paid the settled cards fold away behind one row.
+  await act(async () =>
+    detail.root
+      .findByProps({ accessibilityLabel: 'Erledigte Zahlungen anzeigen' })
+      .props.onPress(),
+  );
   expect(detail.root.findByType(SettlementCard).props.isPaid).toBe(true);
   expect(useGameStore.getState().currentTable).toEqual(current);
   expect(useGameStore.getState().rounds).toEqual([]);
@@ -413,7 +419,7 @@ it('puts the saved payment plan first and expands end balances without rebuildin
       />,
     );
   });
-  expect(JSON.stringify(view.toJSON())).not.toContain('Alles ausgeglichen');
+  expect(JSON.stringify(view.toJSON())).not.toContain('Alles bezahlt');
   const disclosure = () =>
     view.root.findByProps({ accessibilityLabel: 'Endstände anzeigen' });
   expect(disclosure().props.accessibilityState.expanded).toBe(false);
@@ -423,7 +429,7 @@ it('puts the saved payment plan first and expands end balances without rebuildin
   await act(async () =>
     view.root.findByType(SettlementCard).props.onMarkPaid(),
   );
-  expect(JSON.stringify(view.toJSON())).toContain('Alles ausgeglichen');
+  expect(JSON.stringify(view.toJSON())).toContain('Alles bezahlt');
   expect(useGameStore.getState().archivedGameDays[0].settlements).toEqual(
     saved.settlements.map((p) => ({ ...p, isPaid: true })),
   );

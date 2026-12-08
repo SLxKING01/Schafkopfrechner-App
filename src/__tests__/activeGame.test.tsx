@@ -816,6 +816,17 @@ it('allows one Leger per player and combines four players into a 16x factor', as
       }).length,
     ).toBeGreaterThan(0);
   kpi(1);
+  // Help for the first game and the gestures shows until a round is saved.
+  const lobbyText = () =>
+    view.root
+      .findAllByType(jest.requireActual('react-native').Text)
+      .flatMap((node: { props: { children: unknown } }) =>
+        [node.props.children].flat(),
+      )
+      .filter((child: unknown) => typeof child === 'string')
+      .join(' ');
+  expect(lobbyText()).toContain('Erstes Spiel eintragen:');
+  expect(lobbyText()).toContain('Griff gedrückt halten');
   expect(
     view.root
       .findAllByType(G)
@@ -864,7 +875,12 @@ it('allows one Leger per player and combines four players into a 16x factor', as
     view.root
       .findAllByType(jest.requireActual('react-native').Text)
       .some((node: { props: { children: unknown } }) =>
-        JSON.stringify(node.props.children).includes('Gesamtfaktor'),
+        [node.props.children]
+          .flat()
+          .some(
+            (child) =>
+              typeof child === 'string' && child.includes('Gesamtfaktor'),
+          ),
       ),
   ).toBe(true);
   await act(async () => button('Berkay gewonnen').props.onPress());
@@ -872,6 +888,8 @@ it('allows one Leger per player and combines four players into a 16x factor', as
   await act(async () => button('Runde speichern').props.onPress());
   expect(useGameStore.getState().rounds).toHaveLength(1);
   expect(useGameStore.getState().rounds[0].amount).toBe(0.8);
+  expect(lobbyText()).not.toContain('Erstes Spiel eintragen:');
+  expect(lobbyText()).not.toContain('Griff gedrückt halten');
   expect(button('Leger Berkay: 1x')).toBeTruthy();
   kpi(1);
   expect(

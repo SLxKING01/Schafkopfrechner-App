@@ -144,7 +144,7 @@ it('lists payments as equals while not everyone has an account', async () => {
   expect(ui.text()).not.toContain('"Offen"');
   // As creator, I confirm for the guests on both cards.
   expect(ui.buttons('Geld erhalten')).toHaveLength(2);
-  // End balances stay folded; sharing sits in the list below.
+  // End balances stay folded; sharing is the main action.
   expect(ui.text()).not.toContain('+25,00 €');
   expect(ui.buttons('Abrechnung teilen')).toHaveLength(1);
   await act(async () => ui.view.unmount());
@@ -178,7 +178,7 @@ it('says when everything is settled', async () => {
     occurred_at: '2026-12-08T20:00:00Z',
   }));
   const ui = await mount({ SLX01: me });
-  expect(ui.text()).toContain('Alles ausgeglichen');
+  expect(ui.text()).toContain('Alles bezahlt');
   expect(ui.buttons('Geld erhalten')).toHaveLength(0);
   await act(async () => ui.view.unmount());
 });

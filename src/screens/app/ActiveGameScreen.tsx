@@ -8,6 +8,7 @@ import {
   History,
   ListOrdered,
   Menu,
+  Pointer,
   ReceiptText,
   SlidersHorizontal,
   UserPlus,
@@ -942,8 +943,26 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                   <AppText style={styles.listStatus}>
                     Mindestens vier aktive Spieler erforderlich
                   </AppText>
+                ) : rounds.length === 0 && canWrite ? (
+                  // Help sits where the first game is entered, until it is.
+                  <View style={styles.firstStep}>
+                    <View style={styles.firstStepIcon}>
+                      <AppIcon
+                        icon={Pointer}
+                        size="sm"
+                        color={authColors.onGold}
+                      />
+                    </View>
+                    <AppText style={styles.firstStepText}>
+                      <AppText style={styles.firstStepLead}>
+                        Erstes Spiel eintragen:
+                      </AppText>{' '}
+                      Tippe auf den Spieler, der angesagt hat.
+                    </AppText>
+                  </View>
                 ) : null}
-                {outstandingBalances(
+                {rounds.length > 0 &&
+                outstandingBalances(
                   balances,
                   currentTable?.interimPayments,
                 ).every((balance) => balance.amount === 0) ? (
@@ -952,10 +971,12 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                   </AppText>
                 ) : null}
               </View>
-              <AppText style={styles.dragHint}>
-                Griff gedrückt halten und ziehen oder Listensymbol nutzen ·
-                Spielernamen für Aktionen gedrückt halten
-              </AppText>
+              {rounds.length === 0 ? (
+                <AppText style={styles.dragHint}>
+                  Griff gedrückt halten und ziehen oder Listensymbol nutzen ·
+                  Spielernamen für Aktionen gedrückt halten
+                </AppText>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Zwischenabrechnung öffnen"
@@ -2119,6 +2140,35 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderColor: 'rgba(245,245,245,0.1)',
   },
+  firstStep: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 12,
+    marginTop: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(212,175,55,0.55)',
+    backgroundColor: 'rgba(212,175,55,0.08)',
+  },
+  firstStepIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: authColors.goldHighlight,
+  },
+  firstStepText: {
+    flex: 1,
+    color: screenColors.text,
+    fontSize: authTypography.control,
+    lineHeight: 18,
+  },
+  firstStepLead: { fontWeight: '800' },
   listStatus: {
     color: screenColors.soft,
     fontSize: authTypography.control,
