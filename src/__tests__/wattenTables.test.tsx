@@ -4,6 +4,7 @@ import { createDefaultTableSettings } from '../constants/tableSettings';
 import { WattenGameScreen } from '../screens/app/WattenGameScreen';
 import { validGameSnapshot } from '../storage/validateGameState';
 import { useGameStore } from '../store/gameStore';
+import { useWattenTipsStore } from '../store/wattenTipsStore';
 import type { Player } from '../types/game';
 import { createWattenSettings, wattenScore } from '../utils/watten';
 
@@ -271,6 +272,64 @@ describe('Spielverlauf in der Zählansicht', () => {
     await press(byId(view.root, 'watten-menu'));
     await press(byLabel(view.root, 'Regeln & Tarife'));
     expect(navigate).toHaveBeenCalledWith('EditTable');
+    view.unmount();
+  });
+});
+
+describe('Doppeltipp', () => {
+  beforeEach(() => {
+    store().createTable('Watten', four, wattenSettings());
+    store().startWattenPartie([
+      ['anna', 'bernd'],
+      ['carlo', 'dora'],
+    ]);
+    useWattenTipsStore.setState({ hydrated: true, doubleTapExplained: false });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  async function renderScreen() {
+    let view!: { root: Node; unmount: () => void };
+    await act(async () => {
+      view = renderer.create(
+        <WattenGameScreen
+          navigation={{ navigate } as never}
+          route={{ key: 'w', name: 'WattenGame' } as never}
+        />,
+      );
+    });
+    return view;
+  }
+  const tip = (root: Node) =>
+    root.findAll((n) => n.props.testID === 'watten-tip');
+
+  it('explains the double tap once, then never again', async () => {
+    const view = await renderScreen();
+    expect(tip(view.root)).not.toHaveLength(0);
+    await press(byId(view.root, 'watten-tip-done'));
+    expect(tip(view.root)).toHaveLength(0);
+    expect(useWattenTipsStore.getState().doubleTapExplained).toBe(true);
+    view.unmount();
+
+    const again = await renderScreen();
+    expect(tip(again.root)).toHaveLength(0);
+    again.unmount();
+  });
+
+  it('books 2 only for two taps close together', async () => {
+    useWattenTipsStore.setState({ doubleTapExplained: true });
+    let now = 10_000;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    const view = await renderScreen();
+    const column = () => byId(view.root, 'watten-column-1');
+
+    await press(column());
+    now += 450;
+    await press(column());
+    expect(wattenScore(store().currentTable!.watten!.current!)).toEqual([0, 0]);
+
+    now += 350;
+    await press(column());
+    expect(wattenScore(store().currentTable!.watten!.current!)).toEqual([0, 2]);
     view.unmount();
   });
 });

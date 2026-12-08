@@ -21,7 +21,9 @@ import { AppIcon } from '../ui/AppIcon';
 import { AppText } from '../ui/AppText';
 
 export const WATTEN_MORE_KEYS = [6, 7, 8, 9, 10] as const;
-const DOUBLE_TAP_MS = 320;
+// Generous enough for a relaxed double tap at the table, short enough that
+// two separate taps on the same side are not read as one.
+export const DOUBLE_TAP_MS = 400;
 const ROW_HEIGHT = 40;
 const KEY_HEIGHT = authControlSizes.primaryButton;
 
@@ -372,6 +374,40 @@ export function WattenPartieEnd({
   );
 }
 
+/** Explains the double tap once, the first time a Partie is counted. */
+export function WattenDoubleTapTip({
+  mirrored,
+  onDone,
+}: {
+  mirrored: boolean;
+  onDone: () => void;
+}) {
+  return (
+    <View testID="watten-tip" style={styles.tipBackdrop}>
+      <View style={styles.tipCard}>
+        <AppText style={styles.tipTitle}>Doppelt tippen = 2 Punkte</AppText>
+        <AppText style={styles.tipText}>
+          {mirrored
+            ? 'Tippt zweimal schnell auf eure Seite des goldenen Strichs, dann bekommt euer Paar 2 Punkte. Die Tasten an eurem Ende gehen genauso.'
+            : 'Tippt zweimal schnell auf die Spalte eines Paars, dann bekommt dieses Paar 2 Punkte. Die Tasten unten gehen genauso.'}
+        </AppText>
+        <Pressable
+          testID="watten-tip-done"
+          accessibilityRole="button"
+          accessibilityLabel="Verstanden"
+          onPress={onDone}
+          style={({ pressed }) => [
+            styles.primaryButton,
+            pressed && authInteraction.pressed,
+          ]}
+        >
+          <AppText style={styles.primaryText}>Verstanden</AppText>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 /** "Wer spielt mit wem?": the three pairings as large buttons. */
 export function WattenPairingPicker({
   number,
@@ -509,6 +545,33 @@ const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: authColors.tableBackground,
+  },
+  tipBackdrop: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: authSpacing.xl,
+    backgroundColor: authColors.overlay,
+  },
+  tipCard: {
+    maxWidth: 360,
+    gap: authSpacing.md,
+    padding: authSpacing.lg,
+    borderRadius: authRadius.md,
+    borderWidth: 1,
+    borderColor: authColors.borderGold,
+    backgroundColor: authColors.tableBackground,
+  },
+  tipTitle: {
+    fontSize: authTypography.subtitle,
+    fontWeight: '600',
+    color: authColors.goldHighlight,
+    textAlign: 'center',
+  },
+  tipText: {
+    fontSize: authTypography.body,
+    color: authColors.textSecondary,
+    textAlign: 'center',
   },
   overlayLine: {
     height: 2,

@@ -18,6 +18,7 @@ import {
   TensionChip,
   WATTEN_MORE_KEYS,
   WattenColumn,
+  WattenDoubleTapTip,
   WattenKeys,
   WattenLink,
   WattenPairingPicker,
@@ -28,6 +29,7 @@ import { WattenHistory } from '../../components/watten/WattenHistory';
 import { appAlert } from '../../lib/appAlert';
 import type { AppStackScreenProps } from '../../navigation/types';
 import { useGameStore } from '../../store/gameStore';
+import { useWattenTipsStore } from '../../store/wattenTipsStore';
 import { authColors } from '../../theme/colors';
 import {
   authControlSizes,
@@ -79,6 +81,12 @@ export function WattenGameScreen({ navigation }: Props) {
   const [more, setMore] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const showTip = useWattenTipsStore(
+    (state) => state.hydrated && !state.doubleTapExplained,
+  );
+  const markTipSeen = useWattenTipsStore(
+    (state) => state.markDoubleTapExplained,
+  );
 
   const settings = table?.settings.watten;
   const watten = table?.watten ?? NO_PARTIEN;
@@ -489,6 +497,9 @@ export function WattenGameScreen({ navigation }: Props) {
           onBook={bookPartie}
           onUndo={() => undo()}
         />
+      ) : null}
+      {showTip && !endInfo ? (
+        <WattenDoubleTapTip mirrored={mirrored} onDone={markTipSeen} />
       ) : null}
       {sheets}
     </View>
