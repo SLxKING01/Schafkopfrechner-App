@@ -2,6 +2,7 @@ import { act } from 'react';
 import { Platform } from 'react-native';
 
 import { createDefaultTableSettings } from '../constants/tableSettings';
+import { DashboardScreen } from '../screens/app/DashboardScreen';
 import { StatisticsScreen } from '../screens/app/StatisticsScreen';
 import { useAuthStore } from '../store/authStore';
 import { useGameStore } from '../store/gameStore';
@@ -22,6 +23,15 @@ const renderer = jest.requireActual('react-test-renderer');
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
 }));
+jest.mock('../hooks/useReceivedInvitations', () => ({
+  useReceivedInvitations: () => [],
+}));
+jest.mock('expo-linear-gradient', () => ({
+  LinearGradient: jest.requireActual('react-native').View,
+}));
+jest.mock('react-native-reanimated', () =>
+  jest.requireActual('react-native-reanimated/mock'),
+);
 jest.mock('../lib/supabase', () => ({
   isSupabaseConfigured: false,
   supabase: {},
@@ -278,5 +288,19 @@ it('shows Watten right away to someone who only played Watten', async () => {
   expect(
     view!.root.findAllByProps({ accessibilityLabel: 'Spiel auswählen' }),
   ).toHaveLength(0);
+  await act(async () => view!.unmount());
+});
+
+it('counts Partien, not Spiele, for Watten tables on the start screen', async () => {
+  await seed();
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(<DashboardScreen />);
+  });
+  const text = JSON.stringify(view!.toJSON());
+  expect(text).toContain('3 Partien');
+  expect(text).not.toContain('3 Spiele');
+  // The finished Schafkopf evening still counts games.
+  expect(text).toContain('1 Spiel');
   await act(async () => view!.unmount());
 });

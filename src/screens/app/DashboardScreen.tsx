@@ -34,9 +34,14 @@ import {
 } from '../../theme';
 import { dashboardPersonal } from '../../utils/dashboardPersonal';
 import { MAX_RUNNING_TABLES } from '../../utils/runningTables';
+import { isWattenTable } from '../../utils/tableMode';
 
 const RECENT_TABLES = 3;
 
+/** Watten books one round per Partie. */
+function playedCount(n: number, watten: boolean) {
+  return watten ? count(n, 'Partie', 'Partien') : count(n, 'Spiel', 'Spiele');
+}
 function count(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }
@@ -200,7 +205,7 @@ export function DashboardScreen() {
                     {activeTable.name}
                   </AppText>
                   <AppText style={s.small}>
-                    {count(activeRounds, 'Spiel', 'Spiele')} ·{' '}
+                    {playedCount(activeRounds, isWattenTable(activeTable))} ·{' '}
                     {count(players.length, 'Spieler', 'Spieler')}
                   </AppText>
                 </View>
@@ -228,7 +233,7 @@ export function DashboardScreen() {
                     {table.name}
                   </AppText>
                   <AppText style={s.small}>
-                    {count(rounds, 'Spiel', 'Spiele')} ·{' '}
+                    {playedCount(rounds, isWattenTable(table))} ·{' '}
                     {count(seats, 'Spieler', 'Spieler')}
                   </AppText>
                 </View>
@@ -315,7 +320,8 @@ export function DashboardScreen() {
                     {table.name}
                   </AppText>
                   <AppText style={s.small}>
-                    {count(table.rounds.length, 'Spiel', 'Spiele')} ·{' '}
+                    {playedCount(table.rounds.length, table.mode === 'watten')}{' '}
+                    ·{' '}
                     {table.target.kind === 'legacy'
                       ? 'frühere App-Version'
                       : table.target.kind === 'exited'
