@@ -23,7 +23,7 @@ export type AppStackParamList = {
   PayPalMe: undefined;
   RequestPassword: { email?: string; fromAccount: true };
   AppTabs: NavigatorScreenParams<AppTabParamList> | undefined;
-  CreateTable: { templateTableId?: string } | undefined;
+  CreateTable: { templateTableId?: string; mode?: 'watten' } | undefined;
   EditTable: undefined;
   MatchDayDetails: { matchDayId: string };
   ActiveGame: { roundId?: string; quickRound?: true | string } | undefined;

@@ -61,7 +61,12 @@ import { useTableVisibilityStore } from '../../store/tableVisibilityStore';
 import { authColors } from '../../theme/colors';
 import { authControlSizes, authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
-import type { Player, PlayerBalance } from '../../types/game';
+import type {
+  GameRound,
+  GameTable,
+  Player,
+  PlayerBalance,
+} from '../../types/game';
 import { isStockBooking } from '../../utils/accounting';
 import { formatOverviewMoney } from '../../utils/gameOverview';
 import {
@@ -70,11 +75,12 @@ import {
   RUNNING_TABLE_LIMIT_MESSAGE,
   runningTableIds,
 } from '../../utils/runningTables';
-import { supportedGameDays } from '../../utils/tableMode';
+import { isWattenTable, supportedGameDays } from '../../utils/tableMode';
 import {
   areTableOrderIdsEqual,
   sanitizeTableOrderIds,
 } from '../../utils/tableOrder';
+import { wattenScore } from '../../utils/watten';
 
 const screenColors = {
   background: authColors.tableBackground,
@@ -163,6 +169,8 @@ type TablePreview = {
   hasOpenPayments?: boolean;
   isFavorite?: boolean;
   sortOrder?: number;
+  /** Opens the Watten counting screen instead of the Schafkopf table. */
+  watten?: boolean;
 };
 
 type GameLobbyNavigationProp = NativeStackNavigationProp<AppStackParamList>;
@@ -205,6 +213,20 @@ const dayLabel = new Intl.DateTimeFormat('de-DE', {
 
 function gamesLabel(games: number) {
   return `${games} ${games === 1 ? 'Spiel' : 'Spiele'}`;
+}
+
+/**
+ * Second line of a Watten table: the running Partie's score while one runs,
+ * else the number of booked Partien.
+ */
+function wattenDetail(table: GameTable, rounds: GameRound[], names: string) {
+  const current = table.watten?.current;
+  if (table.isActive && current) {
+    const [a, b] = wattenScore(current);
+    return `Watten · Partie ${current.number} · ${a} : ${b}`;
+  }
+  const count = rounds.length;
+  return `Watten · ${count} ${count === 1 ? 'Partie' : 'Partien'} · ${names}`;
 }
 
 /** The seat of the signed-in account, or the guest's own seat. */
@@ -302,7 +324,10 @@ export function GameLobbyScreen() {
       tables.push({
         id: currentTable.id,
         isCurrent: true,
-        detail: `${gamesLabel(games)} · ${playerNames(players)}`,
+        detail: isWattenTable(currentTable)
+          ? wattenDetail(currentTable, rounds, playerNames(players))
+          : `${gamesLabel(games)} · ${playerNames(players)}`,
+        watten: isWattenTable(currentTable),
         status,
         statusLabel:
           status === 'running'
@@ -339,8 +364,10 @@ export function GameLobbyScreen() {
       return {
         id: day.table.id,
         name: day.table.name,
-        detail:
-          status === 'done' && Number.isFinite(lastDate)
+        watten: isWattenTable(day.table),
+        detail: isWattenTable(day.table)
+          ? wattenDetail(day.table, day.rounds, playerNames(day.players))
+          : status === 'done' && Number.isFinite(lastDate)
             ? `${gamesLabel(games)} · ${dayLabel.format(lastDate)}`
             : `${gamesLabel(games)} · ${playerNames(day.players)}`,
         status,
@@ -460,8 +487,9 @@ export function GameLobbyScreen() {
 
   const openTable = useCallback(
     (table: TablePreview) => {
+      const game = table.watten ? 'WattenGame' : 'ActiveGame';
       if (useGameStore.getState().resumeTable(table.id)) {
-        navigation.navigate('ActiveGame');
+        navigation.navigate(game);
         return;
       }
       const remote = remoteTables.find(
@@ -480,7 +508,7 @@ export function GameLobbyScreen() {
         return;
       }
       if (table.id === currentTable?.id && activeGame) {
-        navigation.navigate('ActiveGame');
+        navigation.navigate(game);
       } else if (
         archivedGameDays.some((day) => day.table.id === table.id) ||
         table.id === currentTable?.id

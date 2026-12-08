@@ -8,7 +8,7 @@ import type {
 import { isPlayedRound } from './accounting';
 import { roundPlayers } from './dealerOrder';
 import { tableAccess } from './tableAccess';
-import { supportedGameDays } from './tableMode';
+import { isSchafkopfTable, supportedGameDays } from './tableMode';
 
 export const quickRoundURL = 'stammtischrechner://spiel-eintragen';
 
@@ -21,11 +21,16 @@ export function canOpenQuickRound(
   // Guests may enter games at their own local tables; shared tables need an
   // account with write access (checked by tableAccess).
   return !!(
-    (userId || !table?.shared) &&
-    active &&
-    table?.isActive &&
-    tableAccess(table, userId).canWrite &&
-    roundPlayers(table, players, 0).length === 4
+    // The quick round is Schafkopf only.
+    (
+      table &&
+      isSchafkopfTable(table) &&
+      (userId || !table.shared) &&
+      active &&
+      table?.isActive &&
+      tableAccess(table, userId).canWrite &&
+      roundPlayers(table, players, 0).length === 4
+    )
   );
 }
 

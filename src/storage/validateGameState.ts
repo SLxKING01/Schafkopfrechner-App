@@ -17,7 +17,13 @@ import { outstandingBalances } from '../utils/interimPayments';
 import { roundHistoryFingerprint } from '../utils/roundHistory';
 import { isValidRoundMetadata } from '../utils/roundTariff';
 import { replayStockRules } from '../utils/stockRules';
-import { isSupportedTable } from '../utils/tableMode';
+import { isSupportedTable, isWattenTable } from '../utils/tableMode';
+import { WATTEN_PLAYER_COUNT } from '../utils/watten';
+import {
+  isValidWattenRound,
+  isValidWattenSettings,
+  isValidWattenState,
+} from './validateWatten';
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -210,6 +216,36 @@ function settings(value: unknown): boolean {
     })
   );
 }
+/**
+ * A Watten table: valid rules, four players, a valid Partie history and one
+ * matching money round per booked Partie. Other tables carry no Watten data.
+ */
+function wattenDay(table: GameTable, roster: Player[], rounds: GameRound[]) {
+  if (!isWattenTable(table))
+    return (
+      table.watten === undefined &&
+      table.settings.watten === undefined &&
+      rounds.every(
+        (r) => r.gameType !== 'watten' && r.wattenResult === undefined,
+      )
+    );
+  const state = table.watten ?? { partien: [] };
+  if (
+    !isValidWattenSettings(table.settings.watten) ||
+    roster.length !== WATTEN_PLAYER_COUNT ||
+    !isValidWattenState(
+      state,
+      roster.map((p) => p.id),
+    )
+  )
+    return false;
+  const roundIds = new Set(rounds.map((r) => r.id));
+  return (
+    rounds.every(
+      (r) => r.gameType === 'watten' && isValidWattenRound(r, state),
+    ) && state.partien.every((p) => !p.roundId || roundIds.has(p.roundId))
+  );
+}
 function day(value: unknown): boolean {
   if (record(value) && unsupportedTable(value.currentTable))
     return opaqueDay(value);
@@ -236,6 +272,15 @@ function day(value: unknown): boolean {
   )
     return false;
   if (value.currentTable && value.currentTable.isActive !== value.activeGame)
+    return false;
+  if (
+    value.currentTable &&
+    !wattenDay(
+      value.currentTable,
+      value.players,
+      value.rounds as unknown as GameRound[],
+    )
+  )
     return false;
   if (
     value.currentTable?.placedLegerPlayerIds !== undefined &&

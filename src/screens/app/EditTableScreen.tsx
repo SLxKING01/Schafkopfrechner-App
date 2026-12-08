@@ -26,6 +26,7 @@ import { authTypography } from '../../theme/typography';
 import type { TableSettings } from '../../types/game';
 import { getStockBalanceCents } from '../../utils/accounting';
 import { tableAccess } from '../../utils/tableAccess';
+import { isWattenTable } from '../../utils/tableMode';
 
 type EditTableScreenProps = AppStackScreenProps<'EditTable'>;
 
@@ -50,6 +51,8 @@ export function EditTableScreen({ navigation }: EditTableScreenProps) {
     [navigation],
   );
   const { canManage } = tableAccess(currentTable, actorId);
+  // Shared Watten tables come later (Watten concept, package 5).
+  const canShare = !!currentTable && !isWattenTable(currentTable);
   const updateCurrentTableSettings = useGameStore(
     (state) => state.updateCurrentTableSettings,
   );
@@ -188,7 +191,7 @@ export function EditTableScreen({ navigation }: EditTableScreenProps) {
         ) : null}
 
         <Animated.View entering={formEntering} style={styles.settingsCard}>
-          {canManage && actorId && currentTable ? (
+          {canManage && actorId && currentTable && canShare ? (
             <AppButton
               title="Freunde einladen"
               variant="secondary"
@@ -214,7 +217,7 @@ export function EditTableScreen({ navigation }: EditTableScreenProps) {
             />
           </View>
           {/* Player accounts only exist for signed-in users. */}
-          {actorId ? (
+          {actorId && canShare ? (
             <PlayerAccountsEditor
               refreshKey={visits}
               onInvite={

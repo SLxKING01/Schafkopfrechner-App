@@ -92,10 +92,12 @@ import {
   addHand,
   buildPartieRound,
   createWattenState,
+  deleteHand,
   discardPartie,
   finishPartie,
   startPartie,
   undoLastHand,
+  WATTEN_PLAYER_COUNT,
   WATTEN_TABLE_MODE,
 } from '../utils/watten';
 import { useAuthStore } from './authStore';
@@ -151,6 +153,8 @@ type GameStore = {
   addWattenHand: (team: WattenTeam, points: number) => boolean;
   /** Without a team: the latest hand of either pair. */
   undoWattenHand: (team?: WattenTeam) => boolean;
+  /** Remove one hand of the running Partie, e.g. from the history. */
+  deleteWattenHand: (handId: string) => boolean;
   /** Book the decided Partie as a money round and close it. */
   bookWattenPartie: () => boolean;
   /** Drop the running Partie without money; it stays in the history. */
@@ -222,6 +226,8 @@ export function planRoundAddition(
     !state.currentTable ||
     !state.currentTable.isActive ||
     !state.activeGame ||
+    // Watten rounds are booked per Partie (planWattenChange).
+    state.currentTable.mode === WATTEN_TABLE_MODE ||
     !isValidRound(round, state.players)
   ) {
     return null;
@@ -391,6 +397,7 @@ type WattenChange =
   | { kind: 'start'; teams: [WattenPair, WattenPair] }
   | { kind: 'hand'; team: WattenTeam; points: number }
   | { kind: 'undo'; team?: WattenTeam }
+  | { kind: 'delete'; handId: string }
   | { kind: 'book' }
   | { kind: 'discard' };
 
@@ -449,6 +456,13 @@ export function planWattenChange(
           ? null
           : withWatten({ ...watten, current: next });
       }
+      case 'delete': {
+        if (!current) return null;
+        const next = deleteHand(current, change.handId);
+        return next === current
+          ? null
+          : withWatten({ ...watten, current: next });
+      }
       case 'book': {
         if (!current) return null;
         const round = buildPartieRound(table, current, settings);
@@ -474,6 +488,14 @@ export function planWattenChange(
   } catch {
     return null;
   }
+}
+
+/**
+ * Watten Partien are corrected in the counting screen; the Schafkopf round
+ * corrections would leave a Partie without its round.
+ */
+function isWattenOpen() {
+  return useGameStore.getState().currentTable?.mode === WATTEN_TABLE_MODE;
 }
 
 function calculateMvpBalances(
@@ -911,7 +933,12 @@ export const useGameStore = create<GameStore>()(
       },
       createTable: (name, players, settings) => {
         const tableName = name.trim();
+        // Watten rules in the settings make a Watten table (four players).
+        const watten = settings?.watten !== undefined;
         if (
+          (watten &&
+            (!isValidWattenSettings(settings.watten) ||
+              players.length !== WATTEN_PLAYER_COUNT)) ||
           !tableName ||
           (settings !== undefined && !exclusiveStockMode(settings)) ||
           players.length < 2 ||
@@ -929,15 +956,20 @@ export const useGameStore = create<GameStore>()(
             state.archivedGameDays,
             state,
           ),
-          currentTable: createGameTable({
-            existingHashCodes: [
-              state.currentTable,
-              ...state.archivedGameDays.map(({ table }) => table),
-            ].flatMap((table) => (table?.hashCode ? [table.hashCode] : [])),
-            name: tableName,
-            players,
-            settings,
-          }),
+          currentTable: {
+            ...createGameTable({
+              existingHashCodes: [
+                state.currentTable,
+                ...state.archivedGameDays.map(({ table }) => table),
+              ].flatMap((table) => (table?.hashCode ? [table.hashCode] : [])),
+              name: tableName,
+              players,
+              settings,
+            }),
+            ...(watten
+              ? { mode: WATTEN_TABLE_MODE, watten: createWattenState() }
+              : {}),
+          },
           players,
           rounds: [],
           balances: calculateMvpBalances(players, []),
@@ -1357,10 +1389,12 @@ export const useGameStore = create<GameStore>()(
       addWattenHand: (team, points) =>
         applyWattenChange({ kind: 'hand', team, points }),
       undoWattenHand: (team) => applyWattenChange({ kind: 'undo', team }),
+      deleteWattenHand: (handId) =>
+        applyWattenChange({ kind: 'delete', handId }),
       bookWattenPartie: () => applyWattenChange({ kind: 'book' }),
       discardWattenPartie: () => applyWattenChange({ kind: 'discard' }),
       updateRound: (id, payload) => {
-        if (!hasTablePermission(false)) return false;
+        if (!hasTablePermission(false) || isWattenOpen()) return false;
         set({ roundError: undefined });
         const state = useGameStore.getState();
         if (!state.activeGame || !state.currentTable?.isActive) return false;
@@ -1400,7 +1434,7 @@ export const useGameStore = create<GameStore>()(
         }
       },
       restoreRound: (tableId, roundId, expectedEventId) => {
-        if (!hasTablePermission(false, tableId)) return false;
+        if (!hasTablePermission(false, tableId) || isWattenOpen()) return false;
         set({ roundError: undefined });
         const state = useGameStore.getState();
         const table = state.currentTable;
@@ -1490,7 +1524,7 @@ export const useGameStore = create<GameStore>()(
         expectedFingerprint,
         allowEarlierRound = false,
       ) => {
-        if (!hasTablePermission(false)) return false;
+        if (!hasTablePermission(false) || isWattenOpen()) return false;
         set({ roundError: undefined });
         const state = useGameStore.getState();
         const table = state.currentTable;
@@ -1572,6 +1606,7 @@ export const useGameStore = create<GameStore>()(
         }
       },
       revertRoundChange: (tableId, eventId) => {
+        if (isWattenOpen()) return false;
         set({ roundError: undefined });
         const state = useGameStore.getState();
         const table = state.currentTable;
@@ -2005,6 +2040,14 @@ export const useGameStore = create<GameStore>()(
           }
 
           if (!exclusiveStockMode(settings)) return state;
+          // A Watten table keeps valid Watten rules; they apply from now on.
+          const watten = state.currentTable.mode === WATTEN_TABLE_MODE;
+          if (
+            watten !== (settings.watten !== undefined) ||
+            (watten &&
+              (scope === 'all' || !isValidWattenSettings(settings.watten)))
+          )
+            return state;
           if (
             stockMode(settings) !== stockMode(state.currentTable.settings) &&
             getStockBalanceCents(state.rounds) > 0

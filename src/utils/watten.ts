@@ -256,6 +256,23 @@ export function undoLastHand(
   return partie;
 }
 
+/** Remove one hand of the running Partie from the count (history, typo). */
+export function deleteHand(
+  partie: WattenPartie,
+  handId: string,
+  options: Pick<Stamp, 'now'> = {},
+): WattenPartie {
+  if (partie.finishedAt || partie.discardedAt)
+    throw new Error('Die Partie ist schon abgeschlossen.');
+  const index = partie.hands.findIndex(
+    (hand) => hand.id === handId && hand.deletedAt === undefined,
+  );
+  if (index < 0) return partie;
+  const hands = [...partie.hands];
+  hands[index] = { ...hands[index], deletedAt: stamp(options).now };
+  return { ...partie, hands };
+}
+
 /** The money round for a decided Partie: an ordinary round, 2 against 2. */
 export function buildPartieRound(
   table: Pick<GameTable, 'id' | 'settings'>,

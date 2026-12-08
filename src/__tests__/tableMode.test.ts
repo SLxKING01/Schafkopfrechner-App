@@ -17,15 +17,15 @@ const players: Player[] = ['a', 'b', 'c', 'd'].map((id) => ({
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 /** A table as a later version might write it: rules this version cannot check. */
-function wattenDay(isActive = true): ArchivedGameDay {
+function newerModeDay(isActive = true): ArchivedGameDay {
   return {
     table: {
-      id: 'watten-table',
-      name: 'Watten am Freitag',
-      mode: 'watten',
+      id: 'doppelkopf-table',
+      name: 'Doppelkopf am Freitag',
+      mode: 'doppelkopf',
       isActive,
       createdAt: '2027-03-01T18:00:00.000Z',
-      watten: {
+      doppelkopf: {
         current: {
           teams: [
             ['a', 'b'],
@@ -37,7 +37,7 @@ function wattenDay(isActive = true): ArchivedGameDay {
     } as unknown as GameTable,
     players,
     rounds: [
-      { id: 'partie-1', gameType: 'watten', wattenResult: { score: [13, 9] } },
+      { id: 'spiel-1', gameType: 'doppelkopf', result: { score: [13, 9] } },
     ] as never,
     balances: [{ playerId: 'a', amount: 1.5 }],
     settlements: [],
@@ -66,17 +66,18 @@ const emptyCurrent = {
   activeGame: false,
 };
 
-it('treats tables without a mode and Schafkopf tables as supported', () => {
+it('treats tables without a mode, Schafkopf and Watten tables as supported', () => {
   const table = createGameTable({ name: 'Alt', players });
   expect(isSupportedTable(table)).toBe(true);
   expect(isSupportedTable({ ...table, mode: 'schafkopf' })).toBe(true);
-  expect(isSupportedTable({ ...table, mode: 'watten' })).toBe(false);
+  expect(isSupportedTable({ ...table, mode: 'watten' })).toBe(true);
+  expect(isSupportedTable({ ...table, mode: 'doppelkopf' })).toBe(false);
 });
 
 it('accepts a stored table of a newer mode and keeps it unchanged', () => {
   const stored = {
     ...emptyCurrent,
-    archivedGameDays: [wattenDay(), schafkopfDay()],
+    archivedGameDays: [newerModeDay(), schafkopfDay()],
   };
   expect(validGameSnapshot(stored)).toBe(true);
   const restored = normalizeRestoredTables(clone(stored));
@@ -84,9 +85,9 @@ it('accepts a stored table of a newer mode and keeps it unchanged', () => {
 });
 
 it('still rejects a broken table of a newer mode', () => {
-  const nameless = wattenDay();
+  const nameless = newerModeDay();
   delete (nameless.table as Partial<GameTable>).name;
-  const numericMode = wattenDay();
+  const numericMode = newerModeDay();
   (numericMode.table as unknown as { mode: number }).mode = 7;
   for (const day of [nameless, numericMode])
     expect(
@@ -103,26 +104,26 @@ it('checks a table marked as Schafkopf as strictly as before', () => {
 });
 
 it('parks a current table of a newer mode with all its data', () => {
-  const watten = wattenDay();
+  const newer = newerModeDay();
   const stored = {
-    currentTable: watten.table,
-    players: watten.players,
-    rounds: watten.rounds,
-    balances: watten.balances,
-    settlements: watten.settlements,
+    currentTable: newer.table,
+    players: newer.players,
+    rounds: newer.rounds,
+    balances: newer.balances,
+    settlements: newer.settlements,
     activeGame: true,
     archivedGameDays: [schafkopfDay()],
   };
   expect(validGameSnapshot(stored)).toBe(true);
   const restored = normalizeRestoredTables(clone(stored));
   expect(restored).toMatchObject({ ...emptyCurrent });
-  expect(restored.archivedGameDays[0]).toEqual(watten);
+  expect(restored.archivedGameDays[0]).toEqual(newer);
   expect(restored.archivedGameDays).toHaveLength(2);
   expect(validGameSnapshot(restored)).toBe(true);
 });
 
 it('hides tables of a newer mode from lists, quick rounds and the running limit', () => {
-  const days = [wattenDay(), schafkopfDay()];
+  const days = [newerModeDay(), schafkopfDay()];
   expect(supportedGameDays(days)).toEqual([days[1]]);
   expect([
     ...runningTableIds({
@@ -158,5 +159,5 @@ it('hides tables of a newer mode from lists, quick rounds and the running limit'
     JSON.stringify(overview, (_key, value) =>
       typeof value === 'bigint' ? value.toString() : value,
     ),
-  ).not.toContain('watten-table');
+  ).not.toContain('doppelkopf-table');
 });

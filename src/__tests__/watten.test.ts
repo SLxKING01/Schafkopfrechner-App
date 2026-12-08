@@ -279,7 +279,7 @@ describe('Buchung als Runde', () => {
     state = finishPartie(state, round.id, next());
     expect(state.current).toBeUndefined();
     expect(state.partien[0]).toMatchObject({ roundId: round.id });
-    expect(isValidWattenState(state, ids, settings)).toBe(true);
+    expect(isValidWattenState(state, ids)).toBe(true);
     expect(isValidWattenRound(round, state)).toBe(true);
     expect(isValidWattenRound({ ...round, amount: 5 }, state)).toBe(false);
     expect(
@@ -309,7 +309,7 @@ describe('Validierung', () => {
       [1, 3],
     ]);
     const valid = { current, partien: [] };
-    expect(isValidWattenState(valid, ids, settings)).toBe(true);
+    expect(isValidWattenState(valid, ids)).toBe(true);
 
     const stranger = {
       ...current,
@@ -323,26 +323,20 @@ describe('Validierung', () => {
       ...current,
       hands: [{ ...current.hands[0], points: 1 }],
     };
-    const afterEnd = play([
-      [0, 5],
-      [0, 5],
-      [0, 3],
-    ]);
-    afterEnd.hands.push({ ...afterEnd.hands[0], id: 'late', team: 1 });
     const unbooked = { ...current, finishedAt: next().now };
     for (const state of [
       { current: stranger, partien: [] },
       { current: twice, partien: [] },
       { current: badPoints, partien: [] },
-      { current: afterEnd, partien: [] },
       { partien: [unbooked] },
       { partien: [current] },
       { current: { ...current, number: 2 }, partien: [] },
     ])
-      expect(isValidWattenState(state, ids, settings)).toBe(false);
+      expect(isValidWattenState(state, ids)).toBe(false);
   });
 });
 
-it('keeps Watten tables behind the forward protection for now', () => {
-  expect(isSupportedTable({ mode: 'watten' })).toBe(false);
+it('treats Watten tables as supported, unknown modes not', () => {
+  expect(isSupportedTable({ mode: 'watten' })).toBe(true);
+  expect(isSupportedTable({ mode: 'doppelkopf' })).toBe(false);
 });

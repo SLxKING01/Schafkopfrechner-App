@@ -26,6 +26,7 @@ import type {
   TableGameTypeId,
   TableSettingEntry,
   TableSettings,
+  WattenSettings,
 } from '../../types/game';
 import { parseCustomAmountCents } from '../../utils/customRound';
 import { stockMode } from '../../utils/stockRules';
@@ -62,6 +63,56 @@ const passGames = (['ramsch', 'stock'] as const).map(gameDefinition);
 const variantGames = gameRuleDefinitions.filter(
   ({ id }) => !['rufspiel', 'solo', 'ramsch', 'stock'].includes(id),
 );
+
+const WATTEN_ROWS = {
+  target: {
+    id: 'targetPoints',
+    label: 'Zielpunkte',
+    description:
+      'Die Partie endet, sobald ein Paar so viele Punkte erreicht. Üblich sind 13 oder 15.',
+  },
+  tension: {
+    id: 'tensionAt',
+    label: 'Gespannt ab',
+    description:
+      'Ab diesem Punktestand ist ein Paar gespannt und darf nicht mehr bieten. Die App zeigt das nur an. Üblich ist Ziel − 2.',
+  },
+  stake: {
+    id: 'stakePerLoser',
+    label: 'Betrag pro Partie',
+    description:
+      'Jeder Verlierer zahlt diesen Betrag, jeder Gewinner erhält ihn. Schneider und Retourschneider vervielfachen ihn.',
+  },
+  schneider: {
+    id: 'schneider',
+    label: 'Schneider',
+    description:
+      'Die Verlierer haben bei Partie-Ende 0 Punkte. Der Betrag wird mit dem Faktor multipliziert.',
+  },
+  retourSchneider: {
+    id: 'retourSchneider',
+    label: 'Retourschneider',
+    description:
+      'Ein Paar war gespannt, als das andere noch 0 Punkte hatte, und das Paar mit 0 gewinnt die Partie noch. Der Betrag wird mit dem Faktor multipliziert.',
+  },
+};
+const WATTEN_MAX_TARGET = 51;
+
+/** Next Watten rules after one row changed; keeps gespannt below the target. */
+function nextWattenSettings(
+  current: WattenSettings,
+  change: Partial<WattenSettings>,
+): WattenSettings {
+  const next = { ...current, ...change };
+  if (change.targetPoints !== undefined) {
+    next.tensionAt =
+      current.tensionAt === current.targetPoints - 2
+        ? Math.max(1, change.targetPoints - 2)
+        : Math.min(current.tensionAt, change.targetPoints - 1);
+  }
+  next.stakePerLoser = Math.max(0.1, next.stakePerLoser);
+  return next;
+}
 
 const MISDEAL_INFO =
   'Vergibt derselbe Geber zweimal hintereinander, zahlt er jedem Mitspieler den Solo-Tarif.';
@@ -179,138 +230,224 @@ export const TableSettingsEditor = memo(function TableSettingsEditor({
     />
   );
   const misdealEnabled = safeSettings.misdealPenaltyEnabled ?? false;
+  const watten = safeSettings.watten;
+  const changeWatten = (change: Partial<WattenSettings>) =>
+    watten &&
+    onChange({
+      ...safeSettings,
+      watten: nextWattenSettings(watten, change),
+    });
+  const showInfo = (definition: { label: string; description: string }) =>
+    setInfo({ label: definition.label, description: definition.description });
+
+  const sections = watten ? (
+    <View style={styles.root}>
+      <View style={styles.section}>
+        <AppText style={styles.sectionTitle}>Partie</AppText>
+        <View style={styles.card}>
+          <SettingRow
+            divided={false}
+            hideToggle
+            points={{ min: 3, max: WATTEN_MAX_TARGET }}
+            definition={WATTEN_ROWS.target}
+            entry={{
+              enabled: true,
+              value: watten.targetPoints,
+              mode: 'multiplier',
+            }}
+            onInfo={() => showInfo(WATTEN_ROWS.target)}
+            onToggle={() => undefined}
+            onValueChange={(value) => changeWatten({ targetPoints: value })}
+          />
+          <SettingRow
+            divided
+            hideToggle
+            points={{ min: 1, max: watten.targetPoints - 1 }}
+            definition={WATTEN_ROWS.tension}
+            entry={{
+              enabled: true,
+              value: watten.tensionAt,
+              mode: 'multiplier',
+            }}
+            onInfo={() => showInfo(WATTEN_ROWS.tension)}
+            onToggle={() => undefined}
+            onValueChange={(value) => changeWatten({ tensionAt: value })}
+          />
+        </View>
+      </View>
+      <View style={styles.section}>
+        <AppText style={styles.sectionTitle}>Betrag</AppText>
+        <View style={styles.card}>
+          <SettingRow
+            divided={false}
+            hideToggle
+            definition={WATTEN_ROWS.stake}
+            entry={{
+              enabled: true,
+              value: watten.stakePerLoser,
+              mode: 'price',
+            }}
+            onInfo={() => showInfo(WATTEN_ROWS.stake)}
+            onToggle={() => undefined}
+            onValueChange={(value) => changeWatten({ stakePerLoser: value })}
+          />
+          {(['schneider', 'retourSchneider'] as const).map((id) => (
+            <SettingRow
+              key={id}
+              divided
+              definition={WATTEN_ROWS[id]}
+              entry={watten[id]}
+              onInfo={() => showInfo(WATTEN_ROWS[id])}
+              onToggle={(enabled) =>
+                changeWatten({ [id]: { ...watten[id], enabled } })
+              }
+              onValueChange={(value) =>
+                changeWatten({ [id]: { ...watten[id], value } })
+              }
+            />
+          ))}
+        </View>
+      </View>
+    </View>
+  ) : null;
 
   return (
     <>
-      <View style={styles.root}>
-        <View style={styles.section}>
-          <AppText style={styles.sectionTitle}>Grundeinstellungen</AppText>
-          <View style={styles.card}>
-            {baseGames.map((definition, index) =>
-              row('games', definition, index),
-            )}
-            {baseBonuses.map((definition, index) =>
-              row('bonusRules', definition, baseGames.length + index),
-            )}
-          </View>
-        </View>
-        <View style={styles.section}>
-          <AppText style={styles.sectionTitle}>Wenn alle weiter sagen</AppText>
-          <View style={styles.card}>
-            <View
-              style={[
-                styles.modeChoices,
-                fontScale >= 1.3 && styles.modeChoicesStacked,
-              ]}
-            >
-              {(
-                [
-                  ['stock', 'Stock'],
-                  ['ramsch', 'Ramsch'],
-                  ['off', 'Beides aus'],
-                ] as const
-              ).map(([id, label]) => (
-                <Pressable
-                  key={id}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`Weiter-Regel ${label}`}
-                  accessibilityState={{ checked: mode === id }}
-                  aria-checked={mode === id}
-                  onPress={() => chooseMode(id)}
-                  style={[
-                    styles.modeChoice,
-                    fontScale < 1.3 && styles.modeChoiceFlex,
-                    mode === id && styles.modeChoiceActive,
-                  ]}
-                >
-                  <AppText
-                    style={[
-                      styles.modeChoiceText,
-                      mode === id && styles.modeChoiceTextActive,
-                    ]}
-                  >
-                    {label}
-                  </AppText>
-                </Pressable>
-              ))}
+      {sections ?? (
+        <View style={styles.root}>
+          <View style={styles.section}>
+            <AppText style={styles.sectionTitle}>Grundeinstellungen</AppText>
+            <View style={styles.card}>
+              {baseGames.map((definition, index) =>
+                row('games', definition, index),
+              )}
+              {baseBonuses.map((definition, index) =>
+                row('bonusRules', definition, baseGames.length + index),
+              )}
             </View>
-            {stockBalanceCents > 0 || modeError || mode === 'stock' ? (
-              <View style={styles.modeNotes}>
-                {stockBalanceCents > 0 ? (
-                  <AppText style={styles.infoDescription}>
-                    Stock:{' '}
-                    {(stockBalanceCents / 100).toFixed(2).replace('.', ',')} € ·
-                    Wechsel erst bei leerem Stock.
-                  </AppText>
-                ) : null}
-                {modeError ? (
-                  <AppText
-                    accessibilityRole="alert"
-                    style={styles.infoDescription}
-                  >
-                    {modeError}
-                  </AppText>
-                ) : null}
-                {mode === 'stock' ? (
-                  <AppText style={styles.infoDescription}>
-                    Einsatz pro Spieler. Beim Speichern wählst du, ob neue
-                    Tarife nur ab jetzt oder auch für bisherige Spiele gelten.
-                  </AppText>
-                ) : null}
-              </View>
-            ) : null}
-            {passGames.map((definition) => row('games', definition, 1, true))}
           </View>
-        </View>
-        <View style={styles.section}>
-          <AppText style={styles.sectionTitle}>Weitere Spielvarianten</AppText>
-          <View style={styles.card}>
-            {variantGames.map((definition, index) =>
-              row('games', definition, index),
-            )}
-          </View>
-        </View>
-        <View style={styles.section}>
-          <AppText style={styles.sectionTitle}>Sonstiges</AppText>
-          <View style={styles.card}>
-            <View style={[styles.row, styles.rowLine]}>
-              <AppSwitch
-                accessibilityLabel="Strafe bei zweimaligem Vergeben"
-                {...switchColors}
-                value={misdealEnabled}
-                onValueChange={(next) =>
-                  onChange({ ...safeSettings, misdealPenaltyEnabled: next })
-                }
-              />
-              <Pressable
-                accessibilityLabel="Info zu Strafe bei zweimaligem Vergeben"
-                accessibilityRole="button"
-                onPress={() =>
-                  setInfo({
-                    description: MISDEAL_INFO,
-                    label: 'Strafe bei zweimaligem Vergeben',
-                  })
-                }
-                style={({ pressed }) => [
-                  styles.nameButton,
-                  pressed && styles.pressed,
+          <View style={styles.section}>
+            <AppText style={styles.sectionTitle}>
+              Wenn alle weiter sagen
+            </AppText>
+            <View style={styles.card}>
+              <View
+                style={[
+                  styles.modeChoices,
+                  fontScale >= 1.3 && styles.modeChoicesStacked,
                 ]}
               >
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.rowLabel,
-                    !misdealEnabled && styles.labelDisabled,
+                {(
+                  [
+                    ['stock', 'Stock'],
+                    ['ramsch', 'Ramsch'],
+                    ['off', 'Beides aus'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Weiter-Regel ${label}`}
+                    accessibilityState={{ checked: mode === id }}
+                    aria-checked={mode === id}
+                    onPress={() => chooseMode(id)}
+                    style={[
+                      styles.modeChoice,
+                      fontScale < 1.3 && styles.modeChoiceFlex,
+                      mode === id && styles.modeChoiceActive,
+                    ]}
+                  >
+                    <AppText
+                      style={[
+                        styles.modeChoiceText,
+                        mode === id && styles.modeChoiceTextActive,
+                      ]}
+                    >
+                      {label}
+                    </AppText>
+                  </Pressable>
+                ))}
+              </View>
+              {stockBalanceCents > 0 || modeError || mode === 'stock' ? (
+                <View style={styles.modeNotes}>
+                  {stockBalanceCents > 0 ? (
+                    <AppText style={styles.infoDescription}>
+                      Stock:{' '}
+                      {(stockBalanceCents / 100).toFixed(2).replace('.', ',')} €
+                      · Wechsel erst bei leerem Stock.
+                    </AppText>
+                  ) : null}
+                  {modeError ? (
+                    <AppText
+                      accessibilityRole="alert"
+                      style={styles.infoDescription}
+                    >
+                      {modeError}
+                    </AppText>
+                  ) : null}
+                  {mode === 'stock' ? (
+                    <AppText style={styles.infoDescription}>
+                      Einsatz pro Spieler. Beim Speichern wählst du, ob neue
+                      Tarife nur ab jetzt oder auch für bisherige Spiele gelten.
+                    </AppText>
+                  ) : null}
+                </View>
+              ) : null}
+              {passGames.map((definition) => row('games', definition, 1, true))}
+            </View>
+          </View>
+          <View style={styles.section}>
+            <AppText style={styles.sectionTitle}>
+              Weitere Spielvarianten
+            </AppText>
+            <View style={styles.card}>
+              {variantGames.map((definition, index) =>
+                row('games', definition, index),
+              )}
+            </View>
+          </View>
+          <View style={styles.section}>
+            <AppText style={styles.sectionTitle}>Sonstiges</AppText>
+            <View style={styles.card}>
+              <View style={[styles.row, styles.rowLine]}>
+                <AppSwitch
+                  accessibilityLabel="Strafe bei zweimaligem Vergeben"
+                  {...switchColors}
+                  value={misdealEnabled}
+                  onValueChange={(next) =>
+                    onChange({ ...safeSettings, misdealPenaltyEnabled: next })
+                  }
+                />
+                <Pressable
+                  accessibilityLabel="Info zu Strafe bei zweimaligem Vergeben"
+                  accessibilityRole="button"
+                  onPress={() =>
+                    setInfo({
+                      description: MISDEAL_INFO,
+                      label: 'Strafe bei zweimaligem Vergeben',
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.nameButton,
+                    pressed && styles.pressed,
                   ]}
                 >
-                  Strafe bei 2× Vergeben
-                </Text>
-                <AppIcon icon={Info} size="sm" color={INFO_ICON_COLOR} />
-              </Pressable>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.rowLabel,
+                      !misdealEnabled && styles.labelDisabled,
+                    ]}
+                  >
+                    Strafe bei 2× Vergeben
+                  </Text>
+                  <AppIcon icon={Info} size="sm" color={INFO_ICON_COLOR} />
+                </Pressable>
+              </View>
             </View>
           </View>
         </View>
-      </View>
+      )}
       <Modal
         animationType="fade"
         onRequestClose={() => setInfo(null)}
@@ -412,7 +549,9 @@ const STEP_HIT_SLOP = { top: 4, bottom: 4, left: 4, right: 4 };
 type SettingRowProps = {
   divided: boolean;
   hideToggle?: boolean;
-  definition: RowDefinition;
+  definition: Pick<RowDefinition, 'label'>;
+  /** Whole points instead of euro or a factor (Watten target and gespannt). */
+  points?: { min: number; max: number };
   entry: TableSettingEntry;
   onInfo: () => void;
   onToggle: (enabled: boolean) => void;
@@ -423,6 +562,7 @@ const SettingRow = memo(function SettingRow({
   divided,
   hideToggle = false,
   definition,
+  points,
   entry,
   onInfo,
   onToggle,
@@ -451,7 +591,9 @@ const SettingRow = memo(function SettingRow({
     closeTariffInput();
   }
 
-  const canDecrease = entry.enabled && entry.value > (isMultiplier ? 1 : 0);
+  const canDecrease =
+    entry.enabled && entry.value > (points ? points.min : isMultiplier ? 1 : 0);
+  const canIncrease = entry.enabled && (!points || entry.value < points.max);
   const decrease = () =>
     onValueChange(
       isMultiplier
@@ -464,7 +606,9 @@ const SettingRow = memo(function SettingRow({
         ? entry.value + 1
         : (Math.round(entry.value * 100) + 10) / 100,
     );
-  const value = formatValue(entry.value, entry.mode);
+  const value = points
+    ? String(entry.value)
+    : formatValue(entry.value, entry.mode);
 
   return (
     <View style={[styles.row, divided && styles.rowDivider]}>
@@ -518,9 +662,11 @@ const SettingRow = memo(function SettingRow({
           >
             <Pressable
               accessibilityLabel={
-                isMultiplier
-                  ? `${label}: Faktor senken`
-                  : `${label}: Tarif um 0,10 € senken`
+                points
+                  ? `${label}: einen Punkt weniger`
+                  : isMultiplier
+                    ? `${label}: Faktor senken`
+                    : `${label}: Tarif um 0,10 € senken`
               }
               accessibilityRole="button"
               accessibilityState={{ disabled: !canDecrease }}
@@ -542,7 +688,11 @@ const SettingRow = memo(function SettingRow({
             {isMultiplier ? (
               <View style={styles.valueSlot}>
                 <Text
-                  accessibilityLabel={`${label}: Faktor ${entry.value}`}
+                  accessibilityLabel={
+                    points
+                      ? `${label}: ${entry.value} Punkte`
+                      : `${label}: Faktor ${entry.value}`
+                  }
                   style={styles.valueText}
                 >
                   {value}
@@ -563,18 +713,20 @@ const SettingRow = memo(function SettingRow({
             )}
             <Pressable
               accessibilityLabel={
-                isMultiplier
-                  ? `${label}: Faktor erhöhen`
-                  : `${label}: Tarif um 0,10 € erhöhen`
+                points
+                  ? `${label}: einen Punkt mehr`
+                  : isMultiplier
+                    ? `${label}: Faktor erhöhen`
+                    : `${label}: Tarif um 0,10 € erhöhen`
               }
               accessibilityRole="button"
-              accessibilityState={{ disabled: !entry.enabled }}
-              disabled={!entry.enabled}
+              accessibilityState={{ disabled: !canIncrease }}
+              disabled={!canIncrease}
               hitSlop={STEP_HIT_SLOP}
               onPress={increase}
               style={({ pressed }) => [
                 styles.stepButton,
-                !entry.enabled && styles.stepDisabled,
+                !canIncrease && styles.stepDisabled,
                 pressed && styles.pressed,
               ]}
             >

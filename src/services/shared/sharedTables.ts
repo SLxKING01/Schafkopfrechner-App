@@ -21,7 +21,7 @@ import {
   saveTableBeforeSwitch,
 } from '../../utils/gameDayArchive';
 import {
-  isSupportedTable,
+  isSchafkopfTable,
   UNSUPPORTED_TABLE_MESSAGE,
 } from '../../utils/tableMode';
 import { fingerprint, syncGameState } from '../sync/syncGameState';
@@ -106,11 +106,12 @@ function userId() {
 }
 function assertSnapshot(snapshot: unknown): asserts snapshot is SharedSnapshot {
   // A table of a newer mode must never be opened, joined or written here.
+  // Shared Watten tables come later (Watten concept, package 5).
   const table = (snapshot as { currentTable?: unknown } | null)?.currentTable;
   if (
     table &&
     typeof table === 'object' &&
-    !isSupportedTable(table as { mode?: unknown })
+    !isSchafkopfTable(table as { mode?: unknown })
   )
     throw Object.assign(new Error(UNSUPPORTED_TABLE_MESSAGE), {
       code: 'UNSUPPORTED_MODE',
@@ -460,7 +461,7 @@ async function discoverSharedTables() {
     if (useAuthStore.getState().user?.id !== actor) return;
     // Tables of a newer mode stay on the server untouched and are not listed.
     const rows = (data ?? []).filter((row) =>
-      isSupportedTable({ mode: row.mode ?? undefined }),
+      isSchafkopfTable({ mode: row.mode ?? undefined }),
     );
     const tables: SharedTableSummary[] = rows.map((row) => {
       if (typeof row.name !== 'string' || !Array.isArray(row.players))

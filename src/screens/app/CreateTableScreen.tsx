@@ -44,7 +44,7 @@ import { authColors as c, authTextStyles } from '../../theme';
 import { formEntering, selectionEntering } from '../../theme/motion';
 import { authControlSizes, authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
-import type { Player, TableSettings } from '../../types/game';
+import type { Player, TableSettings, WattenSettings } from '../../types/game';
 import type { AnimalAvatarId, FriendProfile } from '../../types/profile';
 import {
   canStartAnotherTable,
@@ -52,6 +52,7 @@ import {
   RUNNING_TABLE_LIMIT_MESSAGE,
   runningTableIds,
 } from '../../utils/runningTables';
+import { createWattenSettings, WATTEN_PLAYER_COUNT } from '../../utils/watten';
 
 type CreateTableScreenProps = AppStackScreenProps<'CreateTable'>;
 
@@ -62,7 +63,12 @@ type TablePlayer = Player & {
   isSelf?: boolean;
 };
 
-const maxPlayers = 5;
+const maxSchafkopfPlayers = 5;
+type GameMode = 'schafkopf' | 'watten';
+const GAME_MODES: [GameMode, string][] = [
+  ['schafkopf', 'Schafkopf'],
+  ['watten', 'Watten'],
+];
 
 const manualAnimals: AnimalAvatarId[] = [
   'bear',
@@ -146,6 +152,13 @@ export function CreateTableScreen({
     return null;
   }, [templateId]);
 
+  const [gameMode, setGameMode] = useState<GameMode>(() =>
+    route?.params?.mode === 'watten' || template?.settings.watten
+      ? 'watten'
+      : 'schafkopf',
+  );
+  const watten = gameMode === 'watten';
+  const maxPlayers = watten ? WATTEN_PLAYER_COUNT : maxSchafkopfPlayers;
   const [tableName, setTableName] = useState(todayName);
   const [playerName, setPlayerName] = useState('');
   const [players, setPlayers] = useState<TablePlayer[]>(() => {
@@ -161,7 +174,7 @@ export function CreateTableScreen({
       const isSelf = user?.id
         ? player.userId === user.id
         : player.name.trim().toLowerCase() === displayName.trim().toLowerCase();
-      if (isSelf || list.length >= maxPlayers) continue;
+      if (isSelf || list.length >= maxSchafkopfPlayers) continue;
       list.push({
         ...createLocalPlayer(player.name),
         ...(player.userId
@@ -173,8 +186,26 @@ export function CreateTableScreen({
     return list;
   });
   const [friendPickerVisible, setFriendPickerVisible] = useState(false);
-  const [tableSettings, setTableSettings] = useState<TableSettings>(
-    () => template?.settings ?? createDefaultTableSettings(),
+  const [tableSettings, setTableSettings] = useState<TableSettings>(() => {
+    const { watten: _watten, ...settings } =
+      template?.settings ?? createDefaultTableSettings();
+    return settings;
+  });
+  // Watten rules live apart, so switching the game keeps both drafts.
+  const [wattenSettings, setWattenSettings] = useState<WattenSettings>(
+    () => template?.settings.watten ?? createWattenSettings(),
+  );
+  const editorSettings = useMemo(
+    () =>
+      watten ? { ...tableSettings, watten: wattenSettings } : tableSettings,
+    [tableSettings, watten, wattenSettings],
+  );
+  const changeSettings = useCallback(
+    ({ watten: nextWatten, ...settings }: TableSettings) => {
+      if (nextWatten) setWattenSettings(nextWatten);
+      else setTableSettings(settings);
+    },
+    [],
   );
   const [focusedInput, setFocusedInput] = useState<'table' | 'player' | null>(
     null,
@@ -185,7 +216,9 @@ export function CreateTableScreen({
   const hasReachedMaxPlayers = players.length >= maxPlayers;
   const canAddPlayer = playerName.trim().length > 0 && !hasReachedMaxPlayers;
   const canCreateTable =
-    !limitReached && tableName.trim().length > 0 && players.length >= 2;
+    !limitReached &&
+    tableName.trim().length > 0 &&
+    (watten ? players.length === WATTEN_PLAYER_COUNT : players.length >= 2);
   const selectedFriendIds = useMemo(
     () =>
       players
@@ -214,27 +247,32 @@ export function CreateTableScreen({
     playerInputRef.current?.focus();
   }
 
-  const toggleFriend = useCallback((friend: FriendProfile) => {
-    setPlayers((current) => {
-      const existing = current.find((player) => player.friendId === friend.id);
-      if (existing) return current.filter((p) => p.id !== existing.id);
-      const existsByName = current.some(
-        (player) =>
-          player.name.trim().toLowerCase() ===
-          friend.username.trim().toLowerCase(),
-      );
-      if (existsByName || current.length >= maxPlayers) return current;
-      return [
-        ...current,
-        {
-          ...createLocalPlayer(friend.username),
-          accentColor: friend.accentColor,
-          animalId: friend.avatarId,
-          friendId: friend.id,
-        },
-      ];
-    });
-  }, []);
+  const toggleFriend = useCallback(
+    (friend: FriendProfile) => {
+      setPlayers((current) => {
+        const existing = current.find(
+          (player) => player.friendId === friend.id,
+        );
+        if (existing) return current.filter((p) => p.id !== existing.id);
+        const existsByName = current.some(
+          (player) =>
+            player.name.trim().toLowerCase() ===
+            friend.username.trim().toLowerCase(),
+        );
+        if (existsByName || current.length >= maxPlayers) return current;
+        return [
+          ...current,
+          {
+            ...createLocalPlayer(friend.username),
+            accentColor: friend.accentColor,
+            animalId: friend.avatarId,
+            friendId: friend.id,
+          },
+        ];
+      });
+    },
+    [maxPlayers],
+  );
 
   function removePlayer(id: string) {
     setPlayers((current) => current.filter((player) => player.id !== id));
@@ -245,17 +283,21 @@ export function CreateTableScreen({
     const didCreate = await createTable(
       tableName,
       players.map(({ isSelf: _self, ...player }) => player),
-      tableSettings,
+      editorSettings,
     );
     if (!didCreate) {
       setError(
         !canStartAnotherTable(useGameStore.getState(), sharedTables ?? [])
           ? RUNNING_TABLE_LIMIT_MESSAGE
-          : 'Bitte gib einen Tischnamen ein und setze mindestens zwei Spieler an den Tisch.',
+          : watten
+            ? 'Bitte gib einen Tischnamen ein und setze genau vier Spieler an den Tisch.'
+            : 'Bitte gib einen Tischnamen ein und setze mindestens zwei Spieler an den Tisch.',
       );
       return;
     }
-    navigation.replace('ActiveGame');
+    navigation.replace(watten ? 'WattenGame' : 'ActiveGame');
+    // Shared Watten tables come later (Watten concept, package 5).
+    if (watten) return;
     const actor = user?.id;
     const tableId = useGameStore.getState().currentTable?.id;
     const seats = players.flatMap((player) =>
@@ -324,6 +366,33 @@ export function CreateTableScreen({
           ) : null}
 
           <Animated.View entering={formEntering} style={styles.card}>
+            <View style={styles.fieldGroup}>
+              <AppText style={styles.label}>Spiel</AppText>
+              <View style={styles.modes}>
+                {GAME_MODES.map(([id, label]) => (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={label}
+                    accessibilityState={{ checked: gameMode === id }}
+                    onPress={() => {
+                      setGameMode(id);
+                      setError('');
+                    }}
+                    style={[styles.mode, gameMode === id && styles.modeActive]}
+                  >
+                    <AppText
+                      style={[
+                        styles.modeText,
+                        gameMode === id && styles.modeTextActive,
+                      ]}
+                    >
+                      {label}
+                    </AppText>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
             <View style={styles.fieldGroup}>
               <AppText style={styles.label}>Tischname</AppText>
               <TextInput
@@ -433,7 +502,11 @@ export function CreateTableScreen({
                 </Animated.View>
               ))}
             </View>
-            {players.length < 2 ? (
+            {watten && players.length !== WATTEN_PLAYER_COUNT ? (
+              <AppText style={styles.hint}>
+                Watten spielen genau vier Spieler, zwei gegen zwei.
+              </AppText>
+            ) : !watten && players.length < 2 ? (
               <AppText style={styles.hint}>
                 Ab zwei Spielern kann es losgehen.
               </AppText>
@@ -445,8 +518,8 @@ export function CreateTableScreen({
           <Animated.View entering={formEntering} style={styles.card}>
             <AppText style={styles.sectionTitle}>Regeln & Tarife</AppText>
             <TableSettingsEditor
-              settings={tableSettings}
-              onChange={setTableSettings}
+              settings={editorSettings}
+              onChange={changeSettings}
             />
           </Animated.View>
 
@@ -625,6 +698,22 @@ const styles = StyleSheet.create({
   },
   removeButton: { marginLeft: 2, padding: 2 },
   hint: { ...authTextStyles.caption, color: c.textSecondary },
+  modes: { flexDirection: 'row', gap: authSpacing.sm },
+  mode: {
+    alignItems: 'center',
+    borderColor: c.borderSoft,
+    borderRadius: authRadius.md,
+    borderWidth: 1,
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: authControlSizes.touch,
+  },
+  modeActive: {
+    backgroundColor: c.selectedSurface,
+    borderColor: c.goldHighlight,
+  },
+  modeText: { color: c.textSecondary, fontSize: authTypography.label },
+  modeTextActive: { color: c.goldHighlight, fontWeight: '700' },
   bottomBar: {
     backgroundColor: c.background,
     borderTopColor: c.borderSoft,

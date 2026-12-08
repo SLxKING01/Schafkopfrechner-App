@@ -88,6 +88,7 @@ import { outstandingBalances } from '../../utils/interimPayments';
 import { canOpenQuickRound } from '../../utils/quickRound';
 import { roundHistoryFingerprint } from '../../utils/roundHistory';
 import { tableAccess } from '../../utils/tableAccess';
+import { isWattenTable } from '../../utils/tableMode';
 
 type ActiveGameScreenProps = AppStackScreenProps<'ActiveGame'>;
 type ActiveTab = 'players' | 'history';
@@ -169,6 +170,11 @@ function getPlayerVisual(index: number) {
 export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
   const insets = useSafeAreaInsets();
   const currentTable = useGameStore((state) => state.currentTable);
+  // Every way into the open table lands here; Watten has its own screen.
+  const isWatten = !!currentTable && isWattenTable(currentTable);
+  useEffect(() => {
+    if (isWatten) navigation.replace('WattenGame');
+  }, [isWatten, navigation]);
   const actorId = useAuthStore((state) => state.user?.id);
   const { canWrite, canManage } = tableAccess(currentTable, actorId);
   const players = useGameStore((state) => state.players);

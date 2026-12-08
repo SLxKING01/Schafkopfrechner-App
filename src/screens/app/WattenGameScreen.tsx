@@ -24,6 +24,7 @@ import {
   WattenPartieEnd,
   WattenTeamEnd,
 } from '../../components/watten/WattenBoard';
+import { WattenHistory } from '../../components/watten/WattenHistory';
 import { appAlert } from '../../lib/appAlert';
 import type { AppStackScreenProps } from '../../navigation/types';
 import { useGameStore } from '../../store/gameStore';
@@ -60,9 +61,11 @@ export function WattenGameScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const table = useGameStore((state) => state.currentTable);
   const players = useGameStore((state) => state.players);
+  const rounds = useGameStore((state) => state.rounds);
   const startWattenPartie = useGameStore((state) => state.startWattenPartie);
   const addWattenHand = useGameStore((state) => state.addWattenHand);
   const undoWattenHand = useGameStore((state) => state.undoWattenHand);
+  const deleteWattenHand = useGameStore((state) => state.deleteWattenHand);
   const bookWattenPartie = useGameStore((state) => state.bookWattenPartie);
   const discardWattenPartie = useGameStore(
     (state) => state.discardWattenPartie,
@@ -75,6 +78,7 @@ export function WattenGameScreen({ navigation }: Props) {
   const [needTeam, setNeedTeam] = useState(false);
   const [more, setMore] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const settings = table?.settings.watten;
   const watten = table?.watten ?? NO_PARTIEN;
@@ -154,6 +158,77 @@ export function WattenGameScreen({ navigation }: Props) {
     ]);
   }, [discardWattenPartie, finish, leave]);
 
+  const deleteHand = useCallback(
+    (handId: string, label: string) =>
+      appAlert('Spiel löschen?', `${label} zählt danach nicht mehr.`, [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: 'Löschen',
+          style: 'destructive',
+          onPress: () => {
+            if (deleteWattenHand(handId)) void Haptics.selectionAsync();
+          },
+        },
+      ]),
+    [deleteWattenHand],
+  );
+  const openFromMenu = useCallback((open: () => void) => {
+    setMenuOpen(false);
+    open();
+  }, []);
+  const sheets = (
+    <>
+      {/* Mounted only while open, like the statistics pickers. */}
+      {menuOpen ? (
+        <InteractionSheet visible onClose={() => setMenuOpen(false)}>
+          <View style={styles.menu}>
+            {current
+              ? [
+                  { value: true, label: 'Jedes Team trägt selbst ein' },
+                  { value: false, label: 'Einer trägt für beide ein' },
+                ].map((option) => (
+                  <MenuRow
+                    key={option.label}
+                    label={option.label}
+                    checked={mirrored === option.value}
+                    onPress={() => {
+                      setMirrored(option.value);
+                      setSelected(null);
+                      setNeedTeam(false);
+                      setMenuOpen(false);
+                    }}
+                  />
+                ))
+              : null}
+            {current ? <View style={styles.menuSeparator} /> : null}
+            <MenuRow
+              label="Spielverlauf"
+              onPress={() => openFromMenu(() => setHistoryOpen(true))}
+            />
+            <MenuRow
+              label="Regeln & Tarife"
+              onPress={() =>
+                openFromMenu(() => navigation.navigate('EditTable'))
+              }
+            />
+            <View style={styles.menuSeparator} />
+            <MenuRow label="Zur Tischübersicht" onPress={() => void leave()} />
+            <MenuRow label="Abend beenden" onPress={endEvening} />
+          </View>
+        </InteractionSheet>
+      ) : null}
+      {historyOpen ? (
+        <WattenHistory
+          watten={watten}
+          rounds={rounds}
+          pairLabel={pairLabel}
+          onDeleteHand={deleteHand}
+          onClose={() => setHistoryOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+
   if (!table || table.mode !== WATTEN_TABLE_MODE || !settings) {
     return (
       <View style={[styles.screen, styles.empty, { paddingTop: insets.top }]}>
@@ -192,6 +267,22 @@ export function WattenGameScreen({ navigation }: Props) {
       );
   };
 
+  const menuButton = (
+    <Pressable
+      testID="watten-menu"
+      accessibilityRole="button"
+      accessibilityLabel="Menü"
+      hitSlop={authSpacing.sm}
+      onPress={() => setMenuOpen(true)}
+      style={({ pressed }) => [
+        styles.menuButton,
+        pressed && authInteraction.pressed,
+      ]}
+    >
+      <AppIcon icon={Ellipsis} size="sm" color={authColors.textMuted} />
+    </Pressable>
+  );
+
   const nextNumber = (watten.partien.at(-1)?.number ?? 0) + 1;
   if (!current) {
     return (
@@ -208,6 +299,10 @@ export function WattenGameScreen({ navigation }: Props) {
           onLeave={() => void leave()}
           onEndEvening={endEvening}
         />
+        <View style={[styles.pickerMenu, { top: insets.top }]}>
+          {menuButton}
+        </View>
+        {sheets}
       </View>
     );
   }
@@ -249,21 +344,6 @@ export function WattenGameScreen({ navigation }: Props) {
             }
       }
     />
-  );
-  const menuButton = (
-    <Pressable
-      testID="watten-menu"
-      accessibilityRole="button"
-      accessibilityLabel="Menü"
-      hitSlop={authSpacing.sm}
-      onPress={() => setMenuOpen(true)}
-      style={({ pressed }) => [
-        styles.menuButton,
-        pressed && authInteraction.pressed,
-      ]}
-    >
-      <AppIcon icon={Ellipsis} size="sm" color={authColors.textMuted} />
-    </Pressable>
   );
 
   return (
@@ -410,32 +490,7 @@ export function WattenGameScreen({ navigation }: Props) {
           onUndo={() => undo()}
         />
       ) : null}
-      {/* Mounted only while open, like the statistics pickers. */}
-      {menuOpen ? (
-        <InteractionSheet visible onClose={() => setMenuOpen(false)}>
-          <View style={styles.menu}>
-            {[
-              { value: true, label: 'Jedes Team trägt selbst ein' },
-              { value: false, label: 'Einer trägt für beide ein' },
-            ].map((option) => (
-              <MenuRow
-                key={option.label}
-                label={option.label}
-                checked={mirrored === option.value}
-                onPress={() => {
-                  setMirrored(option.value);
-                  setSelected(null);
-                  setNeedTeam(false);
-                  setMenuOpen(false);
-                }}
-              />
-            ))}
-            <View style={styles.menuSeparator} />
-            <MenuRow label="Zur Tischübersicht" onPress={() => void leave()} />
-            <MenuRow label="Abend beenden" onPress={endEvening} />
-          </View>
-        </InteractionSheet>
-      ) : null}
+      {sheets}
     </View>
   );
 }
@@ -495,6 +550,11 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pickerMenu: {
+    position: 'absolute',
+    right: authSpacing.md,
+    paddingTop: authSpacing.md,
   },
   menuButton: {
     width: authControlSizes.counter,

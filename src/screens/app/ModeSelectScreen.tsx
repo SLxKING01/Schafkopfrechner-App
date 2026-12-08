@@ -16,6 +16,7 @@ import { AppLogo } from '../../components/ui/AppLogo';
 import { AppText } from '../../components/ui/AppText';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import type { AppStackScreenProps } from '../../navigation/types';
+import { useGameStore } from '../../store/gameStore';
 import {
   authColors as c,
   authControlSizes,
@@ -26,6 +27,8 @@ import {
   authTextStyles,
   authTypography,
 } from '../../theme';
+import type { GameTable } from '../../types/game';
+import { isWattenTable } from '../../utils/tableMode';
 
 const OBER: FanCard[] = [
   { suit: 'schellen', rank: 'O' },
@@ -82,12 +85,78 @@ function ComingSoonCard({
   );
 }
 
-/** Start screen: choose between Schafkopf and the modes that follow later. */
+/** A running Watten table on this device, open or parked. */
+function hasRunningWattenTable(state: {
+  currentTable: GameTable | null;
+  activeGame: boolean;
+  archivedGameDays: { table: GameTable }[];
+}) {
+  return (
+    (state.activeGame &&
+      !!state.currentTable &&
+      isWattenTable(state.currentTable)) ||
+    state.archivedGameDays.some(
+      ({ table }) => table.isActive && isWattenTable(table),
+    )
+  );
+}
+
+function ModeCard({
+  title,
+  caption,
+  hint,
+  onPress,
+  children,
+}: {
+  title: string;
+  caption: string;
+  hint: string;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.card,
+        s.cardActive,
+        pressed && s.pressed,
+        pressed && !reduceMotion && s.pressedScale,
+      ]}
+    >
+      {children}
+      <View style={s.footer}>
+        <View style={s.copy}>
+          <AppText style={s.activeTitle}>{title}</AppText>
+          <AppText style={s.activeCaption}>{caption}</AppText>
+        </View>
+        <LinearGradient
+          colors={[c.goldHighlight, c.gold, GOLD_DEEP]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={s.go}
+        >
+          <AppIcon
+            icon={ChevronRight}
+            size="lg"
+            weight="strong"
+            color={c.onGold}
+          />
+        </LinearGradient>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Start screen: choose between Schafkopf, Watten and the modes that follow later. */
 export function ModeSelectScreen({
   navigation,
 }: AppStackScreenProps<'ModeSelect'>) {
   const { displayName, profile } = useOwnProfile();
-  const reduceMotion = useReducedMotion();
   return (
     <AuthBackground withEdgeBorder={false} backgroundPattern={<Backdrop />}>
       <ScrollView
@@ -131,19 +200,13 @@ export function ModeSelectScreen({
         </View>
 
         <View style={s.modes}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Schafkopfen"
-            accessibilityHint="Öffnet das Schafkopf-Menü"
+          <ModeCard
+            title="Schafkopfen"
+            caption="Sauspiel, Solo, Wenz und Ramsch"
+            hint="Öffnet das Schafkopf-Menü"
             onPress={() =>
               navigation.navigate('AppTabs', { screen: 'Dashboard' })
             }
-            style={({ pressed }) => [
-              s.card,
-              s.cardActive,
-              pressed && s.pressed,
-              pressed && !reduceMotion && s.pressedScale,
-            ]}
           >
             <View style={s.oberFan}>
               <PlayingCardFan
@@ -152,41 +215,25 @@ export function ModeSelectScreen({
                 accessibilityLabel="Die vier Ober"
               />
             </View>
-            <View style={s.footer}>
-              <View style={s.copy}>
-                <AppText style={s.activeTitle}>Schafkopfen</AppText>
-                <AppText style={s.activeCaption}>
-                  Sauspiel, Solo, Wenz und Ramsch
-                </AppText>
-              </View>
-              <LinearGradient
-                colors={[c.goldHighlight, c.gold, GOLD_DEEP]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={s.go}
-              >
-                <AppIcon
-                  icon={ChevronRight}
-                  size="lg"
-                  weight="strong"
-                  color={c.onGold}
-                />
-              </LinearGradient>
-            </View>
-          </Pressable>
-
-          <ComingSoonCard
+          </ModeCard>
+          <ModeCard
             title="Watten"
             caption="Zwei gegen zwei"
-            art={
+            hint="Öffnet einen laufenden Watten-Tisch oder legt einen neuen an"
+            onPress={() =>
+              hasRunningWattenTable(useGameStore.getState())
+                ? navigation.navigate('AppTabs', { screen: 'GameLobby' })
+                : navigation.navigate('CreateTable', { mode: 'watten' })
+            }
+          >
+            <View style={s.wattenFan}>
               <PlayingCardFan
-                size="sm"
                 cards={WATTEN}
                 angles={[-16, 0, 16]}
                 accessibilityLabel="Eichel-Sieben, Schellen-Sieben und Herz-König"
               />
-            }
-          />
+            </View>
+          </ModeCard>
           <ComingSoonCard
             title="Turniermodus"
             caption="Mehrere Tische, eine Wertung"
@@ -270,6 +317,7 @@ const s = StyleSheet.create({
   pressed: { opacity: 0.88 },
   pressedScale: { transform: [{ scale: 0.985 }] },
   oberFan: { marginLeft: 50, marginTop: 2 },
+  wattenFan: { marginLeft: 70, marginTop: 2 },
   footer: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
   copy: { flex: 1, minWidth: 0, gap: space.xs },
   activeTitle: { ...authTextStyles.title },

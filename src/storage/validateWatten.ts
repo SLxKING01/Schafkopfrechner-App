@@ -1,9 +1,10 @@
 /**
- * Checks for the Watten fields of a stored table (concept section 3.4).
+ * Checks for the Watten fields of a stored table (concept section 3.4),
+ * used by validateGameState.
  *
- * Watten tables are still hidden by the forward protection (utils/tableMode),
- * so validateGameState passes them on unchecked. These checks are used once
- * the Watten mode is switched on.
+ * The rules of a table may change during the evening, so a booked Partie is
+ * checked against the rules stored with its round, not the table's current
+ * ones.
  */
 import type {
   GameRound,
@@ -80,7 +81,6 @@ function teams(value: unknown, roster: Set<string>): boolean {
 function partie(
   value: unknown,
   roster: Set<string>,
-  settings: WattenSettings,
   handIds: Set<string>,
 ): value is WattenPartie {
   if (
@@ -110,27 +110,29 @@ function partie(
       return false;
     handIds.add(hand.id);
   }
-  // No hand may follow the one that decided the Partie.
-  const counted = (value as WattenPartie).hands.filter(
-    (hand) => hand.deletedAt === undefined,
+  return true;
+}
+
+/** No counted hand may follow the one that decided the Partie. */
+function endsWithDecision(
+  entry: WattenPartie,
+  settings: Pick<WattenSettings, 'targetPoints'>,
+) {
+  const counted = entry.hands.filter((hand) => hand.deletedAt === undefined);
+  return (
+    partieWinner(entry, settings) !== null &&
+    partieWinner({ hands: counted.slice(0, -1) }, settings) === null
   );
-  const decided = partieWinner(value as WattenPartie, settings) !== null;
-  if (decided) {
-    const before = { hands: counted.slice(0, -1) };
-    if (partieWinner(before, settings) !== null) return false;
-  }
-  // A finished Partie was decided; only a running or discarded one may not be.
-  return value.finishedAt === undefined || decided;
 }
 
 /**
  * The Watten state of a table: pairings from its players, unique hand ids,
- * Partien numbered in order, finished ones decided and booked once.
+ * Partien numbered in order, finished ones booked once. Whether a finished
+ * Partie was decided is checked with its round (isValidWattenRound).
  */
 export function isValidWattenState(
   value: unknown,
   playerIds: string[],
-  settings: WattenSettings,
 ): value is WattenState {
   if (!record(value) || !Array.isArray(value.partien)) return false;
   const roster = new Set(playerIds);
@@ -138,7 +140,7 @@ export function isValidWattenState(
   const all = [...value.partien, ...(value.current ? [value.current] : [])];
   if (value.current !== undefined && !record(value.current)) return false;
   if (
-    !all.every((entry) => partie(entry, roster, settings, handIds)) ||
+    !all.every((entry) => partie(entry, roster, handIds)) ||
     new Set(all.map((entry) => (entry as WattenPartie).id)).size !== all.length
   )
     return false;
@@ -174,7 +176,7 @@ export function isValidWattenRound(
   if (!entry || entry.roundId !== round.id || !isValidWattenSettings(snapshot))
     return false;
   const outcome = partieOutcome(entry, snapshot);
-  if (!outcome) return false;
+  if (!outcome || !endsWithDecision(entry, snapshot)) return false;
   const winners = entry.teams[outcome.winner];
   const losers = entry.teams[otherTeam(outcome.winner)];
   const same = (a: string[] | undefined, b: string[]) =>
