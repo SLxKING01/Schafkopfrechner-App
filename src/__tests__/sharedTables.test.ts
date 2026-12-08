@@ -985,7 +985,7 @@ it('does not warn about rounds that were known on opening or created by the same
 
 it('neither lists nor opens a shared table of a newer mode', async () => {
   await publishSharedTable();
-  remote.payload.currentTable.mode = 'watten';
+  remote.payload.currentTable.mode = 'doppelkopf';
   mockRpc.mockClear();
   actor('phone-b');
   clearTable();

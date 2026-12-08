@@ -2,7 +2,10 @@ import { act } from 'react';
 
 import { createDefaultTableSettings } from '../constants/tableSettings';
 import { WattenGameScreen } from '../screens/app/WattenGameScreen';
+import { useSharedConnection } from '../services/shared/sharedTables';
+import { useWattenSolo } from '../services/watten/wattenActions';
 import { validGameSnapshot } from '../storage/validateGameState';
+import { useAuthStore } from '../store/authStore';
 import { useGameStore } from '../store/gameStore';
 import { useWattenTipsStore } from '../store/wattenTipsStore';
 import type { Player } from '../types/game';
@@ -217,6 +220,9 @@ const byId = (root: Node, testID: string) =>
   root.findAll(
     (n) => n.props.testID === testID && typeof n.props.onPress === 'function',
   )[0];
+function within(root: Node, testID: string) {
+  return root.findAll((n) => n.props.testID === testID)[0];
+}
 const press = async (node: Node | undefined) => {
   if (!node) throw new Error('Element fehlt');
   await act(async () => (node.props.onPress as () => void)());
@@ -330,6 +336,90 @@ describe('Doppeltipp', () => {
     now += 350;
     await press(column());
     expect(wattenScore(store().currentTable!.watten!.current!)).toEqual([0, 2]);
+    view.unmount();
+  });
+});
+
+describe('Gemeinsamer Watten-Tisch in der Zählansicht', () => {
+  const shared = (role: 'read' | 'write') => ({
+    userId: 'me',
+    ownerId: 'owner',
+    role,
+    version: 1,
+    baseline: '',
+    updatedAt: '2026-12-08T18:00:00.000Z',
+  });
+  beforeEach(() => {
+    store().createTable('Watten', four, wattenSettings());
+    store().startWattenPartie([
+      ['anna', 'bernd'],
+      ['carlo', 'dora'],
+    ]);
+    useAuthStore.setState({ user: { id: 'me' } as never });
+    useWattenTipsStore.setState({ hydrated: true, doubleTapExplained: true });
+    useSharedConnection.setState({ offline: false });
+    useWattenSolo.setState({ tableId: null });
+  });
+  afterEach(() => useAuthStore.setState({ user: null }));
+
+  async function renderScreen() {
+    let view!: { root: Node; unmount: () => void };
+    await act(async () => {
+      view = renderer.create(
+        <WattenGameScreen
+          navigation={{ navigate } as never}
+          route={{ key: 'w', name: 'WattenGame' } as never}
+        />,
+      );
+    });
+    return view;
+  }
+  const texts = (root: Node) =>
+    root
+      .findAll((n) => typeof n.props.children === 'string')
+      .map((n) => n.props.children as string);
+  const setShared = (role: 'read' | 'write') =>
+    useGameStore.setState({
+      currentTable: { ...store().currentTable!, shared: shared(role) },
+    });
+
+  it('shows readers the table without counting', async () => {
+    setShared('read');
+    const view = await renderScreen();
+    expect(texts(view.root)).toContain(
+      'Nur lesen: An diesem Tisch trägt ein anderes Handy ein.',
+    );
+    expect(
+      view.root
+        .findAll((n) => n.props.testID === 'watten-key-3')
+        .every((n) => n.props.disabled !== false),
+    ).toBe(true);
+    // Only the owner ends the evening.
+    await press(byId(view.root, 'watten-menu'));
+    expect(byLabel(view.root, 'Abend beenden')).toBeUndefined();
+    view.unmount();
+  });
+
+  it('locks counting offline and lets one phone go on alone', async () => {
+    setShared('write');
+    useSharedConnection.setState({ offline: true });
+    const view = await renderScreen();
+    expect(texts(view.root)).toContain(
+      'Keine Verbindung. Am gemeinsamen Tisch kann nur mit Internet eingetragen werden.',
+    );
+    await press(byId(view.root, 'watten-notice-action'));
+    const [title, , buttons] = mockAlert.mock.calls[0];
+    expect(title).toBe('Auf diesem Handy weiterzählen?');
+    const go = (buttons as { text: string; onPress?: () => void }[]).find(
+      (b) => b.text === 'Weiterzählen',
+    )!;
+    await act(async () => go.onPress!());
+    expect(useWattenSolo.getState().tableId).toBe(store().currentTable!.id);
+    expect(
+      texts(view.root).some((t) => t.startsWith('Ohne Internet: Nur dieses')),
+    ).toBe(true);
+    await press(byId(within(view.root, 'watten-end-1'), 'watten-key-3'));
+    expect(wattenScore(store().currentTable!.watten!.current!)).toEqual([0, 3]);
     view.unmount();
   });
 });

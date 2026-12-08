@@ -393,7 +393,7 @@ export function roundHistoryActor(): import('../types/game').RoundHistoryActor {
   };
 }
 
-type WattenChange =
+export type WattenChange =
   | { kind: 'start'; teams: [WattenPair, WattenPair] }
   | { kind: 'hand'; team: WattenTeam; points: number }
   | { kind: 'undo'; team?: WattenTeam }
@@ -403,11 +403,13 @@ type WattenChange =
 
 /**
  * The store patch for one Watten action, or null when it does not apply.
- * Shared tables come with package 5; until then only local tables count.
+ * A shared table is only changed on purpose (options.shared): online through
+ * the versioned server save, offline only on the one phone that counts alone.
  */
 export function planWattenChange(
   state: Pick<GameStore, 'currentTable' | 'activeGame' | 'players' | 'rounds'>,
   change: WattenChange,
+  options: { shared?: boolean } = {},
 ): Partial<GameStore> | null {
   const table = state.currentTable;
   const settings = table?.settings.watten;
@@ -416,7 +418,7 @@ export function planWattenChange(
     table.mode !== WATTEN_TABLE_MODE ||
     !table.isActive ||
     !state.activeGame ||
-    table.shared ||
+    (table.shared && !options.shared) ||
     !isValidWattenSettings(settings)
   )
     return null;
@@ -677,9 +679,13 @@ function recalculateGameState(
   return { balances, settlements };
 }
 
-function applyWattenChange(change: WattenChange) {
+/** Apply a Watten action to the open table on this device only. */
+export function applyWattenChange(
+  change: WattenChange,
+  options: { shared?: boolean } = {},
+) {
   if (!hasTablePermission(false)) return false;
-  const patch = planWattenChange(useGameStore.getState(), change);
+  const patch = planWattenChange(useGameStore.getState(), change, options);
   if (!patch) return false;
   useGameStore.setState(patch);
   return true;

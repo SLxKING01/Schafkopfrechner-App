@@ -296,8 +296,6 @@ export function CreateTableScreen({
       return;
     }
     navigation.replace(watten ? 'WattenGame' : 'ActiveGame');
-    // Shared Watten tables come later (Watten concept, package 5).
-    if (watten) return;
     const actor = user?.id;
     const tableId = useGameStore.getState().currentTable?.id;
     const seats = players.flatMap((player) =>

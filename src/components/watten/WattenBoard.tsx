@@ -374,6 +374,49 @@ export function WattenPartieEnd({
   );
 }
 
+/** A short notice at a shared table: read only, offline, counting alone. */
+export function WattenNotice({
+  text,
+  action,
+  secondary,
+}: {
+  text: string;
+  action?: { label: string; onPress: () => void };
+  secondary?: { label: string; onPress: () => void };
+}) {
+  return (
+    <View
+      testID="watten-notice"
+      accessibilityRole="alert"
+      style={styles.notice}
+    >
+      <AppText style={styles.noticeText}>{text}</AppText>
+      {action ? (
+        <Pressable
+          testID="watten-notice-action"
+          accessibilityRole="button"
+          accessibilityLabel={action.label}
+          onPress={action.onPress}
+          style={({ pressed }) => [
+            styles.primaryButton,
+            pressed && authInteraction.pressed,
+          ]}
+        >
+          <AppText style={styles.primaryText}>{action.label}</AppText>
+        </Pressable>
+      ) : null}
+      {secondary ? (
+        <WattenLink
+          testID="watten-notice-secondary"
+          label={secondary.label}
+          text={secondary.label}
+          onPress={secondary.onPress}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 /** Explains the double tap once, the first time a Partie is counted. */
 export function WattenDoubleTapTip({
   mirrored,
@@ -545,6 +588,21 @@ const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: authColors.tableBackground,
+  },
+  notice: {
+    maxWidth: 380,
+    gap: authSpacing.sm,
+    padding: authSpacing.md,
+    borderRadius: authRadius.md,
+    borderWidth: 1,
+    borderColor: authColors.borderGold,
+    backgroundColor: authColors.tableBackground,
+    alignItems: 'center',
+  },
+  noticeText: {
+    fontSize: authTypography.caption,
+    color: authColors.textSecondary,
+    textAlign: 'center',
   },
   tipBackdrop: {
     ...StyleSheet.absoluteFill,

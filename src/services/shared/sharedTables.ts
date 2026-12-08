@@ -5,7 +5,12 @@ import { supabase } from '../../lib/supabase';
 import { reliableStorage } from '../../storage/reliableStorage';
 import { validGameSnapshot } from '../../storage/validateGameState';
 import { useAuthStore } from '../../store/authStore';
-import { planRoundAddition, useGameStore } from '../../store/gameStore';
+import {
+  planRoundAddition,
+  planWattenChange,
+  useGameStore,
+  type WattenChange,
+} from '../../store/gameStore';
 import type {
   ArchivedGameDay,
   CreateRoundPayload,
@@ -21,7 +26,7 @@ import {
   saveTableBeforeSwitch,
 } from '../../utils/gameDayArchive';
 import {
-  isSchafkopfTable,
+  isSupportedTable,
   UNSUPPORTED_TABLE_MESSAGE,
 } from '../../utils/tableMode';
 import { fingerprint, syncGameState } from '../sync/syncGameState';
@@ -53,6 +58,8 @@ export type SharedTableSummary = Pick<
   name: string;
   active: boolean;
   players: Pick<Player, 'name' | 'isPaused'>[];
+  /** Set for Watten; Schafkopf tables have no mode. */
+  mode?: string;
 };
 type Conflict = { userId: string; tableId: string; remote: Remote };
 export const useSharedTableStatus = create<{
@@ -106,12 +113,11 @@ function userId() {
 }
 function assertSnapshot(snapshot: unknown): asserts snapshot is SharedSnapshot {
   // A table of a newer mode must never be opened, joined or written here.
-  // Shared Watten tables come later (Watten concept, package 5).
   const table = (snapshot as { currentTable?: unknown } | null)?.currentTable;
   if (
     table &&
     typeof table === 'object' &&
-    !isSchafkopfTable(table as { mode?: unknown })
+    !isSupportedTable(table as { mode?: unknown })
   )
     throw Object.assign(new Error(UNSUPPORTED_TABLE_MESSAGE), {
       code: 'UNSUPPORTED_MODE',
@@ -124,6 +130,13 @@ function assertSnapshot(snapshot: unknown): asserts snapshot is SharedSnapshot {
       'Der Tischstand ist ungültig. Lokale Daten bleiben erhalten.',
     );
 }
+/**
+ * Whether the last answer from the server came through. Watten uses it to
+ * lock counting at a shared table while offline (concept 4.1).
+ */
+export const useSharedConnection = create<{ offline: boolean }>(() => ({
+  offline: false,
+}));
 export const SHARED_TABLE_OFFLINE =
   'Keine Internetverbindung. Gemeinsame Tische brauchen Internet zum Speichern. Deine Eingaben bleiben auf dem Gerät erhalten – bitte erneut versuchen, sobald du wieder online bist.';
 
@@ -144,8 +157,12 @@ async function command(
   const { data, error } = response;
   // Without a server code the request never got an answer (offline, timeout):
   // say so in plain words instead of passing on the platform's fetch error.
-  if (error && (!error.code || error.code === '20'))
+  if (error && (!error.code || error.code === '20')) {
+    useSharedConnection.setState({ offline: true });
     throw Object.assign(new Error(SHARED_TABLE_OFFLINE), { code: 'NETWORK' });
+  }
+  if (useSharedConnection.getState().offline)
+    useSharedConnection.setState({ offline: false });
   if (error)
     throw Object.assign(new Error(error.message), { code: error.code });
   assertSnapshot(data?.payload);
@@ -461,7 +478,7 @@ async function discoverSharedTables() {
     if (useAuthStore.getState().user?.id !== actor) return;
     // Tables of a newer mode stay on the server untouched and are not listed.
     const rows = (data ?? []).filter((row) =>
-      isSchafkopfTable({ mode: row.mode ?? undefined }),
+      isSupportedTable({ mode: row.mode ?? undefined }),
     );
     const tables: SharedTableSummary[] = rows.map((row) => {
       if (typeof row.name !== 'string' || !Array.isArray(row.players))
@@ -471,6 +488,7 @@ async function discoverSharedTables() {
         version: row.version,
         ownerId: row.owner_id,
         name: row.name,
+        ...(typeof row.mode === 'string' ? { mode: row.mode } : {}),
         active: row.active === true && row.table_active === true,
         players: row.players.map((player) => {
           if (
@@ -731,6 +749,130 @@ export function saveSharedRound(
       { mayHaveCommitted },
     );
   });
+  const gate = task
+    .then(
+      () => {},
+      () => {},
+    )
+    .finally(() => {
+      if (running === gate) running = null;
+    });
+  running = gate;
+  return task;
+}
+
+export const WATTEN_PARTIE_GONE =
+  'Die Partie wurde gerade auf einem anderen Handy gewertet. Dein Spiel wurde nicht eingetragen.';
+export const WATTEN_PARTIE_STARTED =
+  'Auf einem anderen Handy wurde die nächste Partie schon begonnen.';
+
+/**
+ * One Watten action at a shared table, written at once with the version as
+ * compare value (concept 4.1). After a version conflict the new state is read
+ * and the action applied again, but only while it is still the same Partie.
+ * Serialized with background sync like saveSharedRound.
+ */
+export function saveSharedWattenChange(
+  tableId: string,
+  change: WattenChange,
+  expectedPartieId?: string,
+): Promise<void> {
+  const previous = running;
+  const actor = useAuthStore.getState().user?.id;
+  const task = (async () => {
+    if (previous) await previous;
+    const assertContext = () => {
+      if (!actor || !isCurrent(tableId, actor) || !isPresent(tableId, actor))
+        throw new Error('Konto oder Tisch hat sich geändert.');
+    };
+    if (!actor) throw new Error('Bitte zuerst anmelden.');
+    assertContext();
+    await synchronize(tableId);
+    assertContext();
+    if (useSharedTableStatus.getState().conflict?.tableId === tableId)
+      throw new Error('Bitte zuerst den Tischkonflikt klären.');
+    const localKey = fingerprint(sharedSnapshot(tableId));
+    if (localKey !== localTable(tableId)?.shared?.baseline)
+      throw new Error(
+        'Ausstehende Tischänderungen konnten nicht übertragen werden. Bitte erneut versuchen.',
+      );
+    const take = (remote: Remote) => {
+      if (fingerprint(sharedSnapshot(tableId)) === localKey)
+        apply(remote, actor);
+    };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const remote = await command('read', { p_table_id: tableId });
+      assertContext();
+      if (remote.ownerId !== actor && remote.role !== 'write')
+        throw new Error('Du hast nur Leserechte.');
+      const watten = remote.payload.currentTable.watten;
+      const open = watten?.current;
+      if (change.kind === 'start' && open) {
+        take(remote);
+        throw new Error(WATTEN_PARTIE_STARTED);
+      }
+      if (
+        change.kind !== 'start' &&
+        expectedPartieId !== undefined &&
+        open?.id !== expectedPartieId
+      ) {
+        take(remote);
+        // Booking an already booked Partie is no failure: it is done.
+        if (
+          change.kind === 'book' &&
+          watten?.partien.some((p) => p.id === expectedPartieId && p.roundId)
+        )
+          return;
+        throw new Error(WATTEN_PARTIE_GONE);
+      }
+      const patch = planWattenChange(
+        {
+          currentTable: remote.payload.currentTable,
+          activeGame: remote.payload.activeGame,
+          players: remote.payload.players,
+          rounds: remote.payload.rounds,
+        },
+        change,
+        { shared: true },
+      );
+      if (!patch?.currentTable) {
+        take(remote);
+        throw new Error(
+          'Das Spiel passt nicht mehr zum aktuellen Stand und wurde nicht eingetragen.',
+        );
+      }
+      const candidate: SharedSnapshot = {
+        ...remote.payload,
+        currentTable: patch.currentTable,
+        ...(patch.rounds
+          ? {
+              rounds: patch.rounds,
+              balances: patch.balances!,
+              settlements: patch.settlements!,
+            }
+          : {}),
+      };
+      assertSnapshot(candidate);
+      try {
+        const saved = await command('save', {
+          p_table_id: tableId,
+          p_version: remote.version,
+          p_payload: candidate,
+        });
+        assertContext();
+        take(saved);
+        return;
+      } catch (error) {
+        if (
+          !['PT409', '40001'].includes((error as { code?: string }).code ?? '')
+        )
+          throw error;
+      }
+    }
+    throw new Error(
+      'Der Tisch wird gerade auf einem anderen Handy geändert. Bitte noch einmal tippen.',
+    );
+  })();
   const gate = task
     .then(
       () => {},

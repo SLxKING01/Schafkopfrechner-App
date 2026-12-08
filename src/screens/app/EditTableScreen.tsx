@@ -26,7 +26,6 @@ import { authTypography } from '../../theme/typography';
 import type { TableSettings } from '../../types/game';
 import { getStockBalanceCents } from '../../utils/accounting';
 import { tableAccess } from '../../utils/tableAccess';
-import { isWattenTable } from '../../utils/tableMode';
 
 type EditTableScreenProps = AppStackScreenProps<'EditTable'>;
 
@@ -51,8 +50,7 @@ export function EditTableScreen({ navigation }: EditTableScreenProps) {
     [navigation],
   );
   const { canManage } = tableAccess(currentTable, actorId);
-  // Shared Watten tables come later (Watten concept, package 5).
-  const canShare = !!currentTable && !isWattenTable(currentTable);
+  const canShare = !!currentTable;
   const updateCurrentTableSettings = useGameStore(
     (state) => state.updateCurrentTableSettings,
   );

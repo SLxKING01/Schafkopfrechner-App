@@ -388,11 +388,12 @@ export function GameLobbyScreen() {
     const automaticTables: TablePreview[] = remoteTables.map((remote) => ({
       id: remote.id,
       name: remote.name,
-      detail: `Gemeinsamer Tisch · ${playerNames(remote.players)}`,
+      detail: `${isWattenTable(remote) ? 'Watten · ' : ''}Gemeinsamer Tisch · ${playerNames(remote.players)}`,
       status: remote.active ? 'running' : 'done',
       statusLabel: remote.active ? 'Läuft' : undefined,
       suit: suitFor(remote.id),
       isCurrent: remote.id === currentTable?.id,
+      watten: isWattenTable(remote),
     }));
     // Prefer the archived snapshot for a completed table, without duplicating it.
     return createUniqueTables(
@@ -498,8 +499,7 @@ export function GameLobbyScreen() {
       if (remote) {
         void openSharedTable(table.id)
           .then(() => {
-            if (useGameStore.getState().activeGame)
-              navigation.navigate('ActiveGame');
+            if (useGameStore.getState().activeGame) navigation.navigate(game);
             else navigation.navigate('Settlement', { tableId: table.id });
           })
           .catch((reason: Error) =>
