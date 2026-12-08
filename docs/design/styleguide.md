@@ -1,6 +1,6 @@
 # Styleguide
 
-Stand: 18.11.2026. Quelle der Wahrheit ist der Code in `src/theme/`. Dieses Dokument beschreibt ihn; weicht es ab, gilt der Code.
+Stand: 08.12.2026. Quelle der Wahrheit ist der Code in `src/theme/`. Dieses Dokument beschreibt ihn; weicht es ab, gilt der Code.
 
 ## Grundsätze
 
@@ -19,6 +19,41 @@ Stand: 18.11.2026. Quelle der Wahrheit ist der Code in `src/theme/`. Dieses Doku
    Einzige Ausnahmen: das Wasserzeichen (96) und das Mini-Farb-Label (8) in `GameLobbyScreen.tsx`.
 
 Farben und Abstände werden nicht vom Test erzwungen, gelten aber genauso. `node scripts/audit-design-system.cjs` zählt verbleibende Hex-Werte, feste Rundungen, Schatten und Abstände außerhalb der Skala.
+
+## Gestaltungsregeln
+
+Die App wird am Wirtshaustisch benutzt: mit einer Hand, nebenbei, oft spät am Abend. Neue und überarbeitete Screens werden gegen diese Regeln geprüft (nach den „Laws of UX“).
+
+| Regel                           | Was sie für uns heißt                                                                                                  |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Nähe** (Law of Proximity)     | Ein Hinweis steht direkt bei dem, was er erklärt. Ein Sperrgrund steht am gesperrten Button, nicht am Seitenanfang.    |
+| **Gemeinsame Fläche**           | Was zusammengehört, liegt in derselben Karte oder Leiste. Was sich gegenseitig beeinflusst, steht nebeneinander.       |
+| **Hilfe am Ort der Handlung**   | Niemand liest Anleitungen. Hilfe erscheint dort, wo gehandelt wird, und nur so lange, wie sie gebraucht wird.          |
+| **Wenig Last** (Cognitive Load) | Jeder Text und jedes Element muss etwas bringen. Hinweise ohne Aussage (z. B. „ausgeglichen“ bei 0 Spielen) entfallen. |
+| **Ende zählt** (Peak-End Rule)  | Die Abrechnung ist das Ende des Abends und muss klar, freundlich und fehlerfrei sein.                                  |
+| **Eine Hauptaktion**            | Gold nur für die eine Hauptaktion eines Screens. Alles andere ist Rahmen-Button oder Textlink.                         |
+| **Gute Voreinstellungen**       | Die meisten lassen Voreinstellungen stehen. Sie müssen zum üblichen Stammtisch passen (z. B. Wenz an, Varianten aus).  |
+| **App trägt die Komplexität**   | Tarife, Stock, Leger und Faktoren rechnet die App. Der Spieler gibt nur ein, was am Tisch passiert ist.                |
+| **Große Ziele, kurze Wege**     | Tippflächen mindestens `authControlSizes.touch`. Häufige Aktionen im Daumenbereich, häufigste Option zuerst.           |
+| **Sofortige Antwort**           | Eine eingetragene Runde erscheint sofort; der Abgleich läuft im Hintergrund.                                           |
+
+### Festgelegte Muster
+
+- **Hinweise zur Spielerliste** (Lobby) stehen unten in der Listenkarte (`dragTableEnd`), nicht frei darüber oder darunter.
+- **Erster Schritt:** Ein Tisch mit vier aktiven Spielern und ohne Runde zeigt in der Liste „Erstes Spiel eintragen: Tippe auf den Spieler, der angesagt hat.“ (gestrichelter Goldrahmen). Er und der Gesten-Hinweis verschwinden mit der ersten Runde.
+- **Turbo Ramsch** sitzt als Schalter in der unteren Leiste neben dem Gesamtfaktor, auf den er wirkt.
+- **Leere Listen** zeigen keine Spaltenköpfe und keine Bedienhinweise, nur den leeren Zustand (`EmptyGameState`).
+- **Gast-Dashboard:** Der Link „Anmelden“ steht direkt unter dem Satz, der dazu auffordert (`DashboardTotals` → `captionAction`).
+- **Abrechnung eines abgeschlossenen Tisches:**
+  - oben die Sieger-Zeile („Clara gewinnt · 2 Spiele · 4 Spieler · +1,30 €“, bei Gleichstand „… und … gewinnen“), entfällt ohne Gewinner;
+  - Hauptaktion ist „Abrechnung teilen“ (`GoldButton`), danach „Aktuellen Tisch öffnen“ bzw. „Neuen Tisch starten“ als Rahmen-Button, dann „Zur Tischübersicht“ als Textlink;
+  - sind alle Zahlungen bestätigt: grüner Block „Alles bezahlt · Der Abend ist abgeschlossen.“, die erledigten Zahlungen eingeklappt hinter „N Zahlungen erledigt“;
+  - Endstände bleiben eingeklappt.
+
+### Bewusst nicht so
+
+- **Regeln & Tarife** bleiben bei „Neuer Tisch“ ausgeklappt und direkt einstellbar, keine Zusammenfassung mit „Anpassen“.
+- **Die Startseite** (Modusauswahl) bleibt immer gleich: kein Hinweis auf laufende Tische und kein Einladungs-Badge.
 
 ## Farben (`authColors`, `src/theme/colors.ts`)
 
