@@ -298,6 +298,22 @@ describe('Zählansicht', () => {
     view.unmount();
   });
 
+  it('starts in the view chosen when the table was created', async () => {
+    seed(
+      wattenTable({
+        settings: {
+          ...wattenTable().settings,
+          watten: { ...createWattenSettings(), entry: 'single' },
+        },
+      }),
+    );
+    const view = await renderScreen();
+    await press(view.root, 'watten-pairing-0');
+    expect(within(view.root, 'watten-end-0')).toBeUndefined();
+    expect(within(view.root, 'watten-who-won')).toBeDefined();
+    view.unmount();
+  });
+
   it('asks to save or discard a half Partie when the evening ends', async () => {
     const view = await renderScreen();
     await press(view.root, 'watten-pairing-0');

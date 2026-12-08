@@ -58,7 +58,15 @@ export type WattenSettings = {
   schneider: TableSettingEntry;
   /** Winners came back from 0 against a gespannt pair. value = factor (4). */
   retourSchneider: TableSettingEntry;
+  /**
+   * Who enters the points: each pair at its own end ('teams', the default
+   * when missing) or one person for both ('single'). Only the starting view;
+   * the counting screen can still switch.
+   */
+  entry?: WattenEntryMode;
 };
+
+export type WattenEntryMode = 'teams' | 'single';
 
 export type WattenTeam = 0 | 1;
 export type WattenPair = [string, string];

@@ -1098,6 +1098,45 @@ it('starts a new table from a finished table as template', async () => {
   await act(async () => view!.unmount());
 });
 
+it('fixes the game to Watten and keeps who enters the points', async () => {
+  await act(async () => useGameStore.getState().finishGameDay());
+  const replace = jest.fn();
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(
+      <CreateTableScreen
+        navigation={{ navigate, replace, canGoBack: () => true } as never}
+        route={{ params: { mode: 'watten' } } as never}
+      />,
+    );
+  });
+  const pressable = (label: string) =>
+    view!.root
+      .findAllByProps({ accessibilityLabel: label })
+      .find(
+        (node: { props: { onPress?: unknown } }) =>
+          typeof node.props.onPress === 'function',
+      );
+  // No switching between Schafkopf and Watten here.
+  expect(pressable('Schafkopf')).toBeUndefined();
+  expect(pressable('Watten')).toBeUndefined();
+
+  for (const name of ['Anna', 'Bernd', 'Carlo']) {
+    const input = view!.root.findByProps({ accessibilityLabel: 'Spielername' });
+    await act(async () => input.props.onChangeText(name));
+    await act(async () =>
+      pressable('Spielplatz am Tisch hinzufügen')!.props.onPress(),
+    );
+  }
+  await act(async () => pressable('Einer für beide')!.props.onPress());
+  await act(async () => pressable('Tisch starten')!.props.onPress());
+  expect(replace).toHaveBeenCalledWith('WattenGame');
+  expect(useGameStore.getState().currentTable?.settings.watten?.entry).toBe(
+    'single',
+  );
+  await act(async () => view!.unmount());
+});
+
 it.each([false, true])(
   'applies Turbo Ramsch to saved amounts, with Leger=%s',
   async (withLeger) => {

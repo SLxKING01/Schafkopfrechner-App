@@ -52,7 +52,10 @@ export function isValidWattenSettings(value: unknown): value is WattenSettings {
     cents !== null &&
     cents > 0 &&
     factor(value.schneider) &&
-    factor(value.retourSchneider)
+    factor(value.retourSchneider) &&
+    (value.entry === undefined ||
+      value.entry === 'teams' ||
+      value.entry === 'single')
   );
 }
 

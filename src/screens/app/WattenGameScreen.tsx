@@ -90,7 +90,11 @@ export function WattenGameScreen({ navigation }: Props) {
   const finishGameDay = useGameStore((state) => state.finishGameDay);
   const persistGame = useGameStore((state) => state.persistGame);
 
-  const [mirrored, setMirrored] = useState(true);
+  // Starts as chosen when the table was created; the menu can switch.
+  const [mirrored, setMirrored] = useState(
+    () =>
+      useGameStore.getState().currentTable?.settings.watten?.entry !== 'single',
+  );
   const [selected, setSelected] = useState<WattenTeam | null>(null);
   const [needTeam, setNeedTeam] = useState(false);
   const [more, setMore] = useState(false);
