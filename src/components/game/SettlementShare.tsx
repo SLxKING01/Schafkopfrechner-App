@@ -1,4 +1,10 @@
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import {
+  type ComponentRef,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   Image,
   Modal,
@@ -43,6 +49,8 @@ type Props = {
   balances: PlayerBalance[];
   settlements: Settlement[];
   completedAt: string | null;
+  /** Draws the opening control; a full-width button by default. */
+  renderTrigger?: (open: () => void) => ReactNode;
 };
 
 export function SettlementShare(props: Props) {
@@ -51,6 +59,7 @@ export function SettlementShare(props: Props) {
     data: SettlementExport;
   } | null>(null);
   const [error, setError] = useState('');
+  // Functions such as renderTrigger drop out of the JSON.
   const source = JSON.stringify(props);
   if (props.table.isActive) return null;
   function open() {
@@ -76,7 +85,15 @@ export function SettlementShare(props: Props) {
   }
   return (
     <View style={styles.stack}>
-      <AppButton title="Abrechnung teilen" variant="secondary" onPress={open} />
+      {props.renderTrigger ? (
+        props.renderTrigger(open)
+      ) : (
+        <AppButton
+          title="Abrechnung teilen"
+          variant="secondary"
+          onPress={open}
+        />
+      )}
       {error ? <AppText accessibilityRole="alert">{error}</AppText> : null}
       {snapshot && snapshot.source !== source ? (
         <AppText accessibilityRole="alert">

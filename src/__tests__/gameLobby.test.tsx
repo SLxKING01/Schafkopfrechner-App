@@ -413,7 +413,7 @@ it('puts the saved payment plan first and expands end balances without rebuildin
       />,
     );
   });
-  expect(JSON.stringify(view.toJSON())).toContain('1 Zahlung zum Ausgleichen');
+  expect(JSON.stringify(view.toJSON())).not.toContain('Alles ausgeglichen');
   const disclosure = () =>
     view.root.findByProps({ accessibilityLabel: 'Endstände anzeigen' });
   expect(disclosure().props.accessibilityState.expanded).toBe(false);
@@ -423,7 +423,7 @@ it('puts the saved payment plan first and expands end balances without rebuildin
   await act(async () =>
     view.root.findByType(SettlementCard).props.onMarkPaid(),
   );
-  expect(JSON.stringify(view.toJSON())).toContain('Keine Zahlungen offen');
+  expect(JSON.stringify(view.toJSON())).toContain('Alles ausgeglichen');
   expect(useGameStore.getState().archivedGameDays[0].settlements).toEqual(
     saved.settlements.map((p) => ({ ...p, isPaid: true })),
   );

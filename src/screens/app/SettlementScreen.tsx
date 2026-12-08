@@ -1,5 +1,5 @@
-import { Handshake } from 'lucide-react-native';
-import { useState } from 'react';
+import { ChevronRight, Handshake, Share2 } from 'lucide-react-native';
+import { type ReactNode, useState } from 'react';
 import {
   Linking,
   Platform,
@@ -14,16 +14,18 @@ import { GoldButton } from '../../components/auth/GoldButton';
 import { EmptyGameState } from '../../components/game/EmptyGameState';
 import { InterimPaymentsPanel } from '../../components/game/InterimPaymentsPanel';
 import { RoundHistoryModal } from '../../components/game/RoundHistoryView';
-import { SettlementCard } from '../../components/game/SettlementCard';
+import {
+  SettlementCard,
+  type SettlementCardAction,
+} from '../../components/game/SettlementCard';
 import { SettlementShare } from '../../components/game/SettlementShare';
 import {
   Money,
-  StatAction,
   StatHeading,
   StatNote,
   StatPanel,
 } from '../../components/statistics/StatisticsPanels';
-import { AppButton } from '../../components/ui/AppButton';
+import { AppIcon } from '../../components/ui/AppIcon';
 import { AppText } from '../../components/ui/AppText';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { appAlert } from '../../lib/appAlert';
@@ -59,6 +61,7 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
   const [expandedTableId, setExpandedTableId] = useState<string | null>(null);
   const [historyVisible, setHistoryVisible] = useState(false);
   const [paypalErrorId, setPaypalErrorId] = useState<string>();
+  const [openPaymentId, setOpenPaymentId] = useState<string>();
   const currentTable = useGameStore((state) => state.currentTable);
   const actorId = useAuthStore((state) => state.user?.id);
   const currentPlayers = useGameStore((state) => state.players);
@@ -100,21 +103,6 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
         : null;
     return { payment, status, paypalURL };
   });
-  const openPayments = payments.filter(
-    ({ status }) => !status.confirmed,
-  ).length;
-  const paymentTotals = payments.reduce(
-    (totals, { payment, status }) => {
-      const key = status.confirmed
-        ? 'confirmed'
-        : status.reported
-          ? 'reported'
-          : 'open';
-      totals[key] += Math.round(payment.amount * 100);
-      return totals;
-    },
-    { open: 0, reported: 0, confirmed: 0 },
-  );
   const playerNameById = new Map(
     players.map((player) => [player.id, player.name]),
   );
@@ -167,6 +155,144 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
           'id',
         ).rounds.find((r) => r.id === route.params?.roundId)
       : undefined;
+  const autoDate = /^Tisch vom (\d{2}\.\d{2}\.\d{4})$/.exec(table.name)?.[1];
+  const me = actorId
+    ? players.find((player) => player.userId === actorId)
+    : undefined;
+  // "Du zahlst …" only when everyone joined with an account: otherwise one
+  // phone books for several people, and a list of equals reads better.
+  const personal = shared && !!me && players.every((player) => !!player.userId);
+  const isMine = (payment: (typeof payments)[number]['payment']) =>
+    !!me && (payment.fromPlayerId === me.id || payment.toPlayerId === me.id);
+  const openList = payments.filter(({ status }) => !status.confirmed);
+  const doneList = payments.filter(({ status }) => status.confirmed);
+  const mine = personal
+    ? openList.filter(({ payment }) => isMine(payment))
+    : [];
+  const others = personal
+    ? openList.filter(({ payment }) => !isMine(payment))
+    : openList;
+
+  function renderPayment(
+    { payment: settlement, status, paypalURL }: (typeof payments)[number],
+    tone: 'default' | 'mine' | 'other',
+  ) {
+    if (!table) return null;
+    const from = getPlayerName(settlement.fromPlayerId);
+    const to = getPlayerName(settlement.toPlayerId);
+    const loaded = !!journal.events;
+    const actions: SettlementCardAction[] = [];
+    if (shared && loaded) {
+      if (paypalURL)
+        actions.push({
+          label: 'Mit PayPal',
+          primary: true,
+          onPress: async () => {
+            setPaypalErrorId(undefined);
+            try {
+              if (Platform.OS === 'web') window.location.assign(paypalURL);
+              else await Linking.openURL(paypalURL);
+            } catch {
+              setPaypalErrorId(settlement.id);
+            }
+          },
+        });
+      for (const action of allowedPaymentActions(
+        settlement,
+        status,
+        players,
+        table,
+        actorId,
+      ))
+        actions.push({
+          label: paymentActionLabels[action],
+          disabled: journal.busy,
+          onPress: () => {
+            void journal
+              .record(settlement.id, action)
+              .catch(() =>
+                appAlert(
+                  'Zahlung nicht aktualisiert',
+                  'Der aktuelle Stand wird neu geladen.',
+                ),
+              );
+          },
+        });
+    }
+    // Someone else's payment, or one already settled, keeps its buttons
+    // behind a tap.
+    const tucked = (personal && tone !== 'mine') || status.confirmed;
+    const history = status.history.map((event) => (
+      <AppText key={event.id} style={styles.history}>
+        {event.actor_name}
+        {event.delegated ? ` für ${event.player_name}` : ''}
+        {' · '}
+        {
+          {
+            report: 'Zahlung gemeldet',
+            confirm: 'Eingang bestätigt',
+            undo_report: 'Meldung zurückgenommen',
+            undo_confirm: 'Bestätigung zurückgenommen',
+          }[event.action]
+        }
+        {' · '}
+        {new Date(event.occurred_at).toLocaleString('de-DE')}
+      </AppText>
+    ));
+    const expandable =
+      shared && (history.length > 0 || (tucked && actions.length > 0));
+    const expanded = openPaymentId === settlement.id;
+    const meFrom = !!me && settlement.fromPlayerId === me.id;
+    return (
+      <SettlementCard
+        key={settlement.id}
+        amount={formatAmount(settlement.amount)}
+        from={from}
+        to={to}
+        title={
+          tone === 'mine'
+            ? meFrom
+              ? `Du zahlst ${to}`
+              : `${from} zahlt dir`
+            : undefined
+        }
+        tone={tone}
+        isPaid={status.confirmed}
+        tag={
+          !shared || status.confirmed
+            ? undefined
+            : !loaded && !settlement.isPaid
+              ? 'Status wird geprüft'
+              : status.reported
+                ? `Gemeldet · wartet auf ${me && settlement.toPlayerId === me.id ? 'dich' : to}`
+                : undefined
+        }
+        actions={!tucked || expanded ? actions : []}
+        details={history.length > 0 ? history : undefined}
+        expanded={expanded}
+        onToggle={
+          expandable
+            ? () => setOpenPaymentId(expanded ? undefined : settlement.id)
+            : undefined
+        }
+        onMarkPaid={
+          !shared &&
+          tableAccess(table, actorId).canManage &&
+          !isCarriedPayment(table, settlement.id)
+            ? () =>
+                markSettlementPaid(settlement.id, !settlement.isPaid, table.id)
+            : undefined
+        }
+      >
+        {paypalErrorId === settlement.id ? (
+          <AppText accessibilityRole="alert" style={styles.subtitle}>
+            PayPal konnte nicht geöffnet werden. Bitte versuche es erneut.
+          </AppText>
+        ) : null}
+      </SettlementCard>
+    );
+  }
+
   return (
     <AuthBackground>
       <ScrollView
@@ -176,9 +302,9 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
         <PageHeader
           onBack={goBack}
           kicker={table.isActive ? 'Zwischenabrechnung' : 'Abrechnung'}
-          title={table.name}
+          title={autoDate ?? table.name}
           subtitle={`${
-            archived?.completedAt
+            !autoDate && archived?.completedAt
               ? `${new Date(archived.completedAt).toLocaleDateString('de-DE')} · `
               : ''
           }${players.length} Spieler`}
@@ -212,165 +338,61 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
             </StatNote>
           </StatPanel>
         ) : null}
-        {!table.isActive ? (
-          <SettlementShare
-            table={table}
-            players={players}
-            balances={balances}
-            settlements={payments.map(({ payment, status }) => ({
-              ...payment,
-              isPaid: status.confirmed,
-            }))}
-            completedAt={archived?.completedAt ?? null}
-          />
-        ) : null}
-        <AppText accessibilityRole="header" style={styles.sectionTitle}>
-          {table.isActive
-            ? 'Bezahlen und weiterspielen'
-            : openPayments === 0
-              ? 'Keine Zahlungen offen'
-              : `${openPayments} ${openPayments === 1 ? 'Zahlung' : 'Zahlungen'} zum Ausgleichen`}
-        </AppText>
-        {shared && !table.isActive ? (
-          journal.events ? (
-            <AppText style={styles.subtitle}>
-              Offen {formatAmount(paymentTotals.open / 100)} · Gemeldet,
-              unbestätigt {formatAmount(paymentTotals.reported / 100)} ·
-              Bestätigt {formatAmount(paymentTotals.confirmed / 100)}
-            </AppText>
-          ) : (
-            <AppText style={styles.subtitle}>
-              {journal.error ?? 'Zahlungsstatus werden geladen …'}
-            </AppText>
-          )
-        ) : settlements.length > 0 && openPayments === 0 ? (
-          <AppText style={styles.subtitle}>
-            Alle Zahlungen sind als bezahlt markiert.
-          </AppText>
-        ) : null}
         {table.isActive ? (
-          <InterimPaymentsPanel
-            table={table}
-            players={players}
-            balances={balances}
-            plan={settlements}
-            stockCents={getStockBalanceCents(rounds)}
+          <>
+            <AppText accessibilityRole="header" style={styles.sectionTitle}>
+              Bezahlen und weiterspielen
+            </AppText>
+            <InterimPaymentsPanel
+              table={table}
+              players={players}
+              balances={balances}
+              plan={settlements}
+              stockCents={getStockBalanceCents(rounds)}
+            />
+          </>
+        ) : settlements.length === 0 ? (
+          <EmptyGameState
+            icon={Handshake}
+            title="Keine Zahlungen nötig"
+            message="Alle Spieler sind bereits ausgeglichen."
           />
         ) : (
-          <>
-            <View style={styles.stack}>
-              {settlements.length === 0 ? (
-                <EmptyGameState
-                  icon={Handshake}
-                  title="Keine Zahlungen nötig"
-                  message="Alle Spieler sind bereits ausgeglichen."
-                />
-              ) : (
-                payments.map(({ payment: settlement, status, paypalURL }) => (
-                  <SettlementCard
-                    key={settlement.id}
-                    amount={formatAmount(settlement.amount)}
-                    from={getPlayerName(settlement.fromPlayerId)}
-                    isPaid={status.confirmed}
-                    status={
-                      shared
-                        ? journal.events || settlement.isPaid
-                          ? status.label
-                          : 'Status wird geprüft'
-                        : undefined
-                    }
-                    to={getPlayerName(settlement.toPlayerId)}
-                    onMarkPaid={
-                      !shared &&
-                      tableAccess(table, actorId).canManage &&
-                      !isCarriedPayment(table, settlement.id)
-                        ? () =>
-                            markSettlementPaid(
-                              settlement.id,
-                              !settlement.isPaid,
-                              table.id,
-                            )
-                        : undefined
-                    }
-                  >
-                    {shared && journal.events ? (
-                      <>
-                        {paypalURL ? (
-                          <AppButton
-                            title="Mit PayPal bezahlen"
-                            onPress={async () => {
-                              setPaypalErrorId(undefined);
-                              try {
-                                if (Platform.OS === 'web')
-                                  window.location.assign(paypalURL);
-                                else await Linking.openURL(paypalURL);
-                              } catch {
-                                setPaypalErrorId(settlement.id);
-                              }
-                            }}
-                          />
-                        ) : null}
-                        {paypalErrorId === settlement.id ? (
-                          <AppText
-                            accessibilityRole="alert"
-                            style={styles.subtitle}
-                          >
-                            PayPal konnte nicht geöffnet werden. Bitte versuche
-                            es erneut.
-                          </AppText>
-                        ) : null}
-                        {allowedPaymentActions(
-                          settlement,
-                          status,
-                          players,
-                          table,
-                          actorId,
-                        ).map((action) => (
-                          <AppButton
-                            key={action}
-                            title={paymentActionLabels[action]}
-                            variant="secondary"
-                            disabled={journal.busy}
-                            onPress={() => {
-                              void journal
-                                .record(settlement.id, action)
-                                .catch(() =>
-                                  appAlert(
-                                    'Zahlung nicht aktualisiert',
-                                    'Der aktuelle Stand wird neu geladen.',
-                                  ),
-                                );
-                            }}
-                          />
-                        ))}
-                        {status.history.map((event) => (
-                          <AppText key={event.id} style={styles.subtitle}>
-                            {event.actor_name}
-                            {event.delegated ? ` für ${event.player_name}` : ''}
-                            {' · '}
-                            {
-                              {
-                                report: 'Zahlung gemeldet',
-                                confirm: 'Eingang bestätigt',
-                                undo_report: 'Meldung zurückgenommen',
-                                undo_confirm: 'Bestätigung zurückgenommen',
-                              }[event.action]
-                            }
-                            {' · '}
-                            {new Date(event.occurred_at).toLocaleString(
-                              'de-DE',
-                            )}
-                          </AppText>
-                        ))}
-                      </>
-                    ) : null}
-                  </SettlementCard>
-                ))
-              )}
-            </View>
-          </>
+          <View style={styles.payments}>
+            {openList.length === 0 ? (
+              <AppText accessibilityRole="header" style={styles.sectionTitle}>
+                Alles ausgeglichen
+              </AppText>
+            ) : null}
+            {shared && !journal.events ? (
+              <AppText style={styles.subtitle}>
+                {journal.error ?? 'Zahlungsstatus werden geladen …'}
+              </AppText>
+            ) : null}
+            {mine.length > 0 ? (
+              <PaymentGroup
+                label={mine.length === 1 ? 'Deine Zahlung' : 'Deine Zahlungen'}
+              >
+                {mine.map((p) => renderPayment(p, 'mine'))}
+              </PaymentGroup>
+            ) : null}
+            {others.length > 0 ? (
+              <PaymentGroup label={mine.length > 0 ? 'Andere' : undefined}>
+                {others.map((p) =>
+                  renderPayment(p, personal ? 'other' : 'default'),
+                )}
+              </PaymentGroup>
+            ) : null}
+            {doneList.length > 0 ? (
+              <PaymentGroup
+                label={openList.length > 0 ? 'Erledigt' : undefined}
+              >
+                {doneList.map((p) => renderPayment(p, 'default'))}
+              </PaymentGroup>
+            ) : null}
+          </View>
         )}
-        <View style={styles.stack}>
+        <View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Endstände anzeigen"
@@ -378,12 +400,12 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
             onPress={() =>
               setExpandedTableId(expandedTableId === table.id ? null : table.id)
             }
-            style={styles.disclosure}
+            style={styles.link}
           >
-            <AppText style={styles.sectionTitle}>
+            <AppText style={styles.linkText}>
               {table.isActive ? 'Noch offene Beträge' : 'Endstände'}
             </AppText>
-            <AppText style={styles.subtitle}>
+            <AppText style={styles.linkIcon}>
               {expandedTableId === table.id ? '−' : '+'}
             </AppText>
           </Pressable>
@@ -406,43 +428,60 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
                 );
               })
             : null}
-        </View>
-        {!table.isActive && table.interimPayments?.some((p) => !p.voidedAt) ? (
-          <View style={styles.stack}>
-            <AppText style={styles.sectionTitle}>
-              Bereits während des Abends bezahlt
-            </AppText>
-            {table.interimPayments
-              .filter((p) => !p.voidedAt)
-              .map((p) => (
-                <AppText key={p.id} style={styles.subtitle}>
-                  {getPlayerName(p.fromPlayerId)} →{' '}
-                  {getPlayerName(p.toPlayerId)} · {formatAmount(p.amount)}
-                </AppText>
-              ))}
-          </View>
-        ) : null}
-        <StatAction
-          onPress={() =>
-            navigation.navigate('TableStatistics', {
-              tableKey: `table:${table.id}`,
-            })
-          }
-        >
-          Tischstatistik öffnen
-        </StatAction>
-        <StatAction onPress={() => setHistoryVisible(true)}>
-          Änderungsverlauf des Tisches
-        </StatAction>
-        {shared && tableAccess(table, actorId).canManage ? (
-          <StatAction
+          {!table.isActive &&
+          table.interimPayments?.some((p) => !p.voidedAt) ? (
+            <View style={styles.interim}>
+              <AppText style={styles.groupLabel}>
+                Bereits während des Abends bezahlt
+              </AppText>
+              {table.interimPayments
+                .filter((p) => !p.voidedAt)
+                .map((p) => (
+                  <AppText key={p.id} style={styles.subtitle}>
+                    {getPlayerName(p.fromPlayerId)} →{' '}
+                    {getPlayerName(p.toPlayerId)} · {formatAmount(p.amount)}
+                  </AppText>
+                ))}
+            </View>
+          ) : null}
+          <LinkRow
+            label="Tischstatistik"
+            accessibilityLabel="Tischstatistik öffnen"
             onPress={() =>
-              navigation.navigate('TableInvitations', { tableId: table.id })
+              navigation.navigate('TableStatistics', {
+                tableKey: `table:${table.id}`,
+              })
             }
-          >
-            Tischzugriffe verwalten
-          </StatAction>
-        ) : null}
+          />
+          <LinkRow
+            label="Änderungsverlauf"
+            accessibilityLabel="Änderungsverlauf des Tisches"
+            onPress={() => setHistoryVisible(true)}
+          />
+          {shared && tableAccess(table, actorId).canManage ? (
+            <LinkRow
+              label="Tischzugriffe verwalten"
+              onPress={() =>
+                navigation.navigate('TableInvitations', { tableId: table.id })
+              }
+            />
+          ) : null}
+          {!table.isActive ? (
+            <SettlementShare
+              table={table}
+              players={players}
+              balances={balances}
+              settlements={payments.map(({ payment, status }) => ({
+                ...payment,
+                isPaid: status.confirmed,
+              }))}
+              completedAt={archived?.completedAt ?? null}
+              renderTrigger={(open) => (
+                <LinkRow label="Abrechnung teilen" share onPress={open} />
+              )}
+            />
+          ) : null}
+        </View>
         {!!table.settlementRevisions?.length && (
           <StatPanel>
             <StatHeading>Frühere Abrechnungsversionen</StatHeading>
@@ -500,7 +539,88 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
   );
 }
 
+function PaymentGroup({
+  label,
+  children,
+}: {
+  label?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.group}>
+      {label ? (
+        <AppText accessibilityRole="header" style={styles.groupLabel}>
+          {label}
+        </AppText>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+function LinkRow({
+  label,
+  accessibilityLabel,
+  onPress,
+  share = false,
+}: {
+  label: string;
+  accessibilityLabel?: string;
+  onPress: () => void;
+  share?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+    >
+      <AppText style={styles.linkText}>{label}</AppText>
+      <AppIcon
+        icon={share ? Share2 : ChevronRight}
+        size="sm"
+        color={authColors.textSecondary}
+      />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  payments: { gap: authSpacing.lg },
+  group: { gap: authSpacing.sm },
+  groupLabel: {
+    color: authColors.textSecondary,
+    fontSize: authTypography.caption,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    marginLeft: 2,
+    textTransform: 'uppercase',
+  },
+  history: {
+    color: authColors.textSecondary,
+    fontSize: authTypography.caption,
+    lineHeight: 18,
+  },
+  link: {
+    alignItems: 'center',
+    borderBottomColor: authColors.borderSoft,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    gap: authSpacing.md,
+    justifyContent: 'space-between',
+    minHeight: 48,
+  },
+  linkText: {
+    color: authColors.textPrimary,
+    flex: 1,
+    fontSize: authTypography.body,
+  },
+  linkIcon: {
+    color: authColors.textSecondary,
+    fontSize: authTypography.subhead,
+  },
+  interim: { gap: authSpacing.xs, paddingVertical: authSpacing.md },
   sectionTitle: {
     color: authColors.textPrimary,
     fontSize: authTypography.subhead,
@@ -528,27 +648,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: authSpacing.xl,
     paddingTop: authSpacing.xl,
   },
-  kicker: {
-    color: authColors.goldHighlight,
-    fontSize: authTypography.caption,
-    fontWeight: '900',
-  },
-  title: {
-    color: authColors.textPrimary,
-    fontSize: authTypography.hero,
-    fontWeight: '900',
-  },
   subtitle: {
     color: authColors.textSecondary,
     fontSize: authTypography.body,
     lineHeight: 23,
-  },
-  disclosure: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: authSpacing.md,
   },
   stack: {
     gap: authSpacing.md,
