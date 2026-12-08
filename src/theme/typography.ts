@@ -34,6 +34,8 @@ export const authTypography = {
   label: 15,
   subhead: 18,
   amount: 36,
+  /** Points per game in the Watten columns */
+  tally: 40,
   button: 17,
 };
 

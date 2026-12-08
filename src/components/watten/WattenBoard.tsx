@@ -24,7 +24,10 @@ export const WATTEN_MORE_KEYS = [6, 7, 8, 9, 10] as const;
 // Generous enough for a relaxed double tap at the table, short enough that
 // two separate taps on the same side are not read as one.
 export const DOUBLE_TAP_MS = 400;
-const ROW_HEIGHT = 40;
+// Each game gets an even share of the column, between these two heights:
+// a few games spread out, a long Partie closes up before the oldest drop out.
+const ROW_MIN = 46;
+const ROW_MAX = 64;
 const KEY_HEIGHT = authControlSizes.primaryButton;
 
 export function formatWattenAmount(amount: number) {
@@ -59,8 +62,8 @@ type ColumnProps = {
 };
 
 /**
- * One side of the middle line: the pair's hands without gaps, oldest first.
- * When they no longer fit, the oldest drop out at the start.
+ * One side of the middle line: the pair's hands, oldest first, spread over
+ * the height. When they no longer fit, the oldest drop out at the start.
  */
 export function WattenColumn({
   team,
@@ -73,8 +76,12 @@ export function WattenColumn({
   onPress,
 }: ColumnProps) {
   const [height, setHeight] = useState(0);
-  const max = Math.max(1, Math.floor(height / ROW_HEIGHT));
+  const max = Math.max(1, Math.floor(height / ROW_MIN));
   const shown = height ? hands.slice(-max) : hands;
+  const rowHeight = Math.min(
+    ROW_MAX,
+    Math.max(ROW_MIN, height / Math.max(1, shown.length)),
+  );
   const tap = useDoubleTap(onDoubleTap, onPress);
   return (
     <Pressable
@@ -93,7 +100,11 @@ export function WattenColumn({
       {shown.map((hand) => (
         <AppText
           key={hand.id}
-          style={[styles.point, hand.id === latestId && styles.pointLatest]}
+          style={[
+            styles.point,
+            { lineHeight: rowHeight },
+            hand.id === latestId && styles.pointLatest,
+          ]}
         >
           {hand.points}
         </AppText>
@@ -566,8 +577,7 @@ const styles = StyleSheet.create({
   },
   columnSelected: { backgroundColor: authColors.selectedSurface },
   point: {
-    fontSize: authTypography.hero,
-    lineHeight: ROW_HEIGHT,
+    fontSize: authTypography.tally,
     fontWeight: '500',
     color: authColors.textMuted,
     fontVariant: ['tabular-nums'],
