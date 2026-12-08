@@ -37,7 +37,7 @@ export const gameRuleDefinitions: TableSettingDefinition<TableGameTypeId>[] = [
     section: 'base',
   },
   {
-    defaultEnabled: false,
+    defaultEnabled: true,
     defaultValue: 0.5,
     description: 'Beim Wenz sind nur Unter Trumpf.',
     id: 'wenz',

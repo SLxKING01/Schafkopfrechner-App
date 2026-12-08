@@ -854,7 +854,7 @@ it('allows one Leger per player and combines four players into a 16x factor', as
   await act(async () => button('Leger Berkay: 1x').props.onPress());
   await act(async () => pressPlayerForEntry(view));
   expect(
-    view.root.findAllByProps({ accessibilityLabel: 'Spieltyp Wenz' }),
+    view.root.findAllByProps({ accessibilityLabel: 'Spieltyp Geier' }),
   ).toHaveLength(0);
   expect(
     view.root.findAllByProps({ accessibilityLabel: 'Runde speichern' }),
@@ -1182,7 +1182,7 @@ it.each([false, true])(
     await act(async () => turboSwitch().props.onValueChange(true));
     await act(async () => pressPlayerForEntry(view));
     expect(
-      view.root.findAllByProps({ accessibilityLabel: 'Spieltyp Wenz' }),
+      view.root.findAllByProps({ accessibilityLabel: 'Spieltyp Geier' }),
     ).toHaveLength(0);
     expect(
       view.root.findAllByProps({ accessibilityLabel: 'Runde speichern' }),
