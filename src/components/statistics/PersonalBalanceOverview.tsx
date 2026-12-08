@@ -43,11 +43,14 @@ export function PersonalBalanceOverview({
   entries,
   summary,
   title,
+  unit = ['Spiel', 'Spiele'],
 }: {
   entries: StatisticsEntry[];
-  summary: StatisticsSummary;
+  summary: Pick<StatisticsSummary, 'balance' | 'count' | 'wins'>;
   /** Optional heading, e.g. "Bilanz als Gast". */
   title?: string;
+  /** Singular and plural of what was played, e.g. Watten "Partie". */
+  unit?: [string, string];
 }) {
   const { days, undated } = useMemo(() => balanceDays(entries), [entries]);
   const [selectedDay, setSelectedDay] = useState<number>();
@@ -103,7 +106,7 @@ export function PersonalBalanceOverview({
         </AppText>
         <View style={s.results}>
           <AppText style={s.resultsCount}>
-            {summary.count} {summary.count === 1 ? 'Spiel' : 'Spiele'}
+            {summary.count} {summary.count === 1 ? unit[0] : unit[1]}
           </AppText>
           <AppText style={s.resultsRate}>
             {rate(summary.wins, summary.count)} gewonnen

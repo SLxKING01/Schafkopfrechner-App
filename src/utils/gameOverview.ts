@@ -23,10 +23,12 @@ import {
 import { formatRoundGameType } from './cardSuits';
 import {
   createStatisticsTable,
+  type StatisticsMode,
   type StatisticsSourceRound,
   type StatisticsTable,
 } from './statistics';
-import { isSchafkopfTable } from './tableMode';
+import { isSupportedTable, isWattenTable } from './tableMode';
+import { activeHands } from './watten';
 
 type OverviewInput = {
   currentTable: GameTable | null;
@@ -79,6 +81,7 @@ export type OverviewPlayer = {
   balanceCents: number;
   target: OverviewTarget;
 };
+const WATTEN_LABEL = formatRoundGameType('watten');
 const dateTime = (date: string) => {
   const timestamp = Date.parse(date);
   return Number.isFinite(timestamp) ? timestamp : 0;
@@ -97,6 +100,28 @@ export function overviewGameType(id: string) {
   );
 }
 
+/** Watten rounds carry the hands of their Partie, for the hand figures. */
+function withWattenHands(table: GameTable, rounds: GameRound[]) {
+  const partien = new Map(
+    (table.watten?.partien ?? []).flatMap((partie) =>
+      partie.roundId ? [[partie.roundId, partie] as const] : [],
+    ),
+  );
+  if (!partien.size) return rounds;
+  return rounds.map((round): StatisticsSourceRound => {
+    const partie = partien.get(round.id);
+    return partie
+      ? {
+          ...round,
+          wattenHands: activeHands(partie).map((hand) => ({
+            points: hand.points,
+            winners: [...partie.teams[hand.team]],
+          })),
+        }
+      : round;
+  });
+}
+
 /** Archived copies are authoritative for finished tables; never count the current copy twice. */
 export function buildGameOverview(input: OverviewInput, now = new Date()) {
   const rounds: OverviewRound[] = [];
@@ -112,8 +137,8 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
       settlements: Settlement[];
     }
   >();
-  // Schafkopf only; Watten figures come with their own statistics (package 6).
-  if (input.currentTable && isSchafkopfTable(input.currentTable))
+  // Tables of unknown games (a newer app version) stay out.
+  if (input.currentTable && isSupportedTable(input.currentTable))
     days.set(input.currentTable.id, {
       table: input.currentTable,
       players: input.players,
@@ -121,7 +146,7 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
       settlements: input.settlements,
     });
   for (const day of input.archivedGameDays)
-    if (isSchafkopfTable(day.table)) days.set(day.table.id, day);
+    if (isSupportedTable(day.table)) days.set(day.table.id, day);
   function addRounds(
     key: string,
     tableName: string,
@@ -129,9 +154,18 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
     source: StatisticsSourceRound[],
     target: OverviewTarget,
     order: 'id' | 'input',
+    mode?: StatisticsMode,
   ) {
     statisticsTables.push(
-      createStatisticsTable(key, tableName, roster, source, target, order),
+      createStatisticsTable(
+        key,
+        tableName,
+        roster,
+        source,
+        target,
+        order,
+        mode,
+      ),
     );
     const names = new Map(roster.map((player) => [player.id, player.name]));
     const balances = calculateRoundBalances(
@@ -212,13 +246,15 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
         rounds: day.rounds.filter(isPlayedRound).length,
         target,
       });
+    const watten = isWattenTable(day.table);
     addRounds(
       `table:${id}`,
       day.table.name,
       day.players,
-      day.rounds,
+      watten ? withWattenHands(day.table, day.rounds) : day.rounds,
       target,
       'id',
+      watten ? 'watten' : 'schafkopf',
     );
     // During play these are provisional balances, not finalized payment requests.
     if (active || parked) continue;
@@ -271,8 +307,10 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
     (round) => localDay(new Date(round.createdAt)) === localDay(now),
   );
   const typeCounts = new Map<string, number>();
+  // The favourite Schafkopf game; Watten has no game types.
   for (const round of rounds)
-    typeCounts.set(round.gameType, (typeCounts.get(round.gameType) ?? 0) + 1);
+    if (round.gameType !== WATTEN_LABEL)
+      typeCounts.set(round.gameType, (typeCounts.get(round.gameType) ?? 0) + 1);
   const favoriteType =
     [...typeCounts].sort(
       (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),

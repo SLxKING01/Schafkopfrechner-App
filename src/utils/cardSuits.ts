@@ -28,7 +28,9 @@ export function formatRoundGameType(gameType: string, suit?: CardSuit) {
       ? 'Sauspiel'
       : gameType === 'custom'
         ? 'Eigenes Spiel'
-        : gameType);
+        : gameType === 'watten'
+          ? 'Watten'
+          : gameType);
   if (!suit || !supportsCardSuit(gameType)) return label;
   const prefix = cardSuits.find(({ id }) => id === suit)?.label;
   const suffix =

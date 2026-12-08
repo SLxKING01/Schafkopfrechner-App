@@ -354,10 +354,16 @@ function Marker({ index, cx, cy }: { index: number; cx: number; cy: number }) {
 export function TableStatisticsPanel({
   table,
   onOpen,
+  details,
 }: {
   table: StatisticsTable;
   onOpen: (round: StatisticsRound) => void;
+  /** Replaces the Schafkopf sections (partners, game types, Leger). */
+  details?: ReactNode;
 }) {
+  // Watten books one round per Partie.
+  const watten = table.mode === 'watten';
+  const unit = watten ? 'Partie' : 'Runde';
   const trend = useMemo(() => tableTrend(table), [table]);
   const partners = useMemo(() => sauspielTeams(table), [table]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -408,14 +414,24 @@ export function TableStatisticsPanel({
     <>
       <StatNote>
         {table.rounds.length}{' '}
-        {table.rounds.length === 1 ? 'gespieltes Spiel' : 'gespielte Spiele'}
+        {watten
+          ? table.rounds.length === 1
+            ? 'gewertete Partie'
+            : 'gewertete Partien'
+          : table.rounds.length === 1
+            ? 'gespieltes Spiel'
+            : 'gespielte Spiele'}
         {table.stockBookings
           ? ` · ${table.stockBookings} Stockbuchungen nicht mitgezählt`
           : ''}
       </StatNote>
       {!table.rounds.length ? (
         <StatPanel>
-          <AppText>Noch keine gespielten Spiele an diesem Tisch.</AppText>
+          <AppText>
+            {watten
+              ? 'Noch keine gewerteten Partien an diesem Tisch.'
+              : 'Noch keine gespielten Spiele an diesem Tisch.'}
+          </AppText>
         </StatPanel>
       ) : (
         <>
@@ -423,7 +439,7 @@ export function TableStatisticsPanel({
             <StatHeading>Saldoverlauf</StatHeading>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Saldoverlauf: Runde durch Antippen auswählen"
+              accessibilityLabel={`Saldoverlauf: ${unit} durch Antippen auswählen`}
               onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
               onPress={(e) => {
                 const round = Math.round(
@@ -503,22 +519,24 @@ export function TableStatisticsPanel({
                     fontSize={11}
                     fill={c.textSecondary}
                   >
-                    Runde {table.rounds.length}
+                    {unit} {table.rounds.length}
                   </SvgText>
                 </Svg>
               </View>
             </Pressable>
             <View style={s.stepper}>
               <StatAction
-                label="Vorherige Runde im Trend"
+                label={`Vorherige ${unit} im Trend`}
                 disabled={index === 0}
                 onPress={() => setSelected(index - 1)}
               >
                 ‹
               </StatAction>
-              <AppText style={s.bold}>Stand nach Runde {index}</AppText>
+              <AppText style={s.bold}>
+                Stand nach {unit} {index}
+              </AppText>
               <StatAction
-                label="Nächste Runde im Trend"
+                label={`Nächste ${unit} im Trend`}
                 disabled={index === table.rounds.length}
                 onPress={() => setSelected(index + 1)}
               >
@@ -540,7 +558,9 @@ export function TableStatisticsPanel({
                     .join(' & ')}
                 </StatNote>
                 <StatAction onPress={() => onOpen(point.source!)}>
-                  Ausgewähltes Spiel öffnen
+                  {watten
+                    ? 'Ausgewählte Partie öffnen'
+                    : 'Ausgewähltes Spiel öffnen'}
                 </StatAction>
               </>
             ) : null}
@@ -598,7 +618,7 @@ export function TableStatisticsPanel({
             {maxRound ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Teuerstes Spiel öffnen: ${formatRoundGameType(maxRound.type, maxRound.suit)}, ${formatOverviewMoney(maxRound.cents)}`}
+                accessibilityLabel={`${watten ? 'Teuerste Partie' : 'Teuerstes Spiel'} öffnen: ${formatRoundGameType(maxRound.type, maxRound.suit)}, ${formatOverviewMoney(maxRound.cents)}`}
                 onPress={() => onOpen(maxRound)}
                 style={({ pressed }) => [
                   s.card,
@@ -606,7 +626,9 @@ export function TableStatisticsPanel({
                   pressed && authInteraction.pressed,
                 ]}
               >
-                <StatNote>Teuerstes Spiel</StatNote>
+                <StatNote>
+                  {watten ? 'Teuerste Partie' : 'Teuerstes Spiel'}
+                </StatNote>
                 <AppText style={[s.tileValue, { color: c.goldHighlight }]}>
                   {formatOverviewMoney(maxRound.cents)}
                 </AppText>
@@ -616,118 +638,122 @@ export function TableStatisticsPanel({
               </Pressable>
             ) : null}
           </View>
-          <View style={s.disclosures}>
-            <StatDisclosure
-              title="Rufspiel-Partnerschaften"
-              expanded={section === 'partners'}
-              onPress={() => toggle('partners')}
-            />
-            {section === 'partners' ? (
-              <View style={s.disclosureBody}>
-                <StatNote>
-                  Ausgewertet: {partners.known} von {partners.total} Rufspielen
-                  mit bekanntem Ansager und Partner. Teambilanz = Summe beider
-                  Partner.
-                </StatNote>
-                <View style={s.inline}>
-                  <StatAction
-                    selected={sort === 'count'}
-                    onPress={() => setSort('count')}
-                  >
-                    Häufigkeit
-                  </StatAction>
-                  <StatAction
-                    selected={sort === 'wins'}
-                    onPress={() => setSort('wins')}
-                  >
-                    Quote
-                  </StatAction>
-                  <StatAction
-                    selected={sort === 'balance'}
-                    onPress={() => setSort('balance')}
-                  >
-                    Bilanz
-                  </StatAction>
-                </View>
-                {!teams.length ? (
-                  <StatNote>Noch keine auswertbaren Partnerschaften.</StatNote>
-                ) : (
-                  teams.map((t) => (
-                    <Pressable
-                      key={t.id}
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: team === t.id }}
-                      accessibilityLabel={`Partnerschaft ${t.ids.map((id) => table.players.find((p) => p.id === id)?.name).join(' und ')} öffnen`}
-                      onPress={() => setTeam(team === t.id ? null : t.id)}
-                      style={({ pressed }) => [
-                        s.row,
-                        pressed && authInteraction.pressed,
-                      ]}
+          {details ?? (
+            <View style={s.disclosures}>
+              <StatDisclosure
+                title="Rufspiel-Partnerschaften"
+                expanded={section === 'partners'}
+                onPress={() => toggle('partners')}
+              />
+              {section === 'partners' ? (
+                <View style={s.disclosureBody}>
+                  <StatNote>
+                    Ausgewertet: {partners.known} von {partners.total}{' '}
+                    Rufspielen mit bekanntem Ansager und Partner. Teambilanz =
+                    Summe beider Partner.
+                  </StatNote>
+                  <View style={s.inline}>
+                    <StatAction
+                      selected={sort === 'count'}
+                      onPress={() => setSort('count')}
                     >
-                      <View style={s.copy}>
-                        <AppText>
-                          {t.ids
-                            .map(
-                              (id) =>
-                                table.players.find((p) => p.id === id)?.name ??
-                                'Unbekannt',
-                            )
-                            .join(' & ')}
-                        </AppText>
-                        <StatNote>
-                          {t.summary.count} gemeinsam · {t.wins}/
-                          {t.summary.count} gewonnen ·{' '}
-                          {rate(t.wins, t.summary.count)}
+                      Häufigkeit
+                    </StatAction>
+                    <StatAction
+                      selected={sort === 'wins'}
+                      onPress={() => setSort('wins')}
+                    >
+                      Quote
+                    </StatAction>
+                    <StatAction
+                      selected={sort === 'balance'}
+                      onPress={() => setSort('balance')}
+                    >
+                      Bilanz
+                    </StatAction>
+                  </View>
+                  {!teams.length ? (
+                    <StatNote>
+                      Noch keine auswertbaren Partnerschaften.
+                    </StatNote>
+                  ) : (
+                    teams.map((t) => (
+                      <Pressable
+                        key={t.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: team === t.id }}
+                        accessibilityLabel={`Partnerschaft ${t.ids.map((id) => table.players.find((p) => p.id === id)?.name).join(' und ')} öffnen`}
+                        onPress={() => setTeam(team === t.id ? null : t.id)}
+                        style={({ pressed }) => [
+                          s.row,
+                          pressed && authInteraction.pressed,
+                        ]}
+                      >
+                        <View style={s.copy}>
+                          <AppText>
+                            {t.ids
+                              .map(
+                                (id) =>
+                                  table.players.find((p) => p.id === id)
+                                    ?.name ?? 'Unbekannt',
+                              )
+                              .join(' & ')}
+                          </AppText>
+                          <StatNote>
+                            {t.summary.count} gemeinsam · {t.wins}/
+                            {t.summary.count} gewonnen ·{' '}
+                            {rate(t.wins, t.summary.count)}
+                          </StatNote>
+                        </View>
+                        <Money value={t.balance} />
+                      </Pressable>
+                    ))
+                  )}
+                  {selectedTeam ? (
+                    <>
+                      <StatHeading>Gemeinsame Spiele nach Farbe</StatHeading>
+                      {groupStatistics(
+                        selectedTeam.entries,
+                        (r) => r.suit ?? 'unknown',
+                      ).map((g) => (
+                        <StatNote key={g.id}>
+                          {cardSuits.find((suit) => suit.id === g.id)?.label ??
+                            'Nicht erfasst'}
+                          : {g.summary.count} Spiele · {g.summary.wins}/
+                          {g.summary.knownResults} gewonnen
                         </StatNote>
-                      </View>
-                      <Money value={t.balance} />
-                    </Pressable>
-                  ))
-                )}
-                {selectedTeam ? (
-                  <>
-                    <StatHeading>Gemeinsame Spiele nach Farbe</StatHeading>
-                    {groupStatistics(
-                      selectedTeam.entries,
-                      (r) => r.suit ?? 'unknown',
-                    ).map((g) => (
-                      <StatNote key={g.id}>
-                        {cardSuits.find((suit) => suit.id === g.id)?.label ??
-                          'Nicht erfasst'}
-                        : {g.summary.count} Spiele · {g.summary.wins}/
-                        {g.summary.knownResults} gewonnen
-                      </StatNote>
-                    ))}
-                    <RoundLinks
-                      key={selectedTeam.id}
-                      entries={selectedTeam.entries}
-                      onOpen={onOpen}
-                    />
-                  </>
-                ) : null}
-              </View>
-            ) : null}
-            <StatDisclosure
-              title="Nach Spielart"
-              expanded={section === 'types'}
-              onPress={() => toggle('types')}
-            />
-            {section === 'types' ? (
-              <View style={s.disclosureBody}>
-                <GameTypeStatistics entries={entries} onOpen={onOpen} />
-              </View>
-            ) : null}
-            <StatDisclosure
-              title="Leger und Kontra"
-              expanded={section === 'bonus'}
-              onPress={() => toggle('bonus')}
-            />
-            {section === 'bonus' ? (
-              <View style={s.disclosureBody}>
-                <BonusStatistics entries={entries} />
-              </View>
-            ) : null}
-          </View>
+                      ))}
+                      <RoundLinks
+                        key={selectedTeam.id}
+                        entries={selectedTeam.entries}
+                        onOpen={onOpen}
+                      />
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
+              <StatDisclosure
+                title="Nach Spielart"
+                expanded={section === 'types'}
+                onPress={() => toggle('types')}
+              />
+              {section === 'types' ? (
+                <View style={s.disclosureBody}>
+                  <GameTypeStatistics entries={entries} onOpen={onOpen} />
+                </View>
+              ) : null}
+              <StatDisclosure
+                title="Leger und Kontra"
+                expanded={section === 'bonus'}
+                onPress={() => toggle('bonus')}
+              />
+              {section === 'bonus' ? (
+                <View style={s.disclosureBody}>
+                  <BonusStatistics entries={entries} />
+                </View>
+              ) : null}
+            </View>
+          )}
         </>
       )}
     </>

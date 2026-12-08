@@ -12,12 +12,14 @@ import {
   StatPanel,
 } from '../../components/statistics/StatisticsPanels';
 import { TableStatisticsView } from '../../components/statistics/TableStatisticsView';
+import { WattenPlayerStatistics } from '../../components/statistics/WattenStatistics';
 import { AppIcon } from '../../components/ui/AppIcon';
 import { AppText } from '../../components/ui/AppText';
 import { InteractionSheet } from '../../components/ui/InteractionSheet';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useOverviewNavigation } from '../../hooks/useOverviewNavigation';
 import {
+  statisticsGames,
   type StatisticsPeriod,
   statisticsPeriods,
   usePersonalStatistics,
@@ -29,12 +31,25 @@ import {
   authSpacing,
 } from '../../theme';
 import { authTypography } from '../../theme/typography';
+import type { StatisticsMode } from '../../utils/statistics';
 
 export function StatisticsScreen() {
   const [tableId, setTableId] = useState<string>();
   const [period, setPeriod] = useState<StatisticsPeriod>('month');
-  const [picker, setPicker] = useState<'scope' | 'period'>();
-  const { userId, tables, personal, entries } = usePersonalStatistics(period);
+  const [picker, setPicker] = useState<'scope' | 'period' | 'game'>();
+  const [chosenGame, setChosenGame] = useState<StatisticsMode>();
+  // Only players who played both games pick one; otherwise it is the one
+  // they played.
+  const { userId, tables, personal, counts, byGame } =
+    usePersonalStatistics(period);
+  const bothGames = counts.schafkopf > 0 && counts.watten > 0;
+  const game: StatisticsMode =
+    chosenGame && bothGames
+      ? chosenGame
+      : counts.watten > 0 && !counts.schafkopf
+        ? 'watten'
+        : 'schafkopf';
+  const entries = byGame[game];
   const {
     openTables,
     openStatisticsRound,
@@ -53,6 +68,11 @@ export function StatisticsScreen() {
     setPicker(undefined);
   }
 
+  function changeGame(next: StatisticsMode) {
+    setChosenGame(next);
+    setPicker(undefined);
+  }
+
   const header = <PageHeader title="Statistik" />;
   const filters = tables.length ? (
     <View style={styles.filters}>
@@ -62,6 +82,14 @@ export function StatisticsScreen() {
         expanded={picker === 'scope'}
         onPress={() => setPicker('scope')}
       />
+      {table || !bothGames ? null : (
+        <FilterField
+          label="Spiel auswählen"
+          value={statisticsGames.find((item) => item.id === game)!.label}
+          expanded={picker === 'game'}
+          onPress={() => setPicker('game')}
+        />
+      )}
       {table ? null : (
         <FilterField
           label="Zeitraum auswählen"
@@ -107,13 +135,24 @@ export function StatisticsScreen() {
           </>
         ) : !entries.length ? (
           <StatPanel>
-            <StatHeading>Keine Spiele im gewählten Zeitraum</StatHeading>
-            {period === 'month' && personal.entries.length > 0 ? (
+            <StatHeading>
+              {game === 'watten'
+                ? 'Keine Partien im gewählten Zeitraum'
+                : 'Keine Spiele im gewählten Zeitraum'}
+            </StatHeading>
+            {period === 'month' && counts[game] > 0 ? (
               <StatAction onPress={() => changePeriod('all')}>
                 Gesamten Zeitraum anzeigen
               </StatAction>
             ) : null}
           </StatPanel>
+        ) : game === 'watten' ? (
+          <WattenPlayerStatistics
+            key={period}
+            entries={entries}
+            tables={tables}
+            title={userId ? undefined : 'Bilanz als Gast'}
+          />
         ) : (
           <PlayerStatistics
             key={period}
@@ -130,9 +169,25 @@ export function StatisticsScreen() {
             <StatHeading>
               {picker === 'scope'
                 ? 'Auswertung auswählen'
-                : 'Zeitraum auswählen'}
+                : picker === 'game'
+                  ? 'Spiel auswählen'
+                  : 'Zeitraum auswählen'}
             </StatHeading>
-            {picker === 'period' ? (
+            {picker === 'game' ? (
+              statisticsGames.map((item) => (
+                <PickerRow
+                  key={item.id}
+                  title={item.label}
+                  subtitle={
+                    item.id === 'watten'
+                      ? `${counts.watten} ${counts.watten === 1 ? 'Partie' : 'Partien'}`
+                      : `${counts.schafkopf} ${counts.schafkopf === 1 ? 'Spiel' : 'Spiele'}`
+                  }
+                  selected={item.id === game}
+                  onPress={() => changeGame(item.id)}
+                />
+              ))
+            ) : picker === 'period' ? (
               statisticsPeriods.map((item) => (
                 <PickerRow
                   key={item.id}
@@ -156,7 +211,11 @@ export function StatisticsScreen() {
                   <PickerRow
                     key={item.id}
                     title={item.name}
-                    subtitle={`${item.rounds.length} ${item.rounds.length === 1 ? 'Spiel' : 'Spiele'}`}
+                    subtitle={
+                      item.mode === 'watten'
+                        ? `Watten · ${item.rounds.length} ${item.rounds.length === 1 ? 'Partie' : 'Partien'}`
+                        : `${item.rounds.length} ${item.rounds.length === 1 ? 'Spiel' : 'Spiele'}`
+                    }
                     selected={item.id === table?.id}
                     onPress={() => selectTable(item.id)}
                   />

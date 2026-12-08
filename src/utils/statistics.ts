@@ -28,7 +28,13 @@ export type StatisticsSourceRound = {
   participantIds?: GameRound['participantIds'];
   seatOrderIds?: GameRound['seatOrderIds'];
   roundContext?: GameRound['roundContext'];
+  wattenResult?: GameRound['wattenResult'];
+  /** Watten: the hands of the booked Partie, if this device still has them. */
+  wattenHands?: WattenHandFact[];
 };
+/** One Watten hand: what it was worth and the pair that won it. */
+export type WattenHandFact = { points: number; winners: string[] };
+export type StatisticsMode = 'schafkopf' | 'watten';
 export type StatisticsRound = StatisticsSourceRound & {
   key: string;
   tableKey: string;
@@ -41,6 +47,8 @@ export type StatisticsRound = StatisticsSourceRound & {
 export type StatisticsTable = {
   id: string;
   name: string;
+  /** Watten tables get their own figures instead of game types. */
+  mode: StatisticsMode;
   target: OverviewTarget;
   players: { id: string; name: string; userId?: string; guestSelf?: boolean }[];
   rounds: StatisticsRound[];
@@ -67,10 +75,14 @@ export function createStatisticsTable(
   source: StatisticsSourceRound[],
   target: OverviewTarget,
   order: 'id' | 'input',
+  mode: StatisticsMode = source.some((r) => r.gameType === 'watten')
+    ? 'watten'
+    : 'schafkopf',
 ): StatisticsTable {
   return {
     id,
     name,
+    mode,
     players,
     target,
     stockBookings: source.filter(isStockBooking).length,
