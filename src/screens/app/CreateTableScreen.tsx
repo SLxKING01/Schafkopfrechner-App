@@ -30,7 +30,6 @@ import { AppText } from '../../components/ui/AppText';
 import { Notice } from '../../components/ui/Notice';
 import { PageHeader, RoundIconButton } from '../../components/ui/PageHeader';
 import { PROFILE_ACCENTS } from '../../constants/profileCustomization';
-import { createDefaultTableSettings } from '../../constants/tableSettings';
 import { useFriendProfiles } from '../../hooks/useFriendProfiles';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import { appAlert } from '../../lib/appAlert';
@@ -40,6 +39,10 @@ import { inviteSeatedFriends } from '../../services/shared/inviteSeatedFriends';
 import { useSharedTableStatus } from '../../services/shared/sharedTables';
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
+import {
+  currentTableDefaults,
+  initialTableSettings,
+} from '../../store/tableDefaultsStore';
 import { authColors as c, authTextStyles } from '../../theme';
 import { formEntering, selectionEntering } from '../../theme/motion';
 import { authControlSizes, authRadius, authSpacing } from '../../theme/spacing';
@@ -57,7 +60,7 @@ import {
   RUNNING_TABLE_LIMIT_MESSAGE,
   runningTableIds,
 } from '../../utils/runningTables';
-import { createWattenSettings, WATTEN_PLAYER_COUNT } from '../../utils/watten';
+import { WATTEN_PLAYER_COUNT } from '../../utils/watten';
 
 type CreateTableScreenProps = AppStackScreenProps<'CreateTable'>;
 
@@ -197,14 +200,16 @@ export function CreateTableScreen({
     return list;
   });
   const [friendPickerVisible, setFriendPickerVisible] = useState(false);
-  const [tableSettings, setTableSettings] = useState<TableSettings>(() => {
-    const { watten: _watten, ...settings } =
-      template?.settings ?? createDefaultTableSettings();
-    return settings;
-  });
+  // Copy → that table's rules; new table → the saved defaults (#87).
+  const [initial] = useState(() =>
+    initialTableSettings(template?.settings, currentTableDefaults()),
+  );
+  const [tableSettings, setTableSettings] = useState<TableSettings>(
+    initial.schafkopf,
+  );
   // Watten rules live apart, so switching the game keeps both drafts.
   const [wattenSettings, setWattenSettings] = useState<WattenSettings>(
-    () => template?.settings.watten ?? createWattenSettings(),
+    initial.watten,
   );
   const editorSettings = useMemo(
     () =>

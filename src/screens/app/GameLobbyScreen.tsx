@@ -535,10 +535,12 @@ export function GameLobbyScreen() {
     [activeGame, archivedGameDays, currentTable?.id, navigation, remoteTables],
   );
 
-  const openSettings = useCallback(() => {
-    if (activeGame && currentTable) navigation.navigate('EditTable');
-    else navigation.navigate('AppTabs', { screen: 'Profile' });
-  }, [activeGame, currentTable, navigation]);
+  // Always the defaults for new tables; a running table's rules are edited
+  // from inside the game (#87).
+  const openSettings = useCallback(
+    () => navigation.navigate('TableDefaults', { game }),
+    [game, navigation],
+  );
 
   const copyTable = useCallback(
     (table: TablePreview) => {
@@ -792,11 +794,7 @@ export function GameLobbyScreen() {
         action={
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={
-              activeGame && currentTable
-                ? 'Tischregeln bearbeiten'
-                : 'Profil und Einstellungen öffnen'
-            }
+            accessibilityLabel="Standard-Tischeinstellungen öffnen"
             onPress={openSettings}
             style={({ pressed }) => [
               styles.settingsButton,

@@ -33,6 +33,7 @@ import {
   StatisticsGameTypeScreen,
   StatisticsPositionsScreen,
 } from '../screens/app/StatisticsDetailScreens';
+import { TableDefaultsScreen } from '../screens/app/TableDefaultsScreen';
 import { TableInvitationsScreen } from '../screens/app/TableInvitationsScreen';
 import { TableStatisticsScreen } from '../screens/app/TableStatisticsScreen';
 import { WattenGameScreen } from '../screens/app/WattenGameScreen';
@@ -213,6 +214,11 @@ function AppStackNavigator() {
         options={{ headerShown: false }}
       />
       <AppStack.Screen
+        name="TableDefaults"
+        component={TableDefaultsScreen}
+        options={{ headerShown: false }}
+      />
+      <AppStack.Screen
         name="MatchDayDetails"
         component={MatchDayDetailsScreen}
         options={{ title: 'Spieltag', headerShown: false }}
@@ -336,7 +342,9 @@ export function RootNavigator() {
   }
 
   useEffect(() => {
-    if (Platform.OS !== 'ios' || usesExpoGoIOSStack) return;
+    // The link comes from the lock screen: the iOS widget and Live Activity
+    // or the Android notification of the running table (#20).
+    if (Platform.OS === 'web' || usesExpoGoIOSStack) return;
     let mounted = true;
     const receive = (url: string | null | undefined) => {
       if (mounted && url === quickRoundURL) setQuickRoundPending(true);
@@ -347,7 +355,7 @@ export function RootNavigator() {
     void Linking.getInitialURL()
       .then(receive)
       .catch(() => undefined);
-    if (requireOptionalNativeModule('ExpoWidgets')) {
+    if (Platform.OS === 'ios' && requireOptionalNativeModule('ExpoWidgets')) {
       void import('../widgets/QuickRoundWidget')
         .then(({ default: widget }) => widget.updateSnapshot({}))
         .catch((error: unknown) =>

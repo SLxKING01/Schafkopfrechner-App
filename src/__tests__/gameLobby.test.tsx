@@ -270,7 +270,7 @@ it('groups running tables before finished ones and keeps a pin after reopening',
 });
 
 it.each([false, true])(
-  'opens working settings instead of a placeholder, active table=%s',
+  'opens the defaults for new tables, active table=%s',
   async (active) => {
     if (active)
       useGameStore.getState().createTable('Regeltest', [
@@ -281,9 +281,7 @@ it.each([false, true])(
     await act(async () => {
       view = renderer.create(<GameLobbyScreen />);
     });
-    const label = active
-      ? 'Tischregeln bearbeiten'
-      : 'Profil und Einstellungen öffnen';
+    const label = 'Standard-Tischeinstellungen öffnen';
     const button = view.root
       .findAllByProps({ accessibilityLabel: label })
       .find(
@@ -291,11 +289,9 @@ it.each([false, true])(
           typeof node.props.onPress === 'function',
       )!;
     await act(async () => button.props.onPress());
-    if (active) expect(mockNavigate).toHaveBeenCalledWith('EditTable');
-    else
-      expect(mockNavigate).toHaveBeenCalledWith('AppTabs', {
-        screen: 'Profile',
-      });
+    expect(mockNavigate).toHaveBeenCalledWith('TableDefaults', {
+      game: 'schafkopf',
+    });
     await act(async () => view.unmount());
   },
 );

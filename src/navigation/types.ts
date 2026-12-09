@@ -25,6 +25,8 @@ export type AppStackParamList = {
   AppTabs: NavigatorScreenParams<AppTabParamList> | undefined;
   CreateTable: { templateTableId?: string; mode?: 'watten' } | undefined;
   EditTable: undefined;
+  /** Rules every new table starts with (gear in the Tische tab). */
+  TableDefaults: { game: 'schafkopf' | 'watten' };
   MatchDayDetails: { matchDayId: string };
   ActiveGame: { roundId?: string; quickRound?: true | string } | undefined;
   QuickRound: undefined;
