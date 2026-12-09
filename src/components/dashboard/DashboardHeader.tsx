@@ -17,6 +17,8 @@ import { PageHeader } from '../ui/PageHeader';
 
 type DashboardHeaderProps = {
   username: string;
+  /** The game whose menu this is, as chosen on the start screen. */
+  gameLabel: string;
   onProfile: () => void;
   /** Back to the start screen with the mode selection. */
   onModes: () => void;
@@ -24,6 +26,7 @@ type DashboardHeaderProps = {
 
 export function DashboardHeader({
   username,
+  gameLabel,
   onProfile,
   onModes,
 }: DashboardHeaderProps) {
@@ -32,7 +35,7 @@ export function DashboardHeader({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Modus Schafkopf, zur Startseite wechseln"
+        accessibilityLabel={`Modus ${gameLabel}, zur Startseite wechseln`}
         hitSlop={8}
         onPress={onModes}
         style={({ pressed }) => [
@@ -41,7 +44,7 @@ export function DashboardHeader({
         ]}
       >
         <AppIcon icon={Spade} size="xs" color={authColors.gold} />
-        <AppText style={styles.modeText}>Schafkopf</AppText>
+        <AppText style={styles.modeText}>{gameLabel}</AppText>
         <AppIcon
           icon={ArrowLeftRight}
           size="xs"

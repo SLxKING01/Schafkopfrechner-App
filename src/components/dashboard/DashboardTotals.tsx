@@ -19,6 +19,7 @@ export function DashboardTotals({
   onPress,
   caption,
   captionAction,
+  countLabel = 'Spiele gesamt',
 }: {
   balance: number;
   count: number;
@@ -28,6 +29,8 @@ export function DashboardTotals({
   caption: string;
   /** Sits right under the caption, e.g. the sign-in link it asks for. */
   captionAction?: ReactNode;
+  /** Watten counts Partien instead of Spiele. */
+  countLabel?: string;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const expanded = fontScale >= 1.3;
@@ -39,7 +42,7 @@ export function DashboardTotals({
         : '–',
     },
     {
-      label: 'Spiele gesamt',
+      label: countLabel,
       value: known ? String(count) : '–',
     },
     {

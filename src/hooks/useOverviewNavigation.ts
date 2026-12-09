@@ -2,6 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import type { AppStackParamList } from '../navigation/types';
+import { useGameModeStore } from '../store/gameModeStore';
 import { useGameStore } from '../store/gameStore';
 import type { OverviewTarget } from '../utils/gameOverview';
 import type { StatisticsRound, StatisticsTable } from '../utils/statistics';
@@ -57,7 +58,11 @@ export function useOverviewNavigation() {
     openTables: () => navigation.navigate('AppTabs', { screen: 'GameLobby' }),
     openStatistics: () =>
       navigation.navigate('AppTabs', { screen: 'Statistics' }),
-    createTable: () => navigation.navigate('CreateTable'),
+    /** A new table of the game chosen on the start screen. */
+    createTable: () =>
+      useGameModeStore.getState().game === 'watten'
+        ? navigation.navigate('CreateTable', { mode: 'watten' })
+        : navigation.navigate('CreateTable'),
     openInvitations: () => navigation.navigate('TableInvitations'),
   };
 }

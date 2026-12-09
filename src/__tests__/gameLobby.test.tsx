@@ -8,6 +8,7 @@ import { SettlementCard } from '../components/game/SettlementCard';
 import { GameLobbyScreen } from '../screens/app/GameLobbyScreen';
 import { SettlementScreen } from '../screens/app/SettlementScreen';
 import { reliableStorage } from '../storage/reliableStorage';
+import { useGameModeStore } from '../store/gameModeStore';
 import { useGameStore } from '../store/gameStore';
 import { seedLegacyRound } from '../testUtils/seedLegacyRound';
 
@@ -72,8 +73,55 @@ beforeEach(() => {
     activeGame: false,
     tableOrderIds: [],
   });
+  useGameModeStore.setState({ game: 'schafkopf' });
 });
 afterEach(() => jest.restoreAllMocks());
+
+it('shows only the tables of the game chosen on the start screen', async () => {
+  useGameStore.getState().createTable('Schafkopftisch', [
+    { id: 'a', name: 'Anna', isLocal: true },
+    { id: 'b', name: 'Max', isLocal: true },
+  ]);
+  useGameStore.getState().finishGameDay();
+  const finished = useGameStore.getState().currentTable!;
+  useGameStore.setState({
+    archivedGameDays: [
+      {
+        ...useGameStore.getState().archivedGameDays[0],
+        table: {
+          ...finished,
+          id: 'watten-1',
+          name: 'Wattentisch',
+          mode: 'watten',
+        },
+      },
+      ...useGameStore.getState().archivedGameDays,
+    ],
+  });
+  const names = (view: ReturnType<typeof renderer.create>) =>
+    view.root
+      .findByType(FlatList)
+      .props.data.map((table: { name: string }) => table.name);
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(<GameLobbyScreen />);
+  });
+  expect(names(view!)).toEqual(['Schafkopftisch']);
+  await act(async () => view.unmount());
+
+  useGameModeStore.setState({ game: 'watten' });
+  await act(async () => {
+    view = renderer.create(<GameLobbyScreen />);
+  });
+  expect(names(view!)).toEqual(['Wattentisch']);
+  await act(async () => {
+    view.root
+      .findByProps({ accessibilityLabel: 'Neuen Tisch erstellen' })
+      .props.onPress();
+  });
+  expect(mockNavigate).toHaveBeenCalledWith('CreateTable', { mode: 'watten' });
+  await act(async () => view.unmount());
+});
 
 it('opens a real table on the web', async () => {
   useGameStore.getState().createTable('Testtisch', [

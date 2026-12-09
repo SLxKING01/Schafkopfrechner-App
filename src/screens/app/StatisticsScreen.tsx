@@ -19,11 +19,11 @@ import { InteractionSheet } from '../../components/ui/InteractionSheet';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useOverviewNavigation } from '../../hooks/useOverviewNavigation';
 import {
-  statisticsGames,
   type StatisticsPeriod,
   statisticsPeriods,
   usePersonalStatistics,
 } from '../../hooks/usePersonalStatistics';
+import { useGameModeStore } from '../../store/gameModeStore';
 import {
   authColors,
   authControlSizes,
@@ -31,25 +31,17 @@ import {
   authSpacing,
 } from '../../theme';
 import { authTypography } from '../../theme/typography';
-import type { StatisticsMode } from '../../utils/statistics';
 
 export function StatisticsScreen() {
   const [tableId, setTableId] = useState<string>();
   const [period, setPeriod] = useState<StatisticsPeriod>('month');
-  const [picker, setPicker] = useState<'scope' | 'period' | 'game'>();
-  const [chosenGame, setChosenGame] = useState<StatisticsMode>();
-  // Only players who played both games pick one; otherwise it is the one
-  // they played.
-  const { userId, tables, personal, counts, byGame } =
-    usePersonalStatistics(period);
-  const bothGames = counts.schafkopf > 0 && counts.watten > 0;
-  const game: StatisticsMode =
-    chosenGame && bothGames
-      ? chosenGame
-      : counts.watten > 0 && !counts.schafkopf
-        ? 'watten'
-        : 'schafkopf';
-  const entries = byGame[game];
+  const [picker, setPicker] = useState<'scope' | 'period'>();
+  // The game chosen on the start screen; the other game's tables stay out.
+  const game = useGameModeStore((s) => s.game);
+  const { userId, tables, personal, counts, entries } = usePersonalStatistics(
+    period,
+    game,
+  );
   const {
     openTables,
     openStatisticsRound,
@@ -68,11 +60,6 @@ export function StatisticsScreen() {
     setPicker(undefined);
   }
 
-  function changeGame(next: StatisticsMode) {
-    setChosenGame(next);
-    setPicker(undefined);
-  }
-
   const header = <PageHeader title="Statistik" />;
   const filters = tables.length ? (
     <View style={styles.filters}>
@@ -82,14 +69,6 @@ export function StatisticsScreen() {
         expanded={picker === 'scope'}
         onPress={() => setPicker('scope')}
       />
-      {table || !bothGames ? null : (
-        <FilterField
-          label="Spiel auswählen"
-          value={statisticsGames.find((item) => item.id === game)!.label}
-          expanded={picker === 'game'}
-          onPress={() => setPicker('game')}
-        />
-      )}
       {table ? null : (
         <FilterField
           label="Zeitraum auswählen"
@@ -169,25 +148,9 @@ export function StatisticsScreen() {
             <StatHeading>
               {picker === 'scope'
                 ? 'Auswertung auswählen'
-                : picker === 'game'
-                  ? 'Spiel auswählen'
-                  : 'Zeitraum auswählen'}
+                : 'Zeitraum auswählen'}
             </StatHeading>
-            {picker === 'game' ? (
-              statisticsGames.map((item) => (
-                <PickerRow
-                  key={item.id}
-                  title={item.label}
-                  subtitle={
-                    item.id === 'watten'
-                      ? `${counts.watten} ${counts.watten === 1 ? 'Partie' : 'Partien'}`
-                      : `${counts.schafkopf} ${counts.schafkopf === 1 ? 'Spiel' : 'Spiele'}`
-                  }
-                  selected={item.id === game}
-                  onPress={() => changeGame(item.id)}
-                />
-              ))
-            ) : picker === 'period' ? (
+            {picker === 'period' ? (
               statisticsPeriods.map((item) => (
                 <PickerRow
                   key={item.id}
@@ -200,7 +163,11 @@ export function StatisticsScreen() {
               <>
                 <PickerRow
                   title="Mein Spiel"
-                  subtitle="Meine Spiele über alle zugeordneten Tische"
+                  subtitle={
+                    game === 'watten'
+                      ? 'Meine Partien über alle zugeordneten Watten-Tische'
+                      : 'Meine Spiele über alle zugeordneten Tische'
+                  }
                   selected={!table}
                   onPress={() => selectTable()}
                 />

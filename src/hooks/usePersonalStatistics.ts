@@ -32,7 +32,7 @@ export function usePersonalStatistics(
   game: StatisticsMode = 'schafkopf',
 ) {
   const userId = useAuthStore((s) => s.user?.id);
-  const overview = useGameOverview();
+  const overview = useGameOverview(game);
   const { openStatisticsRound } = useOverviewNavigation();
   const tables = overview.statisticsTables;
   const personal = useMemo(

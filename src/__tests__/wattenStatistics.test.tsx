@@ -5,6 +5,7 @@ import { createDefaultTableSettings } from '../constants/tableSettings';
 import { DashboardScreen } from '../screens/app/DashboardScreen';
 import { StatisticsScreen } from '../screens/app/StatisticsScreen';
 import { useAuthStore } from '../store/authStore';
+import { useGameModeStore } from '../store/gameModeStore';
 import { useGameStore } from '../store/gameStore';
 import { useMatchDayStore } from '../store/matchDayStore';
 import { usePlayerStore } from '../store/playerStore';
@@ -152,6 +153,7 @@ beforeEach(() => {
   });
   usePlayerStore.setState({ players: [] });
   useMatchDayStore.setState({ matchDays: [], activeMatchDayId: null });
+  useGameModeStore.setState({ game: 'schafkopf' });
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -226,7 +228,28 @@ it('lists every pair of a Watten table', async () => {
   ]);
 });
 
-it('keeps the Schafkopf statistics free of Watten and switches to Watten', async () => {
+it('keeps each game to its own menu', async () => {
+  await seed();
+  const schafkopf = buildGameOverview(
+    { ...store(), savedPlayers: [], matchDays: [], activeMatchDayId: null },
+    new Date(),
+    'schafkopf',
+  );
+  expect(schafkopf.statisticsTables.map((t) => t.name)).toEqual(['Schafkopf']);
+  expect(schafkopf.runningTables).toEqual([]);
+  const watten = buildGameOverview(
+    { ...store(), savedPlayers: [], matchDays: [], activeMatchDayId: null },
+    new Date(),
+    'watten',
+  );
+  expect(watten.statisticsTables.map((t) => t.name)).toEqual(['Watten']);
+  expect(watten.runningTables.map((r) => r.table.name)).toEqual(['Watten']);
+  // The limit of running tables counts both games.
+  expect(schafkopf.allRunningTables).toBe(1);
+  expect(watten.allRunningTables).toBe(1);
+});
+
+it('keeps the Schafkopf statistics free of Watten and shows Watten in its own menu', async () => {
   await seed();
   let view: ReturnType<typeof renderer.create>;
   await act(async () => {
@@ -240,9 +263,10 @@ it('keeps the Schafkopf statistics free of Watten and switches to Watten', async
           typeof node.props.onPress === 'function',
       )!;
   const text = () => JSON.stringify(view.toJSON());
-  expect(button('Spiel auswählen').props.accessibilityValue.text).toBe(
-    'Schafkopf',
-  );
+  // The game comes from the start screen; there is no game switch.
+  expect(
+    view.root.findAllByProps({ accessibilityLabel: 'Spiel auswählen' }),
+  ).toHaveLength(0);
   // Only the Schafkopf game: one Rufspiel, +0,20 €.
   expect(
     button('Spielbilanz im Verlauf').props.accessibilityValue.text,
@@ -254,12 +278,19 @@ it('keeps the Schafkopf statistics free of Watten and switches to Watten', async
     }).length,
   ).toBeGreaterThan(0);
   expect(text()).not.toMatch(/"Watten"/);
+  // The Watten table is not offered in the Schafkopf menu.
+  await act(async () => button('Auswertung auswählen').props.onPress());
+  expect(
+    view.root.findAllByProps({
+      accessibilityLabel: 'Watten, Watten · 3 Partien',
+    }),
+  ).toHaveLength(0);
+  await act(async () => view.unmount());
 
-  await act(async () => button('Spiel auswählen').props.onPress());
-  await act(async () => button('Watten, 3 Partien').props.onPress());
-  expect(button('Spiel auswählen').props.accessibilityValue.text).toBe(
-    'Watten',
-  );
+  await act(async () => useGameModeStore.setState({ game: 'watten' }));
+  await act(async () => {
+    view = renderer.create(<StatisticsScreen />);
+  });
   expect(text()).toContain('Mit Partner');
   expect(text()).toContain('Bernd');
   expect(text()).toContain('Retourschneider');
@@ -276,9 +307,10 @@ it('keeps the Schafkopf statistics free of Watten and switches to Watten', async
   await act(async () => view.unmount());
 });
 
-it('shows Watten right away to someone who only played Watten', async () => {
+it('shows Watten right away in the Watten menu', async () => {
   await seed();
   useGameStore.setState({ archivedGameDays: [] });
+  useGameModeStore.setState({ game: 'watten' });
   let view: ReturnType<typeof renderer.create>;
   await act(async () => {
     view = renderer.create(<StatisticsScreen />);
@@ -291,16 +323,27 @@ it('shows Watten right away to someone who only played Watten', async () => {
   await act(async () => view!.unmount());
 });
 
-it('counts Partien, not Spiele, for Watten tables on the start screen', async () => {
+it('shows each game only its own tables on the dashboard', async () => {
   await seed();
   let view: ReturnType<typeof renderer.create>;
   await act(async () => {
     view = renderer.create(<DashboardScreen />);
   });
-  const text = JSON.stringify(view!.toJSON());
-  expect(text).toContain('3 Partien');
-  expect(text).not.toContain('3 Spiele');
-  // The finished Schafkopf evening still counts games.
+  let text = JSON.stringify(view!.toJSON());
+  // The finished Schafkopf evening counts games; the Watten table is not here.
   expect(text).toContain('1 Spiel');
+  expect(text).not.toContain('Partien');
+  expect(text).not.toContain('Läuft gerade');
+  await act(async () => view!.unmount());
+
+  useGameModeStore.setState({ game: 'watten' });
+  await act(async () => {
+    view = renderer.create(<DashboardScreen />);
+  });
+  text = JSON.stringify(view!.toJSON());
+  expect(text).toContain('3 Partien');
+  expect(text).toContain('Partien gesamt');
+  expect(text).not.toContain('3 Spiele');
+  expect(text).not.toContain('1 Spiel');
   await act(async () => view!.unmount());
 });

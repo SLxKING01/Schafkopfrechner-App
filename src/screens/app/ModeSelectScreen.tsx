@@ -16,7 +16,7 @@ import { AppLogo } from '../../components/ui/AppLogo';
 import { AppText } from '../../components/ui/AppText';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import type { AppStackScreenProps } from '../../navigation/types';
-import { useGameStore } from '../../store/gameStore';
+import { useGameModeStore } from '../../store/gameModeStore';
 import {
   authColors as c,
   authControlSizes,
@@ -27,8 +27,7 @@ import {
   authTextStyles,
   authTypography,
 } from '../../theme';
-import type { GameTable } from '../../types/game';
-import { isWattenTable } from '../../utils/tableMode';
+import type { StatisticsMode } from '../../utils/statistics';
 
 const OBER: FanCard[] = [
   { suit: 'schellen', rank: 'O' },
@@ -82,22 +81,6 @@ function ComingSoonCard({
         <AppText style={s.soonCaption}>{caption}</AppText>
       </View>
     </View>
-  );
-}
-
-/** A running Watten table on this device, open or parked. */
-function hasRunningWattenTable(state: {
-  currentTable: GameTable | null;
-  activeGame: boolean;
-  archivedGameDays: { table: GameTable }[];
-}) {
-  return (
-    (state.activeGame &&
-      !!state.currentTable &&
-      isWattenTable(state.currentTable)) ||
-    state.archivedGameDays.some(
-      ({ table }) => table.isActive && isWattenTable(table),
-    )
   );
 }
 
@@ -157,6 +140,12 @@ export function ModeSelectScreen({
   navigation,
 }: AppStackScreenProps<'ModeSelect'>) {
   const { displayName, profile } = useOwnProfile();
+  const setGame = useGameModeStore((s) => s.setGame);
+  // Dashboard, Statistik and Tische then show only this game.
+  const openMenu = (game: StatisticsMode) => {
+    setGame(game);
+    navigation.navigate('AppTabs', { screen: 'Dashboard' });
+  };
   return (
     <AuthBackground withEdgeBorder={false} backgroundPattern={<Backdrop />}>
       <ScrollView
@@ -204,9 +193,7 @@ export function ModeSelectScreen({
             title="Schafkopfen"
             caption="Sauspiel, Solo, Wenz und Ramsch"
             hint="Öffnet das Schafkopf-Menü"
-            onPress={() =>
-              navigation.navigate('AppTabs', { screen: 'Dashboard' })
-            }
+            onPress={() => openMenu('schafkopf')}
           >
             <View style={s.oberFan}>
               <PlayingCardFan
@@ -219,12 +206,8 @@ export function ModeSelectScreen({
           <ModeCard
             title="Watten"
             caption="Zwei gegen zwei"
-            hint="Öffnet einen laufenden Watten-Tisch oder legt einen neuen an"
-            onPress={() =>
-              hasRunningWattenTable(useGameStore.getState())
-                ? navigation.navigate('AppTabs', { screen: 'GameLobby' })
-                : navigation.navigate('CreateTable', { mode: 'watten' })
-            }
+            hint="Öffnet das Watten-Menü"
+            onPress={() => openMenu('watten')}
           >
             <View style={s.wattenFan}>
               <PlayingCardFan

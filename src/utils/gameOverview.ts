@@ -127,8 +127,17 @@ function withWattenHands(table: GameTable, rounds: GameRound[]) {
   });
 }
 
-/** Archived copies are authoritative for finished tables; never count the current copy twice. */
-export function buildGameOverview(input: OverviewInput, now = new Date()) {
+/**
+ * Archived copies are authoritative for finished tables; never count the current copy twice.
+ * With `game` set, only that game's tables count (the menu of one game).
+ */
+export function buildGameOverview(
+  input: OverviewInput,
+  now = new Date(),
+  game?: StatisticsMode,
+) {
+  const ofGame = (table: GameTable) =>
+    !game || (game === 'watten') === isWattenTable(table);
   const rounds: OverviewRound[] = [];
   const payments: OverviewPayment[] = [];
   const playerStats: OverviewPlayer[] = [];
@@ -152,6 +161,13 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
     });
   for (const day of input.archivedGameDays)
     if (isSupportedTable(day.table)) days.set(day.table.id, day);
+  // Running tables of every game share one limit.
+  let allRunningTables = 0;
+  for (const [id, day] of days) {
+    if (!day.table.isActive) continue;
+    if (input.currentTable?.id !== id || input.activeGame) allRunningTables++;
+  }
+  for (const [id, day] of days) if (!ofGame(day.table)) days.delete(id);
   function addRounds(
     key: string,
     tableName: string,
@@ -280,6 +296,10 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
   // Evenings at tables this account lost access to stay in its statistics.
   for (const exited of input.exitedTables ?? []) {
     if (days.has(exited.tableId)) continue;
+    const exitedWatten = exited.rounds.some(
+      (round) => round.gameType === WATTEN_LABEL || round.gameType === 'watten',
+    );
+    if (game && (game === 'watten') !== exitedWatten) continue;
     completedTables++;
     addRounds(
       `table:${exited.tableId}`,
@@ -291,9 +311,10 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
     );
   }
   // Older offline games remain visible; they have no stored paid/unpaid payment status.
-  for (const day of input.matchDays) {
+  // They are all Schafkopf.
+  for (const day of game === 'watten' ? [] : input.matchDays) {
     const games = input.games.filter(
-      (game) => (game.matchDayId ?? input.activeMatchDayId) === day.id,
+      (entry) => (entry.matchDayId ?? input.activeMatchDayId) === day.id,
     );
     if (!games.length) continue;
     addRounds(
@@ -330,6 +351,8 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
     completedTables,
     activeTarget,
     activeTable: activeTarget ? input.currentTable : null,
+    /** Running tables of all games, for the shared limit. */
+    allRunningTables,
     /** The open table first, then parked ones by name. */
     runningTables: runningTables.sort(
       (a, b) =>

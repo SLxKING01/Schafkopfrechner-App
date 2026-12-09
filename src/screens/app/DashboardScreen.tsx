@@ -24,6 +24,7 @@ import { useOwnProfile } from '../../hooks/useOwnProfile';
 import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
 import type { AuthStackParamList } from '../../navigation/types';
 import { useAuthStore } from '../../store/authStore';
+import { useGameModeStore } from '../../store/gameModeStore';
 import { useGameStore } from '../../store/gameStore';
 import {
   authColors as c,
@@ -50,7 +51,10 @@ function count(n: number, one: string, many: string) {
 export function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
   const navigation = useNavigation();
-  const overview = useGameOverview();
+  // Only the game chosen on the start screen.
+  const game = useGameModeStore((s) => s.game);
+  const watten = game === 'watten';
+  const overview = useGameOverview(game);
   const players = useGameStore((s) => s.players);
   const {
     openTarget,
@@ -77,7 +81,7 @@ export function DashboardScreen() {
   const parkedTables = overview.runningTables.filter(
     (running) => running.target.kind === 'running',
   );
-  const canStartTable = overview.runningTables.length < MAX_RUNNING_TABLES;
+  const canStartTable = overview.allRunningTables < MAX_RUNNING_TABLES;
   const unpaid = useMemo(() => {
     const map = new Map<
       string,
@@ -149,6 +153,7 @@ export function DashboardScreen() {
       >
         <DashboardHeader
           username={username}
+          gameLabel={watten ? 'Watten' : 'Schafkopf'}
           onProfile={openProfile}
           onModes={openModes}
         />
@@ -158,11 +163,14 @@ export function DashboardScreen() {
             count={personal.summary.count}
             wins={personal.summary.wins}
             known={signedIn}
+            countLabel={watten ? 'Partien gesamt' : undefined}
             caption={
               signedIn
                 ? personal.summary.count
                   ? 'Über deine verknüpften Spielerkonten'
-                  : 'Deine Bilanz beginnt mit dem ersten Spiel'
+                  : watten
+                    ? 'Deine Bilanz beginnt mit der ersten Partie'
+                    : 'Deine Bilanz beginnt mit dem ersten Spiel'
                 : 'Melde dich an, um deine Bilanz zu speichern.'
             }
             onPress={openStatistics}

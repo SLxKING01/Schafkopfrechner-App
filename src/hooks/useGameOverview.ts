@@ -7,8 +7,10 @@ import { useGameStore } from '../store/gameStore';
 import { useMatchDayStore } from '../store/matchDayStore';
 import { usePlayerStore } from '../store/playerStore';
 import { buildGameOverview } from '../utils/gameOverview';
+import type { StatisticsMode } from '../utils/statistics';
 
-export function useGameOverview() {
+/** With `game` set, only that game's tables count. */
+export function useGameOverview(game?: StatisticsMode) {
   const currentTable = useGameStore((s) => s.currentTable);
   const players = useGameStore((s) => s.players);
   const rounds = useGameStore((s) => s.rounds);
@@ -51,6 +53,7 @@ export function useGameOverview() {
           exitedTables,
         },
         new Date(today),
+        game,
       ),
     [
       currentTable,
@@ -66,6 +69,7 @@ export function useGameOverview() {
       activeMatchDayId,
       exitedTables,
       today,
+      game,
     ],
   );
 }

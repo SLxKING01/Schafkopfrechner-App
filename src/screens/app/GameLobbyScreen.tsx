@@ -56,6 +56,7 @@ import {
   useSharedTableStatus,
 } from '../../services/shared/sharedTables';
 import { useAuthStore } from '../../store/authStore';
+import { useGameModeStore } from '../../store/gameModeStore';
 import { useGameStore } from '../../store/gameStore';
 import { useTableVisibilityStore } from '../../store/tableVisibilityStore';
 import { authColors } from '../../theme/colors';
@@ -303,6 +304,7 @@ export function GameLobbyScreen() {
     [focusCount, archivedGameDays],
   );
   const serverOpenPayments = useOpenPaymentCounts(userId, openPaymentsRefresh);
+  const game = useGameModeStore((s) => s.game);
   const [activeReorderTableId, setActiveReorderTableId] = useState<
     string | null
   >(null);
@@ -443,6 +445,8 @@ export function GameLobbyScreen() {
 
   const visibleTables = useMemo(() => {
     const sorted = baseTables
+      // Only the game chosen on the start screen.
+      .filter((table) => !!table.watten === (game === 'watten'))
       .map((table) => ({
         ...table,
         isFavorite:
@@ -470,6 +474,7 @@ export function GameLobbyScreen() {
   }, [
     activeGame,
     baseTables,
+    game,
     pinnedTableIds,
     removedTableIds,
     runningIds,
@@ -483,8 +488,10 @@ export function GameLobbyScreen() {
   );
 
   const openCreateTable = useCallback(() => {
-    navigation.navigate('CreateTable');
-  }, [navigation]);
+    if (game === 'watten')
+      navigation.navigate('CreateTable', { mode: 'watten' });
+    else navigation.navigate('CreateTable');
+  }, [game, navigation]);
 
   const openTable = useCallback(
     (table: TablePreview) => {
@@ -601,10 +608,15 @@ export function GameLobbyScreen() {
         ].map((table) => table.id);
       });
       const nextTableOrderIds = sanitizeTableOrderIds(ordered, visibleTableIds);
+      // The other game's tables are not shown here; keep their order.
+      const shown = new Set(visibleTableIds);
 
-      setPersistedTableOrderIds(nextTableOrderIds);
+      setPersistedTableOrderIds([
+        ...nextTableOrderIds,
+        ...safeTableOrderIds.filter((id) => !shown.has(id)),
+      ]);
     },
-    [setPersistedTableOrderIds, visibleTableIds],
+    [safeTableOrderIds, setPersistedTableOrderIds, visibleTableIds],
   );
 
   const handleDragBegin = useCallback(
