@@ -22,6 +22,7 @@ import { useGameOverview } from '../../hooks/useGameOverview';
 import { useOverviewNavigation } from '../../hooks/useOverviewNavigation';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
+import { useTabBarScroll } from '../../navigation/tabBarScroll';
 import type { AuthStackParamList } from '../../navigation/types';
 import { useAuthStore } from '../../store/authStore';
 import { useGameModeStore } from '../../store/gameModeStore';
@@ -49,6 +50,7 @@ function count(n: number, one: string, many: string) {
 }
 
 export function DashboardScreen() {
+  const tabBarScroll = useTabBarScroll();
   const user = useAuthStore((s) => s.user);
   const navigation = useNavigation();
   // Only the game chosen on the start screen.
@@ -147,6 +149,8 @@ export function DashboardScreen() {
       withEdgeBorder={false}
     >
       <ScrollView
+        onScroll={tabBarScroll.onScroll}
+        scrollEventThrottle={tabBarScroll.scrollEventThrottle}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}

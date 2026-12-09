@@ -23,6 +23,7 @@ import {
   statisticsPeriods,
   usePersonalStatistics,
 } from '../../hooks/usePersonalStatistics';
+import { useTabBarScroll } from '../../navigation/tabBarScroll';
 import { useGameModeStore } from '../../store/gameModeStore';
 import {
   authColors,
@@ -33,6 +34,7 @@ import {
 import { authTypography } from '../../theme/typography';
 
 export function StatisticsScreen() {
+  const tabBarScroll = useTabBarScroll();
   const [tableId, setTableId] = useState<string>();
   const [period, setPeriod] = useState<StatisticsPeriod>('month');
   const [picker, setPicker] = useState<'scope' | 'period'>();
@@ -83,6 +85,8 @@ export function StatisticsScreen() {
   return (
     <AuthBackground withEdgeBorder={false}>
       <ScrollView
+        onScroll={tabBarScroll.onScroll}
+        scrollEventThrottle={tabBarScroll.scrollEventThrottle}
         key={table?.id ?? 'overview'}
         style={styles.scroll}
         contentInsetAdjustmentBehavior="automatic"

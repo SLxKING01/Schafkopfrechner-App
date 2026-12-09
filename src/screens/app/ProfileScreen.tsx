@@ -31,6 +31,7 @@ import { openSupport } from '../../constants/legal';
 import { PROFILE_ACCENTS } from '../../constants/profileCustomization';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import { appAlert } from '../../lib/appAlert';
+import { useTabBarScroll } from '../../navigation/tabBarScroll';
 import type {
   AppStackParamList,
   AuthStackParamList,
@@ -61,6 +62,7 @@ type SettingsSectionProps = {
 };
 
 export function ProfileScreen() {
+  const tabBarScroll = useTabBarScroll();
   const navigation =
     useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const user = useAuthStore((state) => state.user);
@@ -202,6 +204,8 @@ export function ProfileScreen() {
   return (
     <AuthBackground>
       <ScrollView
+        onScroll={tabBarScroll.onScroll}
+        scrollEventThrottle={tabBarScroll.scrollEventThrottle}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
