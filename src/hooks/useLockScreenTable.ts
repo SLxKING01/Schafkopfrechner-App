@@ -8,6 +8,7 @@ import { useGameStore } from '../store/gameStore';
 import {
   type LockScreenSummary,
   lockScreenSummary,
+  lockScreenTapURL,
   sameLockScreenSummary,
 } from '../utils/lockScreenSummary';
 import type { LockScreenProps } from '../widgets/lockScreenTheme';
@@ -38,17 +39,31 @@ async function notificationsAllowed() {
   );
 }
 
+/** The activity this app run started; its tap target cannot be changed. */
+let started: { id: string; url: string | undefined } | null = null;
+
 async function showOnIOS(props: LockScreenProps | null) {
   const { default: activity } = await import('../widgets/TableLiveActivity');
-  const [running, ...extra] = activity.getInstances();
+  const [first, ...extra] = activity.getInstances();
+  let running: typeof first | undefined = first;
   // Only one table runs at a time; leftovers (e.g. after a crash) go away.
   await Promise.all(extra.map((instance) => instance.end('immediate')));
+  const url = props ? lockScreenTapURL(props) : undefined;
+  // One from an earlier app run, or one for the other game, gets the right
+  // tap target by starting anew.
+  if (
+    running &&
+    (!props || running.getId() !== started?.id || started.url !== url)
+  ) {
+    await running.end('immediate');
+    running = undefined;
+  }
   if (!props) {
-    await running?.end('immediate');
+    started = null;
     return;
   }
   if (running) await running.update(props);
-  else activity.start(props);
+  else started = { id: activity.start(props, url).getId(), url };
 }
 
 async function showOnAndroid(props: LockScreenProps | null) {
@@ -67,6 +82,7 @@ async function showOnAndroid(props: LockScreenProps | null) {
     title: props.tableName,
     text: props.detail,
     color: lockScreenTheme.gold,
+    url: lockScreenTapURL(props),
   });
 }
 

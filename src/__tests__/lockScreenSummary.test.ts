@@ -1,6 +1,9 @@
 import { useGameStore } from '../store/gameStore';
 import type { GameTable, Player, WattenPartie } from '../types/game';
-import { lockScreenSummary } from '../utils/lockScreenSummary';
+import {
+  lockScreenSummary,
+  lockScreenTapURL,
+} from '../utils/lockScreenSummary';
 import { createWattenSettings } from '../utils/watten';
 
 jest.mock('../lib/supabase', () => ({
@@ -200,5 +203,14 @@ describe('Watten', () => {
       detail: 'Wer spielt mit wem?',
       leftScore: '',
     });
+  });
+});
+
+describe('lockScreenTapURL (#20)', () => {
+  it('opens the game entry for Schafkopf only', () => {
+    expect(lockScreenTapURL({ mode: 'schafkopf' })).toBe(
+      'stammtischrechner://spiel-eintragen',
+    );
+    expect(lockScreenTapURL({ mode: 'watten' })).toBeUndefined();
   });
 });

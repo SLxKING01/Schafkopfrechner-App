@@ -9,6 +9,7 @@ import { isPlayedRound, roundWinnerIds } from './accounting';
 import { formatRoundGameType } from './cardSuits';
 import { getCurrentDealerId } from './dealerOrder';
 import { outstandingBalances } from './interimPayments';
+import { quickRoundURL } from './quickRound';
 import { isSchafkopfTable, isWattenTable } from './tableMode';
 import { otherTeam, partieStake, wattenScore } from './watten';
 
@@ -192,3 +193,10 @@ export function sameLockScreenSummary(
 ) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
+
+/**
+ * A tap opens the game entry (#20). It is Schafkopf only, so a Watten table
+ * just opens the app where it was.
+ */
+export const lockScreenTapURL = (summary: Pick<LockScreenSummary, 'mode'>) =>
+  summary.mode === 'schafkopf' ? quickRoundURL : undefined;
