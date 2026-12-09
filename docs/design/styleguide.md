@@ -57,6 +57,8 @@ Die App wird am Wirtshaustisch benutzt: mit einer Hand, nebenbei, oft spät am A
 - **Zahlungs-Buttons** („Bezahlt“, „Geld erhalten“ usw. in `SettlementCard`) haben volle Tippgröße (`authControlSizes.touch`), ebenso die Filter-Chips der Statistik und der Aufklapper „Verlauf (n)“ in „Meine Abrechnungen“. Keine Bedienelemente mit 36 px mehr.
 - **Eindrücken beim Tippen:** Gold-, App-, Spielaktions- und Zahlungs-Buttons nutzen gemeinsam `usePressFeedback` (`src/hooks/usePressFeedback.ts`), siehe „Bewegung“. Neue Buttons verwenden den Hook, keine eigenen `pressed`-Stile. Listenzeilen (z. B. Spieler in der Lobby) werden beim Drücken nur dunkler, damit beim Ziehen nichts wackelt.
 - **Aufleuchten nach einer Änderung:** Ändert sich ein „Offen“-Betrag in der Spielerliste der Lobby (Runde gespeichert, rückgängig gemacht oder von Mitspielern eingetragen), leuchtet er einmal kurz auf: gold im Plus, rot im Minus (`PulsingAmount` in `ActiveGameScreen`). Unveränderte Beträge bleiben ruhig.
+- **Tab-Leiste:** schwebende Pille (`FloatingTabBar` in `src/navigation/`) mit 16 px Abstand zu den Rändern, höchstens 480 px breit, 64 px hoch, halbtransparent mit Unschärfe, feinem Goldrand (`borderGold`) und Schatten. Der aktive Tab ist gold und hat `selectedSurface` als Hintergrund. Scrollt eine Tab-Seite nach unten, schrumpft sie auf 280 × 50 px und zeigt nur Symbole, der aktive Tab behält seinen Namen; nach oben scrollen, der Seitenanfang und ein Tab-Wechsel machen sie wieder groß. Jede Tab-Seite meldet ihr Scrollen über `useTabBarScroll` (`src/navigation/tabBarScroll.tsx`); neue Tab-Seiten hängen es an ihre Liste. Inhalte lassen unten mindestens 120 px frei.
+- **Sheets von unten** haben oben einen Griff und schließen beim Wischen nach unten: `InteractionSheet` von selbst, einfache Fenster in einem `Modal` (z. B. Regel-Infos in „Regeln & Tarife“) über `SwipeDownToClose` (`src/components/ui/`). Ab 80 px oder einem schnellen Wisch schließt es, sonst springt es zurück. Warnungen bleiben mittige Dialoge mit Bestätigung.
 
 ### Bewusst nicht so
 
@@ -277,6 +279,8 @@ Beide als Fade-In ohne Verzögerung mit Ease-out (`bezier(0.23, 1, 0.32, 1)`). S
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | Eindrücken (Buttons)  | 100 ms auf 96 % und `opacity: 0.9`, beim Loslassen 260 ms zurück mit leichtem Überschwingen (`bezier(0.34, 1.56, 0.64, 1)`) | nur Opacity, keine Größe  |
 | Aufleuchten (Beträge) | 150 ms auf 112 % mit farbigem Hof, 450 ms zurück, einmalig                                                                  | nur der Hof blendet       |
+| Tab-Leiste schrumpfen | 280 ms zwischen voller und kleiner Pille, Beschriftungen blenden über                                                       | bleibt immer groß         |
+| Sheet wegwischen      | folgt dem Finger, schließt ab 80 px oder schnellem Wisch, sonst 180 ms zurück                                               | unverändert               |
 
 ## Kompatibilität für ältere Screens
 
