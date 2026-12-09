@@ -1,0 +1,217 @@
+<title>Schafkopfrechner Logo-Varianten</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Manrope:wght@400;500;600&display=swap">
+<style>
+  /* Layout: ein Raster aus Varianten-Karten auf Spieltisch-Grün, jede mit großem Logo und Mini-Größen wie auf dem Homescreen. */
+  /* Bewusst einfarbig dunkel: die Seite zeigt die Logos in ihrer eigenen App-Umgebung. */
+  :root {
+    --bg: #07110B;
+    --felt: #0B1D16;
+    --card: #10241C;
+    --line: #20372D;
+    --gold: #D4AF37;
+    --gold-hi: #F2C94C;
+    --text: #F5F5F5;
+    --muted: #A8B9AD;
+    --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 32px; }
+  header { display: grid; gap: 10px; max-width: 68ch; }
+  .eyebrow { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+  h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 5vw, 42px); line-height: 1.1; margin: 0; text-wrap: balance; }
+  header p { margin: 0; color: var(--muted); }
+  .palette { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px 4px 5px; font-variant-numeric: tabular-nums; }
+  .chip i { width: 16px; height: 16px; border-radius: 50%; display: block; border: 1px solid rgba(255,255,255,.12); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 20px; }
+  article { background: var(--felt); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: grid; gap: 16px; align-content: start; min-width: 0; }
+  article.current { border-style: dashed; }
+  .logo { display: grid; place-items: center; background: var(--bg); border-radius: 14px; padding: 18px; }
+  .logo svg, .logo img { width: min(100%, 240px); height: auto; aspect-ratio: 1; display: block; border-radius: 22%; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h2 { font-family: var(--font-display); font-size: 21px; font-weight: 600; margin: 0; }
+  .tag { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); white-space: nowrap; }
+  .idea { margin: 0; color: var(--muted); }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; }
+  dt { color: var(--gold); font-weight: 600; }
+  dd { margin: 0; }
+  .sizes { display: flex; align-items: flex-end; gap: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .sizes figure { margin: 0; display: grid; justify-items: center; gap: 6px; }
+  .sizes svg, .sizes img { display: block; border-radius: 22%; }
+  .sizes figcaption { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  footer { color: var(--muted); font-size: 13px; max-width: 68ch; }
+  .compare { background: var(--felt); border: 1px solid var(--gold); border-radius: 18px; padding: 24px; display: grid; gap: 20px; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; }
+  .pair > div { display: grid; gap: 14px; justify-items: center; min-width: 0; }
+  .pair .big svg { width: min(100%, 340px); height: auto; aspect-ratio: 1; display: block; border-radius: 22%; }
+  .pair h3 { font-family: var(--font-display); font-size: 18px; font-weight: 600; margin: 0; }
+  .pair .sizes { width: 100%; justify-content: center; }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Schafkopfrechner · Logo</span>
+    <h1>Sieben Varianten zum Besprechen</h1>
+    <p>Alle Entwürfe nutzen die Farben der App: Gold auf Tischgrün, in derselben runden Plakette wie das heutige Icon. Unter jedem Logo siehst du es so klein wie auf dem Homescreen, in den Einstellungen und als Browser-Tab.</p>
+    <div class="palette">
+      <span class="chip"><i style="background:#07110B"></i>Hintergrund #07110B</span>
+      <span class="chip"><i style="background:#10241C"></i>Tischgrün #10241C</span>
+      <span class="chip"><i style="background:#D4AF37"></i>Gold #D4AF37</span>
+      <span class="chip"><i style="background:#C8944D"></i>Eichel</span>
+      <span class="chip"><i style="background:#6BA36E"></i>Gras</span>
+      <span class="chip"><i style="background:#E0635C"></i>Herz</span>
+      <span class="chip"><i style="background:#F2C94C"></i>Schellen</span>
+    </div>
+  </header>
+
+  <section class="compare" id="vergleich" aria-labelledby="vergleich-titel">
+    <h2 id="vergleich-titel">Kartenfächer im Vergleich</h2>
+    <div class="pair" id="pair"></div>
+  </section>
+
+  <section class="grid" id="grid"></section>
+
+  <footer>Das sind Entwürfe. Die gewählte Variante zeichne ich danach sauber als App-Icon, Startbild, Favicon und Android-Icon nach und tausche das Logo in der App aus.</footer>
+</div>
+
+<script>
+const GOLD = '#D4AF37';
+const SUIT = { eichel: '#C8944D', gras: '#6BA36E', herz: '#E0635C', schellen: '#F2C94C' };
+
+// Farbsymbole, zentriert um 0,0, etwa 120 Einheiten groß.
+const suits = {
+  eichel: c => `<g stroke="${c}"><path d="M0 -40 C0 -52 5 -58 14 -62"/><path d="M-38 -6 C-38 -30 -22 -40 0 -40 C22 -40 38 -30 38 -6 Z"/><path d="M-30 -2 C-32 26 -18 48 0 58 C18 48 32 26 30 -2"/></g>`,
+  gras: c => `<g stroke="${c}"><path d="M-40 46 C-52 -10 -10 -52 48 -50 C52 8 10 52 -40 46 Z"/><path d="M-40 46 L14 -8"/></g>`,
+  herz: c => `<g stroke="${c}"><path d="M0 50 C-30 26 -50 6 -50 -14 C-50 -34 -34 -46 -18 -46 C-8 -46 -2 -40 0 -32 C2 -40 8 -46 18 -46 C34 -46 50 -34 50 -14 C50 6 30 26 0 50 Z"/></g>`,
+  schellen: c => `<g stroke="${c}"><circle cx="0" cy="8" r="44"/><path d="M-42 -4 C-20 6 20 6 42 -4"/><path d="M-12 32 L12 32"/><circle cx="0" cy="-44" r="8"/></g>`
+};
+const place = (svg, x, y, s, w) => `<g transform="translate(${x} ${y}) scale(${s})" stroke-width="${w / s}">${svg}</g>`;
+
+const badge = inner => `<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" role="img">
+  <defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="62%" stop-color="${GOLD}" stop-opacity=".16"/><stop offset="100%" stop-color="${GOLD}" stop-opacity="0"/></radialGradient></defs>
+  <rect width="1024" height="1024" fill="#07110B"/>
+  <circle cx="512" cy="512" r="420" fill="url(#g)"/>
+  <circle cx="512" cy="512" r="362" fill="#0D1B13" stroke="${GOLD}" stroke-opacity=".45" stroke-width="6"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">${inner}</g></svg>`;
+
+const card = (x, y, w, h, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="30" fill="#10241C" stroke="${GOLD}" stroke-width="18" ${extra}/>`;
+
+// Symmetrischer Fächer aus drei Karten: hinten Gras und Herz, vorne die Eichel.
+const fan = (eichel, gras, herz) => badge(`
+  <g transform="rotate(-18 512 760)"><rect x="392" y="330" width="240" height="350" rx="30" fill="#0D1B13" stroke="${GOLD}" stroke-opacity=".7" stroke-width="16"/>${place(suits.gras(gras), 434, 384, .45, 10)}</g>
+  <g transform="rotate(18 512 760)"><rect x="392" y="330" width="240" height="350" rx="30" fill="#0D1B13" stroke="${GOLD}" stroke-opacity=".7" stroke-width="16"/>${place(suits.herz(herz), 590, 384, .42, 10)}</g>
+  ${card(392, 330, 240, 350)}
+  ${place(suits.eichel(eichel), 512, 505, 1.75, 18)}`);
+
+const variants = [
+  {
+    name: 'Heute', tag: 'aktuell', current: true, img: 'aktuell.png',
+    idea: 'Blatt und Herz aus Lucide-Icons. Das sind zwar die Farben Gras und Herz, als Schafkopf erkennt man es aber kaum.',
+    plus: 'Ruhig, gut lesbar, schon überall eingebaut.',
+    minus: 'Wirkt eher wie eine Natur- oder Gesundheits-App.'
+  },
+  {
+    name: 'Kartenfächer', tag: 'Karten',
+    idea: 'Drei Karten als Fächer, vorne die Eichel. Gras und Herz von heute stecken dahinter.',
+    plus: 'Sofort als Kartenspiel erkennbar, knüpft ans heutige Logo an.',
+    minus: 'Die kleinen Symbole hinten verschwinden in Mini-Größe.',
+    svg: fan(GOLD, GOLD, GOLD)
+  },
+  {
+    name: 'Kartenfächer bunt', tag: 'Karten · bunt', fresh: true,
+    idea: 'Derselbe Fächer, aber Eichel, Gras und Herz in ihren Farben aus der App. Die Kartenränder bleiben Gold.',
+    plus: 'Lebendiger, die Farben sind auch klein als Schafkopf-Farben lesbar.',
+    minus: 'Etwas weniger edel als die reine Gold-Variante.',
+    svg: fan(SUIT.eichel, SUIT.gras, SUIT.herz)
+  },
+  {
+    name: 'Vier Farben', tag: 'Farben · Gold',
+    idea: 'Eichel, Gras, Herz und Schellen im Quadrat. Die vier Farben des bayerischen Blatts sind das Erkennungszeichen.',
+    plus: 'Eindeutig Schafkopf, ruhig und edel in Gold.',
+    minus: 'Vier Symbole werden sehr klein schnell unruhig.',
+    svg: badge(`
+      ${place(suits.eichel(GOLD), 420, 420, 1.15, 18)}
+      ${place(suits.gras(GOLD), 604, 420, 1.15, 18)}
+      ${place(suits.herz(GOLD), 420, 604, 1.15, 18)}
+      ${place(suits.schellen(GOLD), 604, 610, 1.1, 18)}`)
+  },
+  {
+    name: 'Vier Farben bunt', tag: 'Farben · bunt',
+    idea: 'Gleiche Anordnung, aber jedes Symbol in seiner Farbe, so wie die Farben in der App schon markiert sind.',
+    plus: 'Lebendiger, fällt auf dem Homescreen mehr auf.',
+    minus: 'Weniger edel, die vier Farben konkurrieren mit dem Gold.',
+    svg: badge(`
+      ${place(suits.eichel(SUIT.eichel), 420, 420, 1.15, 18)}
+      ${place(suits.gras(SUIT.gras), 604, 420, 1.15, 18)}
+      ${place(suits.herz(SUIT.herz), 420, 604, 1.15, 18)}
+      ${place(suits.schellen(SUIT.schellen), 604, 610, 1.1, 18)}`)
+  },
+  {
+    name: 'Die Sau', tag: 'Charakter',
+    idea: 'Eine Karte mit Saukopf. Das Ass heißt beim Schafkopf Sau, und jeder Spieler kennt den Begriff.',
+    plus: 'Witzig, unverwechselbar, mit Augenzwinkern.',
+    minus: 'Wer kein Schafkopf spielt, sieht nur ein Schwein.',
+    svg: badge(`
+      ${card(372, 322, 280, 390)}
+      <g stroke="${GOLD}" stroke-width="18">
+        <path d="M444 452 L428 392 L482 430"/><path d="M580 452 L596 392 L542 430"/>
+        <circle cx="512" cy="530" r="94"/>
+        <ellipse cx="512" cy="560" rx="44" ry="30"/>
+      </g>
+      <g fill="${GOLD}" stroke="none">
+        <circle cx="496" cy="560" r="8"/><circle cx="528" cy="560" r="8"/>
+        <circle cx="474" cy="504" r="10"/><circle cx="550" cy="504" r="10"/>
+      </g>`)
+  },
+  {
+    name: 'Karte und Stock', tag: 'Rechner',
+    idea: 'Eine Eichel-Karte neben einem Münzstapel. Zeigt, wofür die App da ist: Schafkopf spielen und abrechnen.',
+    plus: 'Erklärt den Zweck der App am besten.',
+    minus: 'Zwei Motive, wirkt klein etwas voller.',
+    svg: badge(`
+      <g transform="rotate(-10 450 520)">${card(320, 330, 230, 340)}${place(suits.eichel(GOLD), 435, 500, 1.6, 18)}</g>
+      <g stroke="${GOLD}" stroke-width="18" fill="#0D1B13">
+        <path d="M570 640 L570 668 A76 26 0 0 0 722 668 L722 640"/>
+        <path d="M570 596 L570 624 A76 26 0 0 0 722 624 L722 596"/>
+        <path d="M570 552 L570 580 A76 26 0 0 0 722 580 L722 552"/>
+        <ellipse cx="646" cy="552" rx="76" ry="26"/>
+      </g>`)
+  },
+  {
+    name: 'Eichel pur', tag: 'Minimal',
+    idea: 'Nur die Eichel, groß und klar. Die Eichel steht für den Eichel-Ober, den höchsten Trumpf.',
+    plus: 'Am besten lesbar in jeder Größe, sehr markant.',
+    minus: 'Ohne Karte weniger klar als Spiel-App erkennbar.',
+    svg: badge(`${place(suits.eichel(GOLD), 512, 520, 3.2, 26)}`)
+  }
+];
+
+const pair = document.getElementById('pair');
+for (const [label, svg] of [['Gold', fan(GOLD, GOLD, GOLD)], ['Bunt', fan(SUIT.eichel, SUIT.gras, SUIT.herz)]]) {
+  const d = document.createElement('div');
+  d.innerHTML = `<div class="big">${svg}</div><h3>${label}</h3>
+    <div class="sizes">${[72, 48, 32, 20].map(s => `<figure>${svg.replace('<svg ', `<svg width="${s}" height="${s}" `)}<figcaption>${s} px</figcaption></figure>`).join('')}</div>`;
+  pair.appendChild(d);
+}
+
+const grid = document.getElementById('grid');
+for (const v of variants) {
+  const art = v.img ? `<img src="${v.img}" alt="Logo ${v.name}">` : v.svg;
+  const mini = s => v.img
+    ? `<figure><img src="${v.img}" width="${s}" height="${s}" alt=""><figcaption>${s} px</figcaption></figure>`
+    : `<figure>${v.svg.replace('<svg ', `<svg width="${s}" height="${s}" `)}<figcaption>${s} px</figcaption></figure>`;
+  const el = document.createElement('article');
+  if (v.current) el.className = 'current';
+  if (v.fresh) el.id = 'kartenfaecher-bunt';
+  el.innerHTML = `
+    <div class="logo">${art}</div>
+    <div class="head"><h2>${v.name}</h2><span class="tag">${v.tag}</span></div>
+    <p class="idea">${v.idea}</p>
+    <dl><dt>Stärke</dt><dd>${v.plus}</dd><dt>Schwäche</dt><dd>${v.minus}</dd></dl>
+    <div class="sizes">${[72, 48, 32, 20].map(mini).join('')}</div>`;
+  grid.appendChild(el);
+}
+</script>
