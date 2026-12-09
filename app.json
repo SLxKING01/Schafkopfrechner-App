@@ -22,7 +22,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.simon.stammtischrechner"
+      "package": "com.simon.stammtischrechner",
+      "permissions": ["android.permission.POST_NOTIFICATIONS"]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -30,6 +31,13 @@
     "plugins": [
       "expo-font",
       "expo-secure-store",
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.com.simon.stammtischrechner",
+          "widgets": []
+        }
+      ],
       [
         "expo-splash-screen",
         {

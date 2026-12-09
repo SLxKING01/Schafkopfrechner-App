@@ -13,6 +13,7 @@ import { AppLoadingScreen } from '../components/AppLoadingScreen';
 import { ProfileSetupPrompt } from '../components/profile/ProfileSetupPrompt';
 import { useCloudSync } from '../hooks/useCloudSync';
 import { useFriendsSession } from '../hooks/useFriendsSession';
+import { useLockScreenTable } from '../hooks/useLockScreenTable';
 import { useProfileSession } from '../hooks/useOwnProfile';
 import { useRestoreGame } from '../hooks/useRestoreGame';
 import { useStoresHydrated } from '../hooks/useStoresHydrated';
@@ -255,6 +256,7 @@ export function RootNavigator() {
   const lastRecoveryCode = useRef<string | null>(null);
   useFriendsSession();
   useProfileSession();
+  useLockScreenTable();
   const sharedCacheOwner = useGameStore(
     (state) => state.currentTable?.shared?.userId,
   );

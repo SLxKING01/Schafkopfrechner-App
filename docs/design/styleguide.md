@@ -70,6 +70,15 @@ Die App wird am Wirtshaustisch benutzt: mit einer Hand, nebenbei, oft spät am A
 - **Ungespeicherte Runde schließen:** mittiger Dialog „Runde nicht gespeichert“ (Titel `subtitle`, Text `caption`). Genau ein Gold-Button: am gemeinsamen Tisch „Entwurf behalten“, darunter „Weiter bearbeiten“ als Rahmen-Button und „Entwurf verwerfen“ als roter Textlink; am eigenen Tisch „Weiter bearbeiten“ und der Textlink „Verwerfen und schließen“. Mockup: `design/eingabe-schliessen-mockup.html`.
 - **Solo-Eingabe:** kein eigener Ansager-Block. Alleinspieler und Ergebnis werden in der Spielerliste gewählt, der Alleinspieler trägt dort den goldenen Hinweis „Alleinspieler“. Bei Partnerspielen (Sauspiel, Hochzeit, Kreuzbock) bleibt der Ansager-Block.
 
+- **Sperrbildschirm** (laufender Tisch; iOS Live Activity `src/widgets/TableLiveActivity.tsx`, Android-Benachrichtigung `src/widgets/TableNotification.tsx`, Inhalt aus `lockScreenSummary`, gesteuert von `useLockScreenTable`):
+  - erscheint, solange ein Tisch läuft, folgt jeder gespeicherten Runde und verschwindet, wenn der Abend endet oder der Tisch verlassen wird;
+  - Karte `tableCard`, Rundung `sm` (16), Innenabstand 16 (iOS) bzw. 12 (Android); oben der Tischname (18 / 600) und rechts grau die Lage („Schafkopf · Spiel 12“, „Partie 3 · bis 15“);
+  - **Schafkopf:** Kacheln `tableCardElevated` für „Geber“ und „Faktor“ (Label 11 grau, Wert 15 / 700 gold); den Faktor gibt es erst ab 2×. Rechts der eigene Betrag wie im Dashboard: grün „Du bekommst 3,40 €“, rot „Du zahlst 1,00 €“ (24 / 700), ohne Vorzeichen; bei 0 und an Tischen ohne eigenes Konto entfällt er. Darunter „Letzte Runde“ mit „Gewonnen · Sauspiel“ (grün), „Verloren · Sauspiel“ (rot) bzw. ohne eigenen Platz „Sepp und Toni · Sauspiel“ (weiß);
+  - **Watten:** kein Betrag. Spielstand groß und weiß in der Mitte (24 / 700), links das andere Paar grau, rechts das eigene fett als „Du / Vroni“; ein erhöhter Einsatz steht gold hinter der Partie. Zwischen zwei Partien steht „Wer spielt mit wem?“;
+  - **Dynamic Island:** kompakt links Spiel-Nr. bzw. Spielstand, rechts der eigene Betrag mit Vorzeichen (sonst der Geber gold), aufgeklappt dieselben Zeilen wie die Karte;
+  - **Android eingeklappt** (ca. 64 dp): Tischname, darunter „Geber Sepp“ (gold, mit Faktor ab 2×) und der eigene Betrag in einer Zeile. Eine eigene Zeile mit dem App-Namen gibt es nicht; den Kopf der Benachrichtigung zeichnet das System;
+  - **Ausnahmen von den Grundsätzen:** keine Icons (Lucide läuft dort nicht, SF Symbols bzw. Material-Icons wären ein Stilbruch) und Systemschrift statt Inter. Tokens kommen trotzdem aus `src/theme/`: Das Widget-Layout läuft in einer eigenen Umgebung ohne Imports, deshalb reist `lockScreenTheme` (`src/widgets/lockScreenTheme.ts`) mit den Props. Auf iOS zeichnet das System die Rundung der Karte, ein Goldrand ist dort nicht möglich.
+
 ### Bewusst nicht so
 
 - **Regeln & Tarife** bleiben bei „Neuer Tisch“ ausgeklappt und direkt einstellbar, keine Zusammenfassung mit „Anpassen“.
