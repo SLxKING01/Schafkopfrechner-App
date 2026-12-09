@@ -34,6 +34,7 @@ import { AppButton } from '../ui/AppButton';
 import { AppIcon } from '../ui/AppIcon';
 import { AppSwitch } from '../ui/AppSwitch';
 import { AppText } from '../ui/AppText';
+import { SwipeDownToClose } from '../ui/SwipeDownToClose';
 
 type TableSettingsEditorProps = {
   settings: TableSettings;
@@ -492,7 +493,11 @@ export const TableSettingsEditor = memo(function TableSettingsEditor({
               </Pressable>
             </View>
           ) : (
-            <View style={styles.infoSheet}>
+            <SwipeDownToClose
+              key={info?.label}
+              onClose={() => setInfo(null)}
+              style={styles.infoSheet}
+            >
               <View style={styles.infoHeader}>
                 <View style={styles.infoHeading}>
                   <AppText style={styles.infoKicker}>
@@ -525,7 +530,7 @@ export const TableSettingsEditor = memo(function TableSettingsEditor({
               >
                 {info?.description ?? ''}
               </AppText>
-            </View>
+            </SwipeDownToClose>
           )}
         </SafeAreaView>
       </Modal>
