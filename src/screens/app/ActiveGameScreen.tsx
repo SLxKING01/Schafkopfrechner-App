@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  ChevronRight,
   Ellipsis,
   History,
   ListOrdered,
@@ -13,6 +14,7 @@ import {
   SlidersHorizontal,
   UserPlus,
   UsersRound,
+  X,
 } from 'lucide-react-native';
 import {
   memo,
@@ -76,6 +78,7 @@ import type { AppStackScreenProps } from '../../navigation/types';
 import { reliableStorage } from '../../storage/reliableStorage';
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
+import { useGestureTipStore } from '../../store/gestureTipStore';
 import { authColors } from '../../theme/colors';
 import { authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
@@ -260,6 +263,12 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
   } | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('players');
   const [draggingPlayers, setDraggingPlayers] = useState(false);
+  const showGestureTip = useGestureTipStore(
+    (state) => state.hydrated && !state.playerGesturesKnown,
+  );
+  const markGesturesKnown = useGestureTipStore(
+    (state) => state.markPlayerGesturesKnown,
+  );
   const dragTableId = useRef<string | undefined>(undefined);
   const [roundComposerVisible, setRoundComposerVisible] = useState(false);
   const [composerSession, setComposerSession] = useState(0);
@@ -856,6 +865,7 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
           onDragBegin={() => {
             dragTableId.current = useGameStore.getState().currentTable?.id;
             setDraggingPlayers(true);
+            markGesturesKnown();
             triggerSelectionHaptic();
           }}
           onDragEnd={({ data }) => {
@@ -899,7 +909,7 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                       <AppIcon
                         icon={ListOrdered}
                         size="sm"
-                        color={screenColors.gold}
+                        color={screenColors.muted}
                       />
                     </Pressable>
                   </View>
@@ -934,14 +944,14 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                 }
                 onPressPlayer={(player) => openRoundComposer(player.id)}
                 onPressCoin={togglePlacedCoin}
-                onOpenActions={() =>
-                  canManage &&
-                  currentTable &&
+                onOpenActions={() => {
+                  markGesturesKnown();
+                  if (!canManage || !currentTable) return;
                   setPlayerActions({
                     tableId: currentTable.id,
                     playerId: player.id,
-                  })
-                }
+                  });
+                }}
               />
             </View>
           )}
@@ -980,13 +990,25 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                     Alle offenen Beträge ausgeglichen
                   </AppText>
                 ) : null}
+                {rounds.length === 0 && showGestureTip ? (
+                  // Hidden gestures are explained once, until first used.
+                  <View style={styles.gestureTip}>
+                    <AppText style={styles.gestureTipText}>
+                      <AppText style={styles.gestureTipLead}>Tipp:</AppText>{' '}
+                      Spieler gedrückt halten für Aktionen, am Griff ziehen zum
+                      Umsortieren.
+                    </AppText>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Tipp schließen"
+                      onPress={markGesturesKnown}
+                      style={styles.gestureTipClose}
+                    >
+                      <AppIcon icon={X} size="sm" color={screenColors.muted} />
+                    </Pressable>
+                  </View>
+                ) : null}
               </View>
-              {rounds.length === 0 ? (
-                <AppText style={styles.dragHint}>
-                  Griff gedrückt halten und ziehen oder Listensymbol nutzen ·
-                  Spielernamen für Aktionen gedrückt halten
-                </AppText>
-              ) : null}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Zwischenabrechnung öffnen"
@@ -996,13 +1018,16 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                     tableId: currentTable.id,
                   })
                 }
-                style={{ minHeight: 44, justifyContent: 'center' }}
+                style={styles.settleLink}
               >
-                <AppText
-                  style={{ color: screenColors.gold, fontWeight: '700' }}
-                >
+                <AppText style={styles.settleLinkText}>
                   Bezahlen & weiterspielen
                 </AppText>
+                <AppIcon
+                  icon={ChevronRight}
+                  size="sm"
+                  color={screenColors.muted}
+                />
               </Pressable>
               <SharedTablePanel />
               {finishDayButton}
@@ -1053,7 +1078,12 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                   }}
                 />
               </View>
-              <AppText style={styles.multiplierKpiValue}>
+              <AppText
+                style={[
+                  styles.multiplierKpiValue,
+                  roundMultiplier > 1 && styles.multiplierKpiValueActive,
+                ]}
+              >
                 {roundMultiplier}×
               </AppText>
             </View>
@@ -1569,7 +1599,11 @@ function SeatOrderModal({
                       {player.name}
                     </Text>
                     {player.isPaused ? (
-                      <AppText style={styles.dealerLabel}>Pausiert</AppText>
+                      <AppText
+                        style={[styles.dealerLabel, styles.statusLabelMuted]}
+                      >
+                        Pausiert
+                      </AppText>
                     ) : null}
                     {id === dealerId ? (
                       <AppText style={styles.dealerLabel}>Geber</AppText>
@@ -1748,7 +1782,7 @@ const SegmentButton = memo(function SegmentButton({
         icon={Icon}
         size="sm"
         weight="strong"
-        color={selected ? authColors.onGold : screenColors.gold}
+        color={selected ? screenColors.gold : screenColors.muted}
       />
       <AppText
         style={[styles.segmentText, selected && styles.segmentTextActive]}
@@ -1843,9 +1877,13 @@ const PlayerRankingRow = memo(function PlayerRankingRow({
             ) : null}
           </Text>
           {player.isPaused ? (
-            <AppText style={styles.dealerLabel}>Pausiert</AppText>
+            <AppText style={[styles.dealerLabel, styles.statusLabelMuted]}>
+              Pausiert
+            </AppText>
           ) : !participating ? (
-            <AppText style={styles.dealerLabel}>Setzt aus</AppText>
+            <AppText style={[styles.dealerLabel, styles.statusLabelMuted]}>
+              Setzt aus
+            </AppText>
           ) : null}
           {isDealer ? (
             <AppText style={styles.dealerLabel}>Geber</AppText>
@@ -2236,11 +2274,41 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 16,
   },
-  dragHint: {
-    color: screenColors.soft,
-    fontSize: authTypography.tiny,
-    textAlign: 'center',
-    marginTop: 12,
+  multiplierKpiValueActive: {
+    color: screenColors.gold,
+  },
+  gestureTip: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: authSpacing.xs,
+    marginHorizontal: authSpacing.md,
+    marginTop: authSpacing.sm,
+  },
+  gestureTipText: {
+    color: screenColors.muted,
+    flex: 1,
+    fontSize: authTypography.control,
+    lineHeight: 17,
+  },
+  gestureTipLead: {
+    color: screenColors.text,
+    fontWeight: '700',
+  },
+  gestureTipClose: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    minWidth: 44,
+  },
+  settleLink: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: authSpacing.xs,
+    minHeight: 44,
+  },
+  settleLinkText: {
+    color: screenColors.text,
+    fontWeight: '700',
   },
 
   orderHeader: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -2290,7 +2358,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   multiplierKpiValue: {
-    color: screenColors.gold,
+    color: screenColors.muted,
     fontSize: authTypography.subhead,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
@@ -2347,6 +2415,10 @@ const styles = StyleSheet.create({
     gap: 8,
     alignItems: 'center',
     minHeight: 52,
+  },
+  statusLabelMuted: {
+    borderColor: authColors.controlSeparator,
+    color: screenColors.muted,
   },
   dealerLabel: {
     color: screenColors.gold,
@@ -2512,16 +2584,16 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16,
     shadowRadius: 18,
   },
+  // The selection is a quiet dark surface, not a gold button: gold is
+  // kept for what matters right now (dealer, factor above 1×).
   segmentIndicator: {
-    backgroundColor: screenColors.gold,
+    backgroundColor: authColors.tableCardElevated,
+    borderColor: authColors.borderGold,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: authRadius.pill,
     bottom: 3,
     left: 3,
     position: 'absolute',
-    shadowColor: screenColors.gold,
-    shadowOffset: { height: 8, width: 0 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
     top: 3,
   },
   segmentButton: {
@@ -2535,12 +2607,12 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   segmentText: {
-    color: screenColors.gold,
+    color: screenColors.muted,
     fontSize: authTypography.caption,
     fontWeight: '900',
   },
   segmentTextActive: {
-    color: authColors.onGold,
+    color: screenColors.gold,
   },
   stack: { marginTop: 16 },
   historyHeaderStack: {

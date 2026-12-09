@@ -12,6 +12,7 @@ import { EditTableScreen } from '../screens/app/EditTableScreen';
 import { reliableStorage } from '../storage/reliableStorage';
 import { useAuthStore } from '../store/authStore';
 import { useGameStore } from '../store/gameStore';
+import { useGestureTipStore } from '../store/gestureTipStore';
 import { emptyTariffOptions } from '../utils/roundTariff';
 
 const renderer = jest.requireActual('react-test-renderer');
@@ -108,6 +109,7 @@ jest.mock('react-native', () => {
 });
 
 beforeEach(() => {
+  useGestureTipStore.setState({ playerGesturesKnown: false, hydrated: true });
   jest.replaceProperty(Platform, 'OS', 'web');
   navigate.mockClear();
   useGameStore.setState({
@@ -826,7 +828,7 @@ it('allows one Leger per player and combines four players into a 16x factor', as
       .filter((child: unknown) => typeof child === 'string')
       .join(' ');
   expect(lobbyText()).toContain('Erstes Spiel eintragen:');
-  expect(lobbyText()).toContain('Griff gedrückt halten');
+  expect(lobbyText()).toContain('Spieler gedrückt halten für Aktionen');
   expect(
     view.root
       .findAllByType(G)
