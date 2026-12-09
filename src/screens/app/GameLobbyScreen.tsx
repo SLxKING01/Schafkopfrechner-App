@@ -33,7 +33,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import DraggableFlatList, {
+import {
+  NestableDraggableFlatList,
+  NestableScrollContainer,
   type RenderItemParams,
 } from 'react-native-draggable-flatlist';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -619,27 +621,40 @@ export function GameLobbyScreen() {
     [safeTableOrderIds, setPersistedTableOrderIds, visibleTableIds],
   );
 
-  const handleDragBegin = useCallback(
-    (index: number) => {
-      const table = visibleTables[index];
-
-      if (table) {
-        setActiveReorderTableId(table.id);
-      }
-
-      if (Platform.OS !== 'web') {
-        void Haptics.selectionAsync();
-      }
-    },
+  // "Laufend" and "Abgeschlossen" are separate lists: a table is only
+  // moved within its own group and the headings stay where they are.
+  // Finishing a table happens in the table itself, not by dragging.
+  const tableGroups = useMemo(
+    () =>
+      [0, 1]
+        .map((group) => ({
+          group,
+          title: group === 0 ? 'Laufend' : 'Abgeschlossen',
+          tables: visibleTables.filter((table) => groupOf(table) === group),
+        }))
+        .filter((entry) => entry.tables.length > 0),
     [visibleTables],
   );
 
+  const handleDragBegin = useCallback((table: TablePreview | undefined) => {
+    if (table) {
+      setActiveReorderTableId(table.id);
+    }
+
+    if (Platform.OS !== 'web') {
+      void Haptics.selectionAsync();
+    }
+  }, []);
+
   const handleDragEnd = useCallback(
-    (data: TablePreview[]) => {
-      reorderTables(data);
+    (group: number, data: TablePreview[]) => {
+      reorderTables([
+        ...data,
+        ...visibleTables.filter((table) => groupOf(table) !== group),
+      ]);
       setActiveReorderTableId(null);
     },
-    [reorderTables],
+    [reorderTables, visibleTables],
   );
 
   const closeLeaveTable = useCallback(() => {
@@ -730,8 +745,16 @@ export function GameLobbyScreen() {
 
   const renderTableItem = useCallback(
     (params: TableRenderParams) => (
-      <View style={styles.tableListItem}>
-        {params.item.groupStart ? (
+      <View
+        style={
+          // In a drag list the group's wrapper already holds the gap.
+          'getIndex' in params && params.getIndex() === 0
+            ? undefined
+            : styles.tableListItem
+        }
+      >
+        {/* The drag lists show their heading above the list instead. */}
+        {params.item.groupStart && !('drag' in params) ? (
           <AppText accessibilityRole="header" style={styles.groupTitle}>
             {groupOf(params.item) === 0 ? 'Laufend' : 'Abgeschlossen'}
           </AppText>
@@ -858,35 +881,36 @@ export function GameLobbyScreen() {
           }
         />
       ) : (
-        <DraggableFlatList
-          containerStyle={styles.scroller}
-          activationDistance={16}
-          animationConfig={{ damping: 22, mass: 0.72, stiffness: 185 }}
-          autoscrollSpeed={110}
-          autoscrollThreshold={120}
+        <NestableScrollContainer
           contentContainerStyle={styles.content}
-          data={visibleTables}
-          dragItemOverflow
-          extraData={activeReorderTableId}
-          keyExtractor={(table) => table.id}
           keyboardShouldPersistTaps="handled"
-          nestedScrollEnabled
-          renderItem={renderTableItem}
-          scrollEnabled={activeReorderTableId === null}
           showsVerticalScrollIndicator={false}
           style={styles.scroller}
-          onDragBegin={handleDragBegin}
-          onDragEnd={({ data }) => handleDragEnd(data)}
-          onRelease={() => setActiveReorderTableId(null)}
-          ListHeaderComponent={listHeader}
-          ListEmptyComponent={
-            <EmptyGameState
-              icon={Spade}
-              title="Noch kein Tisch"
-              message="Tische, denen du zugeordnet bist, erscheinen hier automatisch. Über das Plus kannst du einen Tisch erstellen."
-            />
-          }
-        />
+        >
+          {listHeader}
+          {tableGroups.map(({ group, title, tables }) => (
+            <View key={group} style={styles.tableListItem}>
+              <AppText accessibilityRole="header" style={styles.groupTitle}>
+                {title}
+              </AppText>
+              <NestableDraggableFlatList
+                activationDistance={16}
+                animationConfig={{ damping: 22, mass: 0.72, stiffness: 185 }}
+                autoscrollSpeed={110}
+                autoscrollThreshold={120}
+                data={tables}
+                dragItemOverflow
+                extraData={activeReorderTableId}
+                keyExtractor={(table) => table.id}
+                keyboardShouldPersistTaps="handled"
+                renderItem={renderTableItem}
+                onDragBegin={(index) => handleDragBegin(tables[index])}
+                onDragEnd={({ data }) => handleDragEnd(group, data)}
+                onRelease={() => setActiveReorderTableId(null)}
+              />
+            </View>
+          ))}
+        </NestableScrollContainer>
       )}
 
       {visibility.hydrated ? (
