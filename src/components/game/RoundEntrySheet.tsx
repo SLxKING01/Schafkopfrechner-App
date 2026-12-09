@@ -62,6 +62,7 @@ import {
 } from '../../utils/customRound';
 import { participationRevision, roundPlayers } from '../../utils/dealerOrder';
 import { formatOverviewMoney } from '../../utils/gameOverview';
+import { parseAmountCents } from '../../utils/parseAmount';
 import { roundHistoryFingerprint } from '../../utils/roundHistory';
 import {
   calculatePartyAmount,
@@ -595,7 +596,7 @@ export function RoundEntrySheet({
     calculationError =
       error instanceof Error ? error.message : 'Bitte Eingabe prüfen.';
   }
-  const manualCents = toSafeCents(Number(draft.manualAmount.replace(',', '.')));
+  const manualCents = parseAmountCents(draft.manualAmount);
   const amountCents = customMode
     ? customSummary.amountCents
     : stockDeposit

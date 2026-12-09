@@ -19,6 +19,7 @@ import {
   outstandingBalances,
   paymentRevision,
 } from '../../utils/interimPayments';
+import { parseAmountCents } from '../../utils/parseAmount';
 import { tableAccess } from '../../utils/tableAccess';
 import { GoldButton } from '../auth/GoldButton';
 import { AppButton } from '../ui/AppButton';
@@ -112,7 +113,25 @@ export function InterimPaymentsPanel({
   }
   const candidates =
     stockCents > 0 ? makeSuggestions(balances, table) : suggestions;
-  const cents = toSafeCents(Number(amount.replace(',', '.')));
+  const cents = parseAmountCents(amount);
+  const maxCents = selected ? toSafeCents(selected.payment.amount) : null;
+  // Says right at the field what will be saved, or why it cannot be.
+  const amountFeedback =
+    !selected || !amount.trim()
+      ? null
+      : cents === null
+        ? { error: true, text: 'Bitte einen Betrag wie 2,50 eingeben.' }
+        : cents === 0
+          ? { error: true, text: 'Bitte einen Betrag über 0 € eingeben.' }
+          : maxCents !== null && cents > maxCents
+            ? {
+                error: true,
+                text: `Höchstens ${money(maxCents / 100)} – so viel ist noch offen.`,
+              }
+            : {
+                error: false,
+                text: `Wird gespeichert als ${money(cents / 100)}`,
+              };
   const valid =
     selected &&
     cents !== null &&
@@ -199,8 +218,16 @@ export function InterimPaymentsPanel({
             value={amount}
             onChangeText={setAmount}
             editable={!busy}
-            style={s.input}
+            style={[s.input, amountFeedback?.error && s.inputError]}
           />
+          {amountFeedback ? (
+            <AppText
+              accessibilityLiveRegion="polite"
+              style={[s.feedback, amountFeedback.error && s.feedbackError]}
+            >
+              {amountFeedback.text}
+            </AppText>
+          ) : null}
           <GoldButton
             title="Zwischenzahlung speichern"
             disabled={!valid || busy || needsRetry}
@@ -338,6 +365,13 @@ const s = StyleSheet.create({
     fontSize: authTypography.subhead,
   },
   note: { color: authColors.textSecondary, lineHeight: 22 },
+  feedback: {
+    color: authColors.textSecondary,
+    fontSize: authTypography.caption,
+    marginTop: -authSpacing.xs,
+  },
+  feedbackError: { color: authColors.error },
+  inputError: { borderColor: authColors.error },
   text: { color: authColors.textPrimary, flexShrink: 1 },
   row: {
     gap: authSpacing.sm,

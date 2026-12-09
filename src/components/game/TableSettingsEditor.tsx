@@ -578,6 +578,10 @@ const SettingRow = memo(function SettingRow({
   const isMultiplier = entry.mode === 'multiplier';
   const label = definition.label;
   const editing = entry.enabled && draft !== null;
+  // Tariffs go in 10-cent steps; say so while typing instead of rounding silently.
+  const draftCents = draft === null ? null : parseCustomAmountCents(draft);
+  const roundedDraftCents =
+    draftCents === null ? null : Math.round(draftCents / 10) * 10;
 
   function closeTariffInput() {
     setDraft(null);
@@ -744,7 +748,14 @@ const SettingRow = memo(function SettingRow({
         <View style={styles.tariffInputGroup}>
           {invalidTariff ? (
             <AppText accessibilityRole="alert" style={styles.tariffError}>
-              Gib einen gültigen Eurobetrag ein, z. B. 0,35.
+              Gib einen gültigen Eurobetrag ein, z. B. 0,30.
+            </AppText>
+          ) : draftCents !== null &&
+            roundedDraftCents !== null &&
+            roundedDraftCents !== draftCents ? (
+            <AppText accessibilityLiveRegion="polite" style={styles.tariffNote}>
+              Tarife gehen in 10-Cent-Schritten: wird{' '}
+              {formatValue(roundedDraftCents / 100, entry.mode)} €.
             </AppText>
           ) : null}
           <View style={styles.tariffInputActions}>
@@ -877,6 +888,9 @@ const styles = StyleSheet.create({
   },
   tariffError: {
     color: authColors.textPrimary,
+  },
+  tariffNote: {
+    color: authColors.textSecondary,
   },
   valueBox: {
     alignItems: 'center',

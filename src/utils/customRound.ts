@@ -1,5 +1,6 @@
 import type { GameRound, Player, PlayerBalance } from '../types/game';
 import { calculateRoundBalances, toSafeCents } from './accounting';
+import { parseAmountCents } from './parseAmount';
 
 export type CustomRoundDraft = Record<
   string,
@@ -7,10 +8,7 @@ export type CustomRoundDraft = Record<
 >;
 
 export function parseCustomAmountCents(amount: string) {
-  const value = amount.trim();
-  return /^\d+(?:[,.]\d{1,2})?$/.test(value)
-    ? toSafeCents(Number(value.replace(',', '.')))
-    : null;
+  return parseAmountCents(amount);
 }
 
 export function initialCustomRoundDraft(

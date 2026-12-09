@@ -254,7 +254,7 @@ it('protects player references and leaves new players uncharged for historical b
     distribution,
   );
 });
-it.each(['', '1,', '-1', 'abc', '1,234', 'Infinity'])(
+it.each(['', '-1', 'abc', '1,234', '2,505', 'Infinity'])(
   'does not accept incomplete or invalid currency input %s',
   (amount) => {
     const result = summarizeCustomRound(players, {

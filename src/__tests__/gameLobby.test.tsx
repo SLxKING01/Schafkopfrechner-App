@@ -539,6 +539,49 @@ it('records partial and full payments through the live table without closing or 
   expect(useGameStore.getState().currentTable!.interimPayments).toHaveLength(2);
   await act(async () => ui.view.unmount());
 });
+it('reads an interim amount the way it is typed and explains a refusal at the field', async () => {
+  const ui = await mountInterim();
+  await act(async () =>
+    ui.view.root
+      .findByProps({
+        accessibilityLabel: 'Simon an Anna: Zwischenzahlung erfassen',
+      })
+      .props.onPress(),
+  );
+  const type = async (amount: string) =>
+    act(async () =>
+      ui.view.root
+        .findByProps({ accessibilityLabel: 'Bereits bezahlter Betrag' })
+        .props.onChangeText(amount),
+    );
+  const text = () =>
+    ui.view.root
+      .findAllByType(jest.requireActual('react-native').Text)
+      .flatMap((node: { props: { children: unknown } }) =>
+        [node.props.children].flat(),
+      )
+      .filter((child: unknown) => typeof child === 'string')
+      .join(' ');
+  const saveDisabled = () =>
+    ui.view.root
+      .findAllByType(GoldButton)
+      .find(
+        (n: { props: { title: string } }) =>
+          n.props.title === 'Zwischenzahlung speichern',
+      )!.props.disabled;
+
+  await type('99');
+  expect(text()).toContain('Höchstens 10,00 € – so viel ist noch offen.');
+  expect(saveDisabled()).toBe(true);
+  await type('zwei');
+  expect(text()).toContain('Bitte einen Betrag wie 2,50 eingeben.');
+  await type('6,- €');
+  expect(text()).toContain('Wird gespeichert als 6,00 €');
+  expect(saveDisabled()).toBe(false);
+  await ui.press('Zwischenzahlung speichern');
+  expect(useGameStore.getState().settlements[0].amount).toBe(4);
+  await act(async () => ui.view.unmount());
+});
 it('retries a failed payment write without registering another payment', async () => {
   const ui = await mountInterim();
   await act(async () =>
