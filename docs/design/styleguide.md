@@ -24,26 +24,30 @@ Farben und Abstände werden nicht vom Test erzwungen, gelten aber genauso. `node
 
 Die App wird am Wirtshaustisch benutzt: mit einer Hand, nebenbei, oft spät am Abend. Neue und überarbeitete Screens werden gegen diese Regeln geprüft (nach den „Laws of UX“).
 
-| Regel                                    | Was sie für uns heißt                                                                                                   |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **Nähe** (Law of Proximity)              | Ein Hinweis steht direkt bei dem, was er erklärt. Ein Sperrgrund steht am gesperrten Button, nicht am Seitenanfang.     |
-| **Gemeinsame Fläche**                    | Was zusammengehört, liegt in derselben Karte oder Leiste. Was sich gegenseitig beeinflusst, steht nebeneinander.        |
-| **Hilfe am Ort der Handlung**            | Niemand liest Anleitungen. Hilfe erscheint dort, wo gehandelt wird, und nur so lange, wie sie gebraucht wird.           |
-| **Wenig Last** (Cognitive Load)          | Jeder Text und jedes Element muss etwas bringen. Hinweise ohne Aussage (z. B. „ausgeglichen“ bei 0 Spielen) entfallen.  |
-| **Ende zählt** (Peak-End Rule)           | Die Abrechnung ist das Ende des Abends und muss klar, freundlich und fehlerfrei sein.                                   |
-| **Eine Hauptaktion**                     | Gold nur für die eine Hauptaktion eines Screens. Alles andere ist Rahmen-Button oder Textlink.                          |
-| **Gute Voreinstellungen**                | Die meisten lassen Voreinstellungen stehen. Sie müssen zum üblichen Stammtisch passen (z. B. Wenz an, Varianten aus).   |
-| **App trägt die Komplexität**            | Tarife, Stock, Leger und Faktoren rechnet die App. Der Spieler gibt nur ein, was am Tisch passiert ist.                 |
-| **Große Ziele, kurze Wege**              | Tippflächen mindestens `authControlSizes.touch`. Häufige Aktionen im Daumenbereich, häufigste Option zuerst.            |
-| **Sofortige Antwort**                    | Eine eingetragene Runde erscheint sofort; der Abgleich läuft im Hintergrund.                                            |
-| **Spürbare Rückmeldung**                 | Jeder Button gibt beim Drücken sichtbar nach. Was sich durch eine Aktion ändert, leuchtet kurz auf.                     |
-| **Offenes bleibt sichtbar** (Zeigarnik)  | Unerledigtes (offene Zahlungen) steht konkret da, wo man ohnehin hinschaut: welcher Tisch, wie viel, was dich betrifft. |
-| **Nähe zum Ziel zeigen** (Goal-Gradient) | Wo etwas abgeschlossen werden soll, zeigt ein Fortschritt, wie weit es ist („1 von 3 bezahlt“).                         |
+| Regel                                            | Was sie für uns heißt                                                                                                                                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Nähe** (Law of Proximity)                      | Ein Hinweis steht direkt bei dem, was er erklärt. Ein Sperrgrund steht am gesperrten Button, nicht am Seitenanfang.                                                                                     |
+| **Gemeinsame Fläche**                            | Was zusammengehört, liegt in derselben Karte oder Leiste. Was sich gegenseitig beeinflusst, steht nebeneinander.                                                                                        |
+| **Hilfe am Ort der Handlung**                    | Niemand liest Anleitungen. Hilfe erscheint dort, wo gehandelt wird, und nur so lange, wie sie gebraucht wird.                                                                                           |
+| **Wenig Last** (Cognitive Load)                  | Jeder Text und jedes Element muss etwas bringen. Hinweise ohne Aussage (z. B. „ausgeglichen“ bei 0 Spielen) entfallen.                                                                                  |
+| **Ende zählt** (Peak-End Rule)                   | Die Abrechnung ist das Ende des Abends und muss klar, freundlich und fehlerfrei sein.                                                                                                                   |
+| **Eine Hauptaktion**                             | Gold nur für die eine Hauptaktion eines Screens. Alles andere ist Rahmen-Button oder Textlink.                                                                                                          |
+| **Gold heißt wichtig** (Von Restorff)            | Gold sticht nur heraus, wenn es selten ist: Hauptaktion und was gerade zählt (Geber, Faktor über 1×). Überschriften, Symbole, Status-Chips und Auswahlen ohne besonderen Anlass bleiben weiß oder grau. |
+| **Einmal erklären** (Paradox of the Active User) | Versteckte Gesten werden einmal als Tipp mit ✕ erklärt und verschwinden nach der ersten Benutzung für immer, statt als Dauertext stehen zu bleiben.                                                     |
+| **Gute Voreinstellungen**                        | Die meisten lassen Voreinstellungen stehen. Sie müssen zum üblichen Stammtisch passen (z. B. Wenz an, Varianten aus).                                                                                   |
+| **App trägt die Komplexität**                    | Tarife, Stock, Leger und Faktoren rechnet die App. Der Spieler gibt nur ein, was am Tisch passiert ist.                                                                                                 |
+| **Große Ziele, kurze Wege**                      | Tippflächen mindestens `authControlSizes.touch`. Häufige Aktionen im Daumenbereich, häufigste Option zuerst.                                                                                            |
+| **Sofortige Antwort**                            | Eine eingetragene Runde erscheint sofort; der Abgleich läuft im Hintergrund.                                                                                                                            |
+| **Spürbare Rückmeldung**                         | Jeder Button gibt beim Drücken sichtbar nach. Was sich durch eine Aktion ändert, leuchtet kurz auf.                                                                                                     |
+| **Offenes bleibt sichtbar** (Zeigarnik)          | Unerledigtes (offene Zahlungen) steht konkret da, wo man ohnehin hinschaut: welcher Tisch, wie viel, was dich betrifft.                                                                                 |
+| **Nähe zum Ziel zeigen** (Goal-Gradient)         | Wo etwas abgeschlossen werden soll, zeigt ein Fortschritt, wie weit es ist („1 von 3 bezahlt“).                                                                                                         |
 
 ### Festgelegte Muster
 
 - **Hinweise zur Spielerliste** (Lobby) stehen unten in der Listenkarte (`dragTableEnd`), nicht frei darüber oder darunter.
-- **Erster Schritt:** Ein Tisch mit vier aktiven Spielern und ohne Runde zeigt in der Liste „Erstes Spiel eintragen: Tippe auf den Spieler, der angesagt hat.“ (gestrichelter Goldrahmen). Er und der Gesten-Hinweis verschwinden mit der ersten Runde.
+- **Erster Schritt:** Ein Tisch mit vier aktiven Spielern und ohne Runde zeigt in der Liste „Erstes Spiel eintragen: Tippe auf den Spieler, der angesagt hat.“ (gestrichelter Goldrahmen). Er verschwindet mit der ersten Runde.
+- **Gesten-Tipp:** Solange noch keine Runde läuft, steht unten in der Listenkarte einmalig „Tipp: Spieler gedrückt halten für Aktionen, am Griff ziehen zum Umsortieren.“ mit ✕. Er verschwindet für immer nach dem ersten Ziehen, dem ersten langen Drücken oder dem ✕; der Merker gilt pro Gerät (`useGestureTipStore`, `src/store/gestureTipStore.ts`). Weitere versteckte Gesten werden genauso erklärt.
+- **Gold auf dem Tisch-Screen:** Gold tragen nur der Geber-Chip, der Gesamtfaktor ab 2× und das Aufleuchten geänderter Beträge. Der Umschalter Spieler/Verlauf zeigt die Auswahl als dunkle Fläche (`tableCardElevated`) mit feinem Goldrand und goldener Schrift, die andere Seite grau. „Setzt aus“ und „Pausiert“ sind graue Chips, Sortier-Symbol und Faktor 1× grau, „Bezahlen & weiterspielen“ ist ein weißer Textlink mit Pfeil.
 - **Turbo Ramsch** sitzt als Schalter in der unteren Leiste neben dem Gesamtfaktor, auf den er wirkt.
 - **Leere Listen** zeigen keine Spaltenköpfe und keine Bedienhinweise, nur den leeren Zustand (`EmptyGameState`).
 - **Offene Abrechnungen im Dashboard:** Bei einem Tisch nennt die Zeile seinen Namen, „2 von 3 Zahlungen offen“ und zeigt denselben kleinen Fortschrittsbalken; bei mehreren Tischen „N Tische noch offen · M Zahlungen offen“. Angemeldete sehen zusätzlich ihren eigenen Betrag: grün „Du bekommst noch …“, rot „Du zahlst noch … an Name“ (Empfänger nur, wenn es genau einer ist). Gäste sehen keinen persönlichen Betrag.
