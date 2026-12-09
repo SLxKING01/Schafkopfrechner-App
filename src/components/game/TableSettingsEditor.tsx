@@ -74,15 +74,21 @@ const WATTEN_ROWS = {
   },
   tension: {
     id: 'tensionAt',
-    label: 'Gespannt ab',
+    label: 'Gespannt',
     description:
-      'Ab diesem Punktestand ist ein Paar gespannt und darf nicht mehr bieten. Die App zeigt das nur an. Üblich ist Ziel − 2.',
+      'Ab diesem Punktestand ist ein Paar gespannt und darf nicht mehr bieten. Üblich ist Ziel − 2.',
+  },
+  tensionMark: {
+    id: 'tensionMark',
+    label: 'Gespannt-Strich',
+    description:
+      'Automatisch: Die App zieht den Strich, sobald ein Paar gespannt ist. Von Hand: Ihr setzt ihn selbst; der Knopf dafür erscheint erst, wenn ein Paar gespannt sein kann. Für den Retourschneider zählt dann der gesetzte Strich.',
   },
   stake: {
     id: 'stakePerLoser',
-    label: 'Betrag pro Partie',
+    label: 'Betrag',
     description:
-      'Jeder Verlierer zahlt diesen Betrag, jeder Gewinner erhält ihn. Schneider und Retourschneider vervielfachen ihn.',
+      'Jeder Verlierer zahlt diesen Betrag pro Partie, jeder Gewinner erhält ihn. Schneider und Retourschneider vervielfachen ihn. Vor jeder Partie lässt er sich für diese eine Partie erhöhen.',
   },
   schneider: {
     id: 'schneider',
@@ -274,10 +280,68 @@ export const TableSettingsEditor = memo(function TableSettingsEditor({
             onToggle={() => undefined}
             onValueChange={(value) => changeWatten({ tensionAt: value })}
           />
+          <View style={[styles.row, styles.rowDivider]}>
+            <View style={styles.rowLine}>
+              <Pressable
+                accessibilityLabel={`Info zu ${WATTEN_ROWS.tensionMark.label}`}
+                accessibilityRole="button"
+                onPress={() => showInfo(WATTEN_ROWS.tensionMark)}
+                style={({ pressed }) => [
+                  styles.nameButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text numberOfLines={1} style={styles.rowLabel}>
+                  {WATTEN_ROWS.tensionMark.label}
+                </Text>
+                <AppIcon icon={Info} size="sm" color={INFO_ICON_COLOR} />
+              </Pressable>
+            </View>
+            <View
+              style={[
+                styles.markChoices,
+                fontScale >= 1.3 && styles.modeChoicesStacked,
+              ]}
+            >
+              {(
+                [
+                  ['auto', 'Automatisch'],
+                  ['manual', 'Von Hand'],
+                ] as const
+              ).map(([id, label]) => {
+                const checked = (watten.tensionMark ?? 'auto') === id;
+                return (
+                  <Pressable
+                    key={id}
+                    testID={`watten-mark-${id}`}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Gespannt-Strich ${label}`}
+                    accessibilityState={{ checked }}
+                    aria-checked={checked}
+                    onPress={() => changeWatten({ tensionMark: id })}
+                    style={[
+                      styles.modeChoice,
+                      fontScale < 1.3 && styles.modeChoiceFlex,
+                      checked && styles.modeChoiceActive,
+                    ]}
+                  >
+                    <AppText
+                      style={[
+                        styles.modeChoiceText,
+                        checked && styles.modeChoiceTextActive,
+                      ]}
+                    >
+                      {label}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
         </View>
       </View>
       <View style={styles.section}>
-        <AppText style={styles.sectionTitle}>Betrag</AppText>
+        <AppText style={styles.sectionTitle}>Abrechnung</AppText>
         <View style={styles.card}>
           <SettingRow
             divided={false}
@@ -834,6 +898,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: authSpacing.sm,
     padding: authSpacing.sm,
+  },
+  // Under the label, flush with the row content (row pads left md, right sm).
+  markChoices: {
+    flexDirection: 'row',
+    gap: authSpacing.sm,
+    paddingRight: authSpacing.xs,
   },
   modeChoicesStacked: {
     flexDirection: 'column',

@@ -55,7 +55,10 @@ export function isValidWattenSettings(value: unknown): value is WattenSettings {
     factor(value.retourSchneider) &&
     (value.entry === undefined ||
       value.entry === 'teams' ||
-      value.entry === 'single')
+      value.entry === 'single') &&
+    (value.tensionMark === undefined ||
+      value.tensionMark === 'auto' ||
+      value.tensionMark === 'manual')
   );
 }
 
@@ -96,7 +99,10 @@ function partie(
     (value.discardedAt !== undefined && !time(value.discardedAt)) ||
     (value.roundId !== undefined && !text(value.roundId)) ||
     (value.finishedAt !== undefined) !== (value.roundId !== undefined) ||
-    (value.finishedAt !== undefined && value.discardedAt !== undefined)
+    (value.finishedAt !== undefined && value.discardedAt !== undefined) ||
+    (value.stake !== undefined &&
+      !((toSafeCents(value.stake as number) ?? 0) > 0)) ||
+    (value.marks !== undefined && !Array.isArray(value.marks))
   )
     return false;
   for (const hand of value.hands as unknown[]) {
@@ -112,6 +118,22 @@ function partie(
     )
       return false;
     handIds.add(hand.id);
+  }
+  for (const mark of (value.marks ?? []) as unknown[]) {
+    if (
+      !record(mark) ||
+      !text(mark.id) ||
+      handIds.has(mark.id) ||
+      (mark.team !== 0 && mark.team !== 1) ||
+      !Number.isInteger(mark.afterHands) ||
+      (mark.afterHands as number) < 0 ||
+      (mark.afterHands as number) > value.hands.length ||
+      !time(mark.createdAt) ||
+      !actor(mark.actor) ||
+      (mark.deletedAt !== undefined && !time(mark.deletedAt))
+    )
+      return false;
+    handIds.add(mark.id);
   }
   return true;
 }

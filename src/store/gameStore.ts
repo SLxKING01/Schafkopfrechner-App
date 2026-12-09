@@ -90,6 +90,7 @@ import {
 } from '../utils/tableOrder';
 import {
   addHand,
+  addMark,
   buildPartieRound,
   createWattenState,
   deleteHand,
@@ -394,8 +395,9 @@ export function roundHistoryActor(): import('../types/game').RoundHistoryActor {
 }
 
 export type WattenChange =
-  | { kind: 'start'; teams: [WattenPair, WattenPair] }
+  | { kind: 'start'; teams: [WattenPair, WattenPair]; stake?: number }
   | { kind: 'hand'; team: WattenTeam; points: number }
+  | { kind: 'mark'; team: WattenTeam }
   | { kind: 'undo'; team?: WattenTeam }
   | { kind: 'delete'; handId: string }
   | { kind: 'book' }
@@ -437,7 +439,12 @@ export function planWattenChange(
           )
         )
           return null;
-        return withWatten(startPartie(watten, change.teams));
+        return withWatten(
+          startPartie(watten, change.teams, {
+            stake: change.stake,
+            settings,
+          }),
+        );
       }
       case 'hand':
         if (!current) return null;
@@ -450,6 +457,12 @@ export function planWattenChange(
             change.points,
             roundHistoryActor(),
           ),
+        });
+      case 'mark':
+        if (!current) return null;
+        return withWatten({
+          ...watten,
+          current: addMark(current, settings, change.team, roundHistoryActor()),
         });
       case 'undo': {
         if (!current) return null;

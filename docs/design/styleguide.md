@@ -50,6 +50,7 @@ Die App wird am Wirtshaustisch benutzt: mit einer Hand, nebenbei, oft spät am A
 - **Gesten-Tipp:** Solange noch keine Runde läuft, steht unten in der Listenkarte einmalig „Tipp: Spieler gedrückt halten für Aktionen, am Griff ziehen zum Umsortieren.“ mit ✕. Er verschwindet für immer nach dem ersten Ziehen, dem ersten langen Drücken oder dem ✕; der Merker gilt pro Gerät (`useGestureTipStore`, `src/store/gestureTipStore.ts`). Weitere versteckte Gesten werden genauso erklärt.
 - **Gold auf dem Tisch-Screen:** Gold tragen nur der Geber-Chip, der Gesamtfaktor ab 2× und das Aufleuchten geänderter Beträge. Der Umschalter Spieler/Verlauf zeigt die Auswahl als dunkle Fläche (`tableCardElevated`) mit feinem Goldrand und goldener Schrift, die andere Seite grau. „Setzt aus“ und „Pausiert“ sind graue Chips, Sortier-Symbol und Faktor 1× grau, „Bezahlen & weiterspielen“ ist ein weißer Textlink mit Pfeil.
 - **Betragsfelder:** Jeder Eurobetrag wird mit `parseAmountCents` (`src/utils/parseAmount.ts`) gelesen, nie mit eigenem `Number(…replace(',', '.'))`. Angenommen werden u. a. „2,5“, „2.50“, „2,50 €“, „1,-“, „1.234,50“ und „50 ct“; mehr als zwei Nachkommastellen und Unklares werden abgelehnt, nicht still gerundet. Unter dem Feld steht klein, was gespeichert wird („Wird gespeichert als 2,50 €“), oder rot der Grund, warum nicht („Höchstens 3,20 € – so viel ist noch offen.“). Rundet die App selbst (Tarife in 10-Cent-Schritten), sagt sie es beim Tippen.
+- **Wert-Regler** (Tarife, Watten-Punkte, Faktoren, Betrag pro Partie): überall derselbe wie in `SettingRow` (`TableSettingsEditor`): links das Label (16 / 700), rechts ein 40 px hohes Feld (`valueBox`: dunkle Fläche, feiner Goldrand, Rundung 12) mit goldenem − und + (je 36 px breit, `hitSlop` 4) und dem Wert in der Mitte (15 / 700, tabellarische Ziffern). Beträge ändern sich um 10 Cent; ein Tipp auf den Betrag öffnet die Tastatur mit „Abbrechen“ / „Übernehmen“ und dem Rundungshinweis. Keine runden Einzel-Buttons und keine Erklärzeile unter dem Wert: Was gemeint ist, sagt das Label. Steht ein Regler allein und nicht in einer Einstellungsliste (z. B. „Betrag für nächste Partie:“ auf „Wer spielt mit wem?“), steht das Label mittig als Überschrift über der Kachel; die Kachel bleibt so breit wie in der Liste und steht zentriert darunter, mit 12 (`md`) Abstand zur Überschrift. Weicht ein Betrag vom Tischwert ab, steht er gold.
 - **Turbo Ramsch** sitzt als Schalter in der unteren Leiste neben dem Gesamtfaktor, auf den er wirkt.
 - **Leere Listen** zeigen keine Spaltenköpfe und keine Bedienhinweise, nur den leeren Zustand (`EmptyGameState`).
 - **Offene Abrechnungen im Dashboard:** Bei einem Tisch nennt die Zeile seinen Namen, „2 von 3 Zahlungen offen“ und zeigt denselben kleinen Fortschrittsbalken; bei mehreren Tischen „N Tische noch offen · M Zahlungen offen“. Angemeldete sehen zusätzlich ihren eigenen Betrag: grün „Du bekommst noch …“, rot „Du zahlst noch … an Name“ (Empfänger nur, wenn es genau einer ist). Gäste sehen keinen persönlichen Betrag.
@@ -212,6 +213,24 @@ Gezeichnete Spielkarten (Kartenfächer der Startseite): Fläche `cardFace` (`#F3
 | `xl`     |   24 |
 | `xxl`    |   32 |
 | `xxxl`   |   44 |
+
+**Alle Abstände sind Vielfache von 4**, überall in der App: Innen- und Außenabstände, `gap`, Positionen. Sie kommen aus der Skala oben; 20 (`lgPlus`) und 44 (`xxxl`) nur dort, wo nichts anderes passt.
+
+### Welcher Abstand wohin
+
+| Stelle                                                    | Abstand        |
+| --------------------------------------------------------- | -------------- |
+| Seitenrand links und rechts                               | 16 (`lg`)      |
+| Oben unter der Statusleiste (Overlays ohne Header)        | 48             |
+| Zwischen Blöcken einer Seite (Kopf, Karte, Liste, Aktion) | 12 (`md`)      |
+| Zwischen Abschnitten einer langen Seite                   | 24 (`xl`)      |
+| Überschrift zu ihrem Inhalt, Buttons in einer Liste       | 8 (`sm`)       |
+| Zeilen im Seitenkopf (Kicker, Titel, Unterzeile)          | 4 (`xs`)       |
+| Innenabstand von Karten seitlich                          | 12 (`md`)      |
+| Unten auf Seiten mit Tab-Leiste                           | mindestens 120 |
+
+- Inhalte folgen direkt aufeinander. Die Fußaktionen eines Schritts (die Gold-Aktion oder Textlinks wie „Abend beenden“ und „Zur Tischübersicht“) stehen unten im Daumenbereich; der freie Raum liegt dann zwischen Inhalt und Fuß, nicht zwischen einzelnen Blöcken.
+- Kacheln und Felder sind so breit wie ihr Inhalt braucht (Wert-Regler, Chips). Volle Breite nur für Listenzeilen, Karten und Haupt-Buttons.
 
 ### Rundungen (`authRadius`)
 

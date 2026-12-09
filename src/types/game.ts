@@ -64,7 +64,15 @@ export type WattenSettings = {
    * the counting screen can still switch.
    */
   entry?: WattenEntryMode;
+  /**
+   * Who draws the Gespannt-Strich: the app as soon as a pair is gespannt
+   * ('auto', the default when missing) or the players by hand ('manual').
+   * By hand only the drawn Strich counts as gespannt for the Retourschneider.
+   */
+  tensionMark?: WattenTensionMark;
 };
+
+export type WattenTensionMark = 'auto' | 'manual';
 
 export type WattenEntryMode = 'teams' | 'single';
 
@@ -81,12 +89,27 @@ export type WattenHand = {
   deletedAt?: string;
 };
 
+/** A Gespannt-Strich drawn by hand. */
+export type WattenMark = {
+  id: string;
+  team: WattenTeam;
+  /** Drawn after this many entries of hands (deleted ones included). */
+  afterHands: number;
+  createdAt: string;
+  actor: RoundHistoryActor;
+  deletedAt?: string;
+};
+
 /** Hands until one pair reaches the target. Only a finished Partie brings money. */
 export type WattenPartie = {
   id: string;
   number: number;
   teams: [WattenPair, WattenPair];
   hands: WattenHand[];
+  /** Strokes drawn by hand (tensionMark 'manual'). */
+  marks?: WattenMark[];
+  /** Euro per loser for this Partie when raised above the table amount. */
+  stake?: number;
   finishedAt?: string;
   /** The money round booked for this Partie. */
   roundId?: string;

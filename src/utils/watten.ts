@@ -13,6 +13,7 @@ import type {
   GameTable,
   RoundHistoryActor,
   WattenHand,
+  WattenMark,
   WattenPair,
   WattenPartie,
   WattenResult,
@@ -78,6 +79,47 @@ export function wattenTension(
   return [score[0] >= settings.tensionAt, score[1] >= settings.tensionAt];
 }
 
+export const isManualMark = (settings: Pick<WattenSettings, 'tensionMark'>) =>
+  settings.tensionMark === 'manual';
+
+/** Strokes drawn by hand that still count. */
+export function activeMarks(partie: Pick<WattenPartie, 'marks'>) {
+  return (partie.marks ?? []).filter((mark) => mark.deletedAt === undefined);
+}
+
+/**
+ * Where the Gespannt-Strich stands: by the score when the app draws it, by
+ * the drawn stroke when the players do. A stroke whose points were taken
+ * back below "gespannt" is not shown.
+ */
+export function wattenStrokes(
+  partie: Pick<WattenPartie, 'hands' | 'marks'>,
+  settings: Pick<WattenSettings, 'tensionAt' | 'tensionMark'>,
+): [boolean, boolean] {
+  const tension = wattenTension(wattenScore(partie), settings);
+  if (!isManualMark(settings)) return tension;
+  const marked = activeMarks(partie).map((mark) => mark.team);
+  return [tension[0] && marked.includes(0), tension[1] && marked.includes(1)];
+}
+
+/** By hand: which pairs may draw their stroke now. */
+export function canMarkTension(
+  partie: Pick<WattenPartie, 'hands' | 'marks'>,
+  settings: Pick<WattenSettings, 'tensionAt' | 'tensionMark' | 'targetPoints'>,
+): [boolean, boolean] {
+  if (!isManualMark(settings) || partieWinner(partie, settings) !== null)
+    return [false, false];
+  const tension = wattenTension(wattenScore(partie), settings);
+  const strokes = wattenStrokes(partie, settings);
+  return [tension[0] && !strokes[0], tension[1] && !strokes[1]];
+}
+
+/** Euro each loser pays in this Partie before the factor. */
+export const partieStake = (
+  partie: Pick<WattenPartie, 'stake'>,
+  settings: Pick<WattenSettings, 'stakePerLoser'>,
+) => partie.stake ?? settings.stakePerLoser;
+
 /** The pair that reached the target first, or null while the Partie runs. */
 export function partieWinner(
   partie: Pick<WattenPartie, 'hands'>,
@@ -93,14 +135,23 @@ export function partieWinner(
 
 /**
  * True if at some point the loser was gespannt while the winner still had 0
- * points: the winner came back from nothing.
+ * points: the winner came back from nothing. By hand, the loser counts as
+ * gespannt only from the stroke the players drew.
  */
 export function cameBackFromZero(
-  partie: Pick<WattenPartie, 'hands'>,
-  settings: Pick<WattenSettings, 'tensionAt'>,
+  partie: Pick<WattenPartie, 'hands' | 'marks'>,
+  settings: Pick<WattenSettings, 'tensionAt' | 'tensionMark'>,
   winner: WattenTeam,
 ): boolean {
   const loser = otherTeam(winner);
+  if (isManualMark(settings))
+    return activeMarks(partie).some((mark) => {
+      if (mark.team !== loser) return false;
+      const before = wattenScore({
+        hands: partie.hands.slice(0, mark.afterHands),
+      });
+      return before[winner] === 0 && before[loser] >= settings.tensionAt;
+    });
   const score: [number, number] = [0, 0];
   for (const hand of activeHands(partie)) {
     score[hand.team] += hand.points;
@@ -120,7 +171,7 @@ export type PartieOutcome = {
 
 /** Result of a decided Partie, or null while it runs. */
 export function partieOutcome(
-  partie: Pick<WattenPartie, 'hands'>,
+  partie: Pick<WattenPartie, 'hands' | 'marks' | 'stake'>,
   settings: WattenSettings,
 ): PartieOutcome | null {
   const winner = partieWinner(partie, settings);
@@ -139,7 +190,7 @@ export function partieOutcome(
     factor = settings.retourSchneider.value;
     reason = 'retourSchneider';
   }
-  const cents = toSafeCents(settings.stakePerLoser) ?? 0;
+  const cents = toSafeCents(partieStake(partie, settings)) ?? 0;
   return {
     winner,
     score,
@@ -176,6 +227,8 @@ export function wattenPairings(
 }
 
 type Stamp = { id?: string; now?: string };
+/** Highest amount a Partie may be raised to. */
+export const WATTEN_MAX_STAKE = 100;
 const stamp = (input: Stamp) => ({
   id: input.id ?? crypto.randomUUID(),
   now: input.now ?? new Date().toISOString(),
@@ -185,16 +238,33 @@ export function createWattenState(): WattenState {
   return { partien: [] };
 }
 
-/** Begin the next Partie with the pairing the players chose. */
+/**
+ * Begin the next Partie with the pairing the players chose. A stake above
+ * the table amount holds for this Partie only.
+ */
 export function startPartie(
   state: WattenState,
   teams: [WattenPair, WattenPair],
-  options: Stamp = {},
+  options: Stamp & {
+    stake?: number;
+    settings?: Pick<WattenSettings, 'stakePerLoser'>;
+  } = {},
 ): WattenState {
   if (state.current) throw new Error('Es läuft noch eine Partie.');
   const players = [...teams[0], ...teams[1]];
   wattenPairings(players);
   const last = state.partien[state.partien.length - 1];
+  const base = toSafeCents(options.settings?.stakePerLoser ?? 0) ?? 0;
+  const raised =
+    options.stake === undefined ? null : toSafeCents(options.stake);
+  if (
+    options.stake !== undefined &&
+    (raised === null ||
+      raised < base ||
+      raised <= 0 ||
+      raised > WATTEN_MAX_STAKE * 100)
+  )
+    throw new Error('Ungültiger Betrag.');
   return {
     ...state,
     current: {
@@ -202,6 +272,7 @@ export function startPartie(
       number: (last?.number ?? 0) + 1,
       teams: [[...teams[0]], [...teams[1]]],
       hands: [],
+      ...(raised !== null && raised !== base ? { stake: raised / 100 } : {}),
     },
   };
 }
@@ -234,9 +305,32 @@ export function addHand(
   return { ...partie, hands: [...partie.hands, hand] };
 }
 
+/** Draw the Gespannt-Strich by hand; only for a gespannt pair without one. */
+export function addMark(
+  partie: WattenPartie,
+  settings: WattenSettings,
+  team: WattenTeam,
+  actor: RoundHistoryActor,
+  options: Stamp = {},
+): WattenPartie {
+  if (partie.finishedAt || partie.discardedAt)
+    throw new Error('Die Partie ist schon abgeschlossen.');
+  if (!canMarkTension(partie, settings)[team])
+    throw new Error('Der Strich kann jetzt nicht gesetzt werden.');
+  const { id, now } = stamp(options);
+  const mark: WattenMark = {
+    id,
+    team,
+    afterHands: partie.hands.length,
+    createdAt: now,
+    actor,
+  };
+  return { ...partie, marks: [...(partie.marks ?? []), mark] };
+}
+
 /**
- * Take back the latest hand that still counts; with a team, only that pair's
- * latest hand, so one pair cannot remove the other's points.
+ * Take back the latest hand or stroke that still counts; with a team, only
+ * that pair's latest one, so one pair cannot remove the other's points.
  */
 export function undoLastHand(
   partie: WattenPartie,
@@ -245,15 +339,32 @@ export function undoLastHand(
 ): WattenPartie {
   if (partie.finishedAt || partie.discardedAt)
     throw new Error('Die Partie ist schon abgeschlossen.');
+  let handIndex = -1;
   for (let i = partie.hands.length - 1; i >= 0; i -= 1) {
     const hand = partie.hands[i];
     if (hand.deletedAt !== undefined) continue;
     if (team !== undefined && hand.team !== team) continue;
-    const hands = [...partie.hands];
-    hands[i] = { ...hand, deletedAt: stamp(options).now };
-    return { ...partie, hands };
+    handIndex = i;
+    break;
   }
-  return partie;
+  // A stroke drawn after that hand is the latest entry.
+  const marks = partie.marks ?? [];
+  let markIndex = -1;
+  marks.forEach((mark, i) => {
+    if (mark.deletedAt !== undefined) return;
+    if (team !== undefined && mark.team !== team) return;
+    if (mark.afterHands > handIndex) markIndex = i;
+  });
+  const now = stamp(options).now;
+  if (markIndex >= 0) {
+    const next = [...marks];
+    next[markIndex] = { ...marks[markIndex], deletedAt: now };
+    return { ...partie, marks: next };
+  }
+  if (handIndex < 0) return partie;
+  const hands = [...partie.hands];
+  hands[handIndex] = { ...hands[handIndex], deletedAt: now };
+  return { ...partie, hands };
 }
 
 /** Remove one hand of the running Partie from the count (history, typo). */
@@ -306,6 +417,8 @@ export function buildPartieRound(
       ...normalizeTableSettings(table.settings),
       watten: {
         ...settings,
+        // The amount this Partie was played for.
+        stakePerLoser: partieStake(partie, settings),
         schneider: { ...settings.schneider },
         retourSchneider: { ...settings.retourSchneider },
       },

@@ -3,9 +3,14 @@ import { act } from 'react';
 import { WattenGameScreen } from '../screens/app/WattenGameScreen';
 import { createGameTable } from '../services/game/createTable';
 import { isValidWattenRound } from '../storage/validateWatten';
-import { useGameStore } from '../store/gameStore';
+import { applyWattenChange, useGameStore } from '../store/gameStore';
 import type { GameTable, Player } from '../types/game';
-import { createWattenSettings, wattenScore } from '../utils/watten';
+import {
+  activeMarks,
+  createWattenSettings,
+  wattenScore,
+  wattenStrokes,
+} from '../utils/watten';
 
 const renderer = jest.requireActual('react-test-renderer');
 const navigate = jest.fn();
@@ -186,6 +191,29 @@ async function press(root: Node, testID: string) {
   );
 }
 
+async function pressLabel(root: Node, label: string) {
+  const [node] = root.findAll(
+    (n) =>
+      n.props.accessibilityLabel === label &&
+      typeof n.props.onPress === 'function',
+  );
+  if (!node) throw new Error(`${label} fehlt`);
+  await act(async () => (node.props.onPress as () => void)());
+}
+
+/** The texts of a row in reading order. */
+function texts(root: Node) {
+  return root
+    .findAll((n) => n.type === 'Text')
+    .map((n) =>
+      [n.props.children]
+        .flat()
+        .filter((c) => typeof c === 'string' || typeof c === 'number')
+        .join(''),
+    )
+    .filter(Boolean);
+}
+
 function within(root: Node, testID: string) {
   return root.findAll((n) => n.props.testID === testID)[0];
 }
@@ -264,6 +292,25 @@ describe('Zählansicht', () => {
     await press(view.root, 'watten-end-book');
     expect(store().rounds).toHaveLength(1);
     expect(store().rounds[0].winnerIds).toEqual(['bernd', 'carlo']);
+
+    // First the standings: best first, wins and what this Partie changed.
+    const standings = within(view.root, 'watten-standings');
+    expect(standings).toBeDefined();
+    expect(texts(within(view.root, 'watten-standing-bernd'))).toEqual([
+      '1',
+      'Bernd',
+      '1 Sieg',
+      '+1,00 €',
+      '+1,00',
+    ]);
+    expect(texts(within(view.root, 'watten-standing-anna'))).toEqual([
+      '3',
+      'Anna',
+      '0 Siege',
+      '−1,00 €',
+      '−1,00',
+    ]);
+    await pressLabel(view.root, 'Nächste Partie');
     expect(within(view.root, 'watten-pairing')).toBeDefined();
 
     // The last pairing comes first and is marked; the result is shown.
@@ -354,6 +401,102 @@ describe('Zählansicht', () => {
     const tableId = store().currentTable!.id;
     await act(async () => discard.onPress!());
     expect(navigate).toHaveBeenCalledWith('Settlement', { tableId });
+    view.unmount();
+  });
+});
+
+describe('Gespannt-Strich und Betrag', () => {
+  const manual = () =>
+    seed(
+      wattenTable({
+        settings: {
+          ...wattenTable().settings,
+          watten: { ...createWattenSettings(), tensionMark: 'manual' },
+        },
+      }),
+    );
+  const teams: [[string, string], [string, string]] = [
+    ['anna', 'bernd'],
+    ['carlo', 'dora'],
+  ];
+
+  it('draws the stroke by hand only in the gespannt range and takes it back first', () => {
+    manual();
+    store().startWattenPartie(teams);
+    const mark = (team: 0 | 1) => applyWattenChange({ kind: 'mark', team });
+    store().addWattenHand(0, 5);
+    expect(mark(0)).toBe(false);
+    store().addWattenHand(0, 5);
+    store().addWattenHand(0, 2);
+    expect(
+      wattenStrokes(current()!, store().currentTable!.settings.watten!),
+    ).toEqual([false, false]);
+    expect(mark(0)).toBe(true);
+    expect(mark(0)).toBe(false);
+    expect(
+      wattenStrokes(current()!, store().currentTable!.settings.watten!),
+    ).toEqual([true, false]);
+    // The back arrow removes the stroke before the points under it.
+    expect(store().undoWattenHand(0)).toBe(true);
+    expect(wattenScore(current()!)).toEqual([12, 0]);
+    expect(activeMarks(current()!)).toHaveLength(0);
+  });
+
+  it('counts the Retourschneider by hand only from the drawn stroke', () => {
+    manual();
+    store().startWattenPartie(teams);
+    store().addWattenHand(0, 5);
+    store().addWattenHand(0, 5);
+    store().addWattenHand(0, 2);
+    for (const points of [5, 5, 3]) store().addWattenHand(1, points);
+    store().bookWattenPartie();
+    expect(store().rounds[0].wattenResult?.factor).toBe(1);
+
+    store().startWattenPartie(teams);
+    store().addWattenHand(0, 5);
+    store().addWattenHand(0, 5);
+    store().addWattenHand(0, 2);
+    applyWattenChange({ kind: 'mark', team: 0 });
+    for (const points of [5, 5, 3]) store().addWattenHand(1, points);
+    store().bookWattenPartie();
+    const round = store().rounds[1];
+    expect(round.wattenResult).toMatchObject({
+      factor: 4,
+      reason: 'retourSchneider',
+    });
+    expect(isValidWattenRound(round, store().currentTable!.watten!)).toBe(true);
+  });
+
+  it('plays one Partie for a raised amount, then the table amount again', () => {
+    expect(applyWattenChange({ kind: 'start', teams, stake: 0.4 })).toBe(false);
+    expect(applyWattenChange({ kind: 'start', teams, stake: 1 })).toBe(true);
+    expect(current()?.stake).toBe(1);
+    store().addWattenHand(0, 5);
+    for (const points of [5, 5, 3]) store().addWattenHand(1, points);
+    store().bookWattenPartie();
+    const round = store().rounds[0];
+    // Two losers pay 1,00 € each.
+    expect(round.amount).toBe(2);
+    expect(round.settingsSnapshot.watten?.stakePerLoser).toBe(1);
+    expect(isValidWattenRound(round, store().currentTable!.watten!)).toBe(true);
+    store().startWattenPartie(teams);
+    expect(current()?.stake).toBeUndefined();
+  });
+
+  it('raises the amount on the pairing page and shows the stroke button', async () => {
+    manual();
+    const view = await renderScreen();
+    for (let i = 0; i < 5; i += 1)
+      await press(within(view.root, 'watten-stake'), 'amount-increase');
+    await press(view.root, 'watten-pairing-0');
+    expect(current()?.stake).toBe(1);
+    const bottom = () => within(view.root, 'watten-end-1');
+    for (const points of [5, 5]) await press(bottom(), `watten-key-${points}`);
+    expect(within(view.root, 'watten-mark-1')).toBeUndefined();
+    await press(bottom(), 'watten-key-2');
+    await press(view.root, 'watten-mark-1');
+    expect(within(view.root, 'watten-mark-1')).toBeUndefined();
+    expect(within(view.root, 'watten-stroke')).toBeDefined();
     view.unmount();
   });
 });

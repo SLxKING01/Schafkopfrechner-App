@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watten – Zwischenstand und Gespannt-Strich (Mockup)</title>
+<!-- Mockup nach docs/design/styleguide.md. Kein App-Code. Farben, Größen und Abstände sind die Tokens aus src/theme/. -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --tableBackground:#0B1D16;--tableCard:#1A2D24;--tableCardElevated:#20372D;--surface:#0D1B13;
+  --gold:#D4AF37;--goldHighlight:#F2C94C;--onGold:#17150B;--accentGreen:#6BA36E;--error:#F87171;
+  --textPrimary:#F5F5F5;--textSecondary:#A1A1A1;--textMuted:rgba(245,245,245,.62);--textMutedGreen:#A8B9AD;--textFaint:rgba(245,245,245,.38);
+  --borderSoft:rgba(245,245,245,.08);--borderGold:rgba(212,175,55,.42);--control:rgba(22,51,40,.8);--controlBorder:rgba(107,163,110,.2);
+  --selectedSurface:rgba(212,175,55,.22);--listSeparator:rgba(107,163,110,.25);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e8e3;font-family:Inter,system-ui,sans-serif;padding:24px 12px 40px;color:#222}
+h1{font-size:20px;text-align:center;margin:0 0 4px}
+h2{font-size:17px;text-align:center;margin:40px 0 4px}
+.lead{text-align:center;font-size:13px;color:#555;margin:0 0 20px}
+.row{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start}
+.col{display:flex;flex-direction:column;align-items:center;gap:10px}
+.cap{font-size:13px;font-weight:600;color:#333;text-align:center}
+.cap small{display:block;font-weight:400;color:#666}
+.cap .rec{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#7a5f00;background:#f4e3a3;border-radius:999px;padding:1px 8px}
+.ph{width:320px;height:640px;border-radius:36px;border:7px solid #161616;background:var(--tableBackground);position:relative;overflow:hidden;color:var(--textPrimary);display:flex;flex-direction:column}
+.notes{max-width:760px;margin:24px auto 0;font-size:13px;line-height:1.55;color:#444}
+.notes li{margin-bottom:4px}
+.notes h3{font-size:14px;margin:16px 0 4px}
+button{font-family:Inter,sans-serif;cursor:pointer}
+button:active{transform:scale(.96);opacity:.9}
+.tab{font-variant-numeric:tabular-nums}
+
+/* ---------- Teil 1: Paarung / Zwischenstand ---------- */
+.ov{position:absolute;inset:0;background:rgba(5,12,8,.92);display:flex;flex-direction:column;padding:48px 16px 16px;gap:12px}
+.head{text-align:center;display:flex;flex-direction:column;gap:4px}
+.cap13{font-size:13px;line-height:18px;color:var(--textMutedGreen)}
+.ttl{font-size:20px;font-weight:600;margin:0}
+.score{color:var(--textPrimary);font-weight:600}
+.stand{background:var(--tableCard);border-radius:18px;padding:4px 12px}
+.stand .sh{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0 4px}
+.stand .sh b{font-size:15px;font-weight:600}
+.stand .sh span{font-size:12px;color:var(--textMutedGreen)}
+.sr{display:grid;grid-template-columns:1fr auto 76px;align-items:center;gap:8px;min-height:32px;border-top:1px solid var(--listSeparator)}
+.sr:first-of-type{border-top:none}
+.sr .nm{font-size:15px}
+.sr .pt{font-size:12px;color:var(--textMutedGreen)}
+.sr .am{font-size:15px;font-weight:600;text-align:right}
+.pos{color:var(--accentGreen)}.neg{color:var(--error)}.zero{color:var(--textMuted)}
+.pairs{display:flex;flex-direction:column;gap:8px}
+.pb{position:relative;min-height:56px;border-radius:18px;background:var(--control);border:1px solid var(--controlBorder);color:var(--textPrimary);display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:600;padding:0 12px}
+.pb.last{border-color:var(--gold)}
+.pb .vs{font-size:12px;font-weight:400;color:var(--textMutedGreen)}
+.badge{position:absolute;top:-8px;left:12px;font-size:10px;line-height:16px;font-weight:700;color:var(--onGold);background:var(--gold);border-radius:999px;padding:0 8px}
+.foot{margin-top:auto;display:flex;flex-direction:column;align-items:stretch;gap:0}
+.foot.bottom{gap:8px}
+.tl{height:44px;background:none;border:none;color:var(--textPrimary);font-size:15px;font-weight:600}
+.tl.muted{color:var(--textMutedGreen);font-weight:500}
+.gold{height:60px;width:100%;border-radius:999px;border:none;background:linear-gradient(90deg,var(--goldHighlight),var(--gold));color:var(--onGold);font-size:17px;font-weight:800;box-shadow:0 4px 12px rgba(212,175,55,.16)}
+/* Betrag für die nächste Partie */
+.stake{display:flex;flex-direction:column;align-items:center;gap:12px;padding:4px 0}
+.sth{font-size:16px;font-weight:700;line-height:20px;text-align:center}
+.stake.up .vbox span{color:var(--goldHighlight)}
+/* Zwischenstand */
+.big .sr{grid-template-columns:28px 1fr auto 88px;min-height:52px}
+.big .sr .nm{font-size:17px;font-weight:600}
+.big .sr .am{font-size:18px}
+.rk{font-size:13px;color:var(--textMutedGreen);text-align:center}
+.delta{display:block;font-size:11px;font-weight:500;color:var(--textMutedGreen);text-align:right}
+
+/* ---------- Teil 2: Zählansicht ---------- */
+.rot{transform:rotate(180deg)}
+.end{flex:none;padding:12px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.bar{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--textMutedGreen);min-height:24px}
+.bar .nm{font-size:13px;font-weight:600;color:var(--textPrimary)}
+.bar .stv{font-size:13px;color:var(--textPrimary)}
+.sp{flex:1}
+.bar>*{white-space:nowrap;flex:none}.bar .meta{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.chip{font-size:11px;line-height:16px;color:var(--textPrimary);border:1px solid var(--borderSoft);background:var(--control);border-radius:999px;padding:0 8px}
+.chip.on{color:var(--goldHighlight);border-color:var(--borderGold)}
+.lk{background:none;border:none;color:var(--textMuted);font-size:12px;padding:4px 0;display:flex;align-items:center;gap:4px}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.k{height:56px;border-radius:16px;background:rgba(22,51,40,.55);border:1px solid var(--borderGold);color:var(--textPrimary);font-size:24px;font-weight:600}
+.strichbtn{height:44px;border-radius:999px;background:transparent;border:1px solid var(--borderGold);color:var(--textPrimary);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.strichbtn i{display:inline-block;width:3px;height:20px;border-radius:2px;background:var(--gold)}
+.board{flex:1;position:relative;display:grid;grid-template-columns:1fr 1fr;overflow:hidden}
+.board:before{content:'';position:absolute;left:50%;top:8px;bottom:8px;width:2px;margin-left:-1px;border-radius:2px;background:rgba(212,175,55,.55)}
+.c{display:flex;flex-direction:column;align-items:center;padding:4px 0;margin:0 8px}
+/* wie WattenBoard: point = tally 40 / 500, textMuted; Zeile 46–64 px, bei wenigen Spielen 64 */
+.n{font-size:40px;font-weight:500;color:var(--textMuted);line-height:64px;font-variant-numeric:tabular-nums}
+.n.new{color:var(--goldHighlight);font-weight:700}
+.nums{position:relative;display:flex;flex-direction:column;align-items:center}
+.vstroke{position:absolute;left:50%;top:12px;bottom:12px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--gold);box-shadow:0 0 8px rgba(212,175,55,.5)}
+.vstroke.fresh{animation:glow 1.6s ease-out infinite alternate}
+@keyframes glow{from{box-shadow:0 0 2px rgba(212,175,55,.3)}to{box-shadow:0 0 12px rgba(242,201,76,.8)}}
+
+/* ---------- Teil 2: Regeleditor ---------- */
+.page{padding:48px 16px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.group{display:flex;flex-direction:column;gap:8px}
+.back{align-self:flex-start;border:1px solid var(--borderGold);border-radius:999px;padding:8px 16px;color:var(--textPrimary);font-weight:600;font-size:15px}
+.pt{font-size:28px;font-weight:600;margin:0}
+.sec{font-size:16px;font-weight:700;padding:0 4px}
+.card{background:var(--tableCard);border-radius:18px;padding:4px 12px}
+.rr{display:flex;align-items:center;gap:8px;min-height:56px;border-top:1px solid var(--listSeparator)}
+.rr:first-child{border-top:none}
+.rr .l{flex:1;font-size:16px;font-weight:700}
+.rr .i{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--textMutedGreen);color:var(--textMutedGreen);font-size:11px;display:inline-flex;align-items:center;justify-content:center;margin-left:8px;vertical-align:1px}
+/* Wert-Regler wie bei den Schafkopf-Tarifen (TableSettingsEditor: valueBox, stepButton, valueSlot) */
+.vbox{display:flex;align-items:center;height:40px;flex:none;background:rgba(7,17,11,.72);border:1px solid rgba(242,201,76,.16);border-radius:12px}
+.vbox button{width:36px;height:40px;background:none;border:none;color:var(--goldHighlight);font-size:20px;font-weight:600;padding:0}
+.vbox span{min-width:56px;text-align:center;font-size:15px;font-weight:700;color:var(--textPrimary)}
+.tg{width:50px;height:30px;border-radius:999px;background:var(--accentGreen);position:relative}
+.tg:after{content:'';position:absolute;right:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+.rr.stack{flex-direction:column;align-items:stretch;gap:8px;padding:12px 0}
+.rr.stack .top{display:flex;align-items:center}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--control);border:1px solid var(--controlBorder);border-radius:999px;padding:4px;gap:4px}
+.seg button{height:44px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--textMutedGreen);font-size:15px;font-weight:600}
+.seg button.on{background:var(--tableCardElevated);border-color:var(--borderGold);color:var(--goldHighlight)}
+.hint{font-size:13px;line-height:18px;color:var(--textSecondary)}
+.isnew{outline:2px dashed rgba(212,175,55,.55);outline-offset:3px;border-radius:12px}
+</style>
+</head>
+<body>
+<h1>Watten: Zwischenstand nach der Partie und Gespannt-Strich</h1>
+<p class="lead">Mockup nach Styleguide. Beispiel: vier Spieler, 0,50 € pro Partie, Ziel 15, gespannt ab 13.</p>
+
+<!-- =================== 1 =================== -->
+<h2>1 · Zwischenstand nach jeder Partie</h2>
+<p class="lead">Gewählt: eigener Schritt nach „Partie werten“. Danach folgt „Wer spielt mit wem?“, dort lässt sich der Betrag für die nächste Partie erhöhen.</p>
+
+<div class="row">
+  <div class="col">
+    <div class="cap">Zwischenstand<small>nach „Partie werten“</small></div>
+    <div class="ph">
+      <div class="ov">
+        <div class="head">
+          <div class="cap13">Partie 3 · Anna · Carlo gewinnen <span class="score tab">15 : 9</span></div>
+          <div class="ttl">Zwischenstand</div>
+          <div class="cap13">nach 3 Partien</div>
+        </div>
+        <div class="stand big">
+          <div class="sr"><span class="rk">1</span><span class="nm">Carlo</span><span class="pt">2 Siege</span><span class="am pos tab">+1,00 €<span class="delta">+0,50</span></span></div>
+          <div class="sr"><span class="rk">2</span><span class="nm">Anna</span><span class="pt">2 Siege</span><span class="am zero tab">0,00 €<span class="delta">+0,50</span></span></div>
+          <div class="sr"><span class="rk">2</span><span class="nm">Dora</span><span class="pt">1 Sieg</span><span class="am zero tab">0,00 €<span class="delta">−0,50</span></span></div>
+          <div class="sr"><span class="rk">4</span><span class="nm">Bernd</span><span class="pt">1 Sieg</span><span class="am neg tab">−1,00 €<span class="delta">−0,50</span></span></div>
+        </div>
+        <div class="foot bottom">
+          <button class="gold">Nächste Partie</button>
+          <button class="tl">Abend beenden</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="cap">Wer spielt mit wem?<small>Betrag wie am Tisch eingestellt</small></div>
+    <div class="ph">
+      <div class="ov">
+        <div class="head">
+          <div class="cap13">Partie 4</div>
+          <div class="ttl">Wer spielt mit wem?</div>
+          <div class="cap13">Zuletzt: Anna · Carlo <span class="score tab">15 : 9</span></div>
+        </div>
+        <div class="stake">
+          <div class="sth">Betrag für nächste Partie:</div>
+          <div class="vbox"><button aria-label="weniger">−</button><span class="tab">0,50 €</span><button aria-label="mehr">+</button></div>
+        </div>
+        <div class="pairs">
+          <button class="pb last"><span class="badge">wie zuletzt</span>Anna · Carlo <span class="vs">gegen</span> Bernd · Dora</button>
+          <button class="pb">Anna · Bernd <span class="vs">gegen</span> Carlo · Dora</button>
+          <button class="pb">Anna · Dora <span class="vs">gegen</span> Bernd · Carlo</button>
+        </div>
+        <div class="foot">
+          <button class="tl">Abend beenden</button>
+          <button class="tl muted">Zur Tischübersicht</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="cap">Betrag erhöht<small>gilt nur für die nächste Partie</small></div>
+    <div class="ph">
+      <div class="ov">
+        <div class="head">
+          <div class="cap13">Partie 4</div>
+          <div class="ttl">Wer spielt mit wem?</div>
+          <div class="cap13">Zuletzt: Anna · Carlo <span class="score tab">15 : 9</span></div>
+        </div>
+        <div class="stake up">
+          <div class="sth">Betrag für nächste Partie:</div>
+          <div class="vbox"><button aria-label="weniger">−</button><span class="tab">1,00 €</span><button aria-label="mehr">+</button></div>
+        </div>
+        <div class="pairs">
+          <button class="pb last"><span class="badge">wie zuletzt</span>Anna · Carlo <span class="vs">gegen</span> Bernd · Dora</button>
+          <button class="pb">Anna · Bernd <span class="vs">gegen</span> Carlo · Dora</button>
+          <button class="pb">Anna · Dora <span class="vs">gegen</span> Bernd · Carlo</button>
+        </div>
+        <div class="foot">
+          <button class="tl">Abend beenden</button>
+          <button class="tl muted">Zur Tischübersicht</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<ul class="notes">
+  <li><b>Zwischenstand:</b> eigener Schritt nach „Partie werten“ mit Platz, Siegen, Geld und der Änderung durch diese Partie („+0,50“). „Nächste Partie“ ist die eine Gold-Aktion und führt zu „Wer spielt mit wem?“.</li>
+  <li><b>Reihenfolge:</b> nach Geld, bei Gleichstand nach Siegen; bei gleichem Geld steht der gleiche Platz. Beträge grün im Plus, rot im Minus, 0,00 € grau. Kein Gold für den Führenden („Gold heißt wichtig“). Geänderte Beträge leuchten einmal kurz auf.</li>
+  <li>Die Seite steht aufrecht, auch wenn jedes Team selbst einträgt: Nach der Partie schauen alle auf dasselbe Handy.</li>
+  <li><b>Betrag für die nächste Partie:</b> Über den Paarungen steht mittig die Überschrift „Betrag für nächste Partie:“, mit 12 px Abstand darunter zentriert derselbe Wert-Regler wie die Schafkopf-Tarife: dunkle Kachel mit feinem Goldrand, goldenes − und +, in der Mitte der Betrag. − / + ändern um 10 Cent, ein Tipp auf den Betrag öffnet die Tastatur mit „Abbrechen“ / „Übernehmen“. Voreingestellt ist der Betrag vom Tisch; ist er erhöht, steht er gold. Er gilt nur für die nächste Partie, danach steht wieder der Tischbetrag da. „−“ geht nicht unter den Tischbetrag. Wer eine Paarung antippt, startet die Partie mit diesem Betrag.</li>
+  <li>In der Zählansicht steht der Betrag dann in der Zeile beim Namen („Partie 4 · bis 15 · 1,00 €“), Partie-Ende und Abrechnung rechnen mit ihm, Schneider und Retourschneider vervielfachen ihn wie gewohnt.</li>
+</ul>
+
+<!-- =================== 2 =================== -->
+<h2>2 · Gespannt-Strich automatisch oder von Hand</h2>
+<p class="lead">Im Regeleditor wählbar. Von Hand gibt es den Knopf erst, wenn das Paar gespannt sein kann (hier ab 13 von 15).</p>
+
+<div class="row">
+  <div class="col">
+    <div class="cap">Regeleditor<small>neue Zeile unter „Gespannt“</small></div>
+    <div class="ph">
+      <div class="page">
+        <span class="back">← Zurück</span>
+        <div class="pt">Regeln &amp; Tarife</div>
+        <div class="group"><div class="sec">Watten</div>
+        <div class="card">
+          <div class="rr"><span class="l">Zielpunkte<span class="i">i</span></span><div class="vbox"><button aria-label="weniger">−</button><span class="tab">15</span><button aria-label="mehr">+</button></div></div>
+          <div class="rr"><span class="l">Gespannt<span class="i">i</span></span><div class="vbox"><button aria-label="weniger">−</button><span class="tab">13</span><button aria-label="mehr">+</button></div></div>
+          <div class="rr stack isnew">
+            <div class="top"><span class="l">Gespannt-Strich<span class="i">i</span></span></div>
+            <div class="seg"><button>Automatisch</button><button class="on">Von Hand</button></div>
+          </div>
+          <div class="rr"><span class="l">Betrag<span class="i">i</span></span><div class="vbox"><button aria-label="weniger">−</button><span class="tab">0,50 €</span><button aria-label="mehr">+</button></div></div>
+          <div class="rr"><span class="l">Schneider ×2<span class="i">i</span></span><div class="tg"></div></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="cap">Von Hand: Knopf im Gespannt-Bereich<small>unten 13 Punkte → Knopf da · oben 11 → keiner</small></div>
+    <div class="ph" id="g1"><div class="end rot"><div class="bar"><span class="nm">Carlo · Dora</span><span class="stv tab">11</span><span class="sp"></span><span class="meta">Partie 3 · bis 15</span><button class="lk">+ mehr</button><button class="lk" aria-label="zurück">↶</button></div><div class="keys"><button class="k">2</button><button class="k">3</button><button class="k">4</button><button class="k">5</button></div></div><div class="board"><div class="c rot"><div class="n">2</div><div class="n">4</div><div class="n">3</div><div class="n">2</div></div><div class="c"><div class="n">3</div><div class="n">2</div><div class="n">5</div><div class="n new">3</div></div></div><div class="end"><div class="bar"><span class="nm">Anna · Bernd</span><span class="stv tab">13</span><span class="sp"></span><span class="meta">Partie 3 · bis 15</span><button class="lk">+ mehr</button><button class="lk" aria-label="zurück">↶</button></div><button class="strichbtn"><i></i>Gespannt-Strich setzen</button><div class="keys"><button class="k">2</button><button class="k">3</button><button class="k">4</button><button class="k">5</button></div></div></div>
+  </div>
+
+  <div class="col">
+    <div class="cap">Von Hand: Strich gesetzt<small>senkrecht durch die eigenen Punkte</small></div>
+    <div class="ph" id="g2"><div class="end rot"><div class="bar"><span class="nm">Carlo · Dora</span><span class="stv tab">11</span><span class="sp"></span><span class="meta">Partie 3 · bis 15</span><button class="lk">+ mehr</button><button class="lk" aria-label="zurück">↶</button></div><div class="keys"><button class="k">2</button><button class="k">3</button><button class="k">4</button><button class="k">5</button></div></div><div class="board"><div class="c rot"><div class="n">2</div><div class="n">4</div><div class="n">3</div><div class="n">2</div></div><div class="c"><div class="nums"><div class="n">3</div><div class="n">2</div><div class="n">5</div><div class="n">3</div><div class="vstroke"></div></div></div></div><div class="end"><div class="bar"><span class="nm">Anna · Bernd</span><span class="stv tab">13</span><span class="chip on">gespannt</span><span class="sp"></span><span class="meta">Partie 3 · bis 15</span><button class="lk">+ mehr</button><button class="lk" aria-label="zurück">↶</button></div><div class="keys"><button class="k">2</button><button class="k">3</button><button class="k">4</button><button class="k">5</button></div></div></div>
+  </div>
+
+  <div class="col">
+    <div class="cap">Automatisch<small>Strich erscheint beim Erreichen von 13</small></div>
+    <div class="ph" id="g3"><div class="end rot"><div class="bar"><span class="nm">Carlo · Dora</span><span class="stv tab">11</span><span class="sp"></span><span class="meta">Partie 3 · bis 15</span><button class="lk">+ mehr</button><button class="lk" aria-label="zurück">↶</button></div><div class="keys"><button class="k">2</button><button class="k">3</button><button class="k">4</button><button class="k">5</button></div></div><div class="board"><div class="c rot"><div class="n">2</div><div class="n">4</div><div class="n">3</div><div class="n">2</div></div><div class="c"><div class="nums"><div class="n">3</div><div class="n">2</div><div class="n">5</div><div class="n new">3</div><div class="vstroke fresh"></div></div></div></div><div class="end"><div class="bar"><span class="nm">Anna · Bernd</span><span class="stv tab">13</span><span class="chip on">gespannt</span><span class="sp"></span><span class="meta">Partie 3 · bis 15</span><button class="lk">+ mehr</button><button class="lk" aria-label="zurück">↶</button></div><div class="keys"><button class="k">2</button><button class="k">3</button><button class="k">4</button><button class="k">5</button></div></div></div>
+  </div>
+</div>
+
+<ul class="notes">
+  <li><b>Regeleditor:</b> neue Zeile „Gespannt-Strich“ direkt unter „Gespannt“, weil beides zusammengehört („Gemeinsame Fläche“). Zwei gleich große Knöpfe „Automatisch“ / „Von Hand“, die Auswahl wie beim Umschalter Spieler/Verlauf (dunkle Fläche, feiner Goldrand, goldene Schrift). Kein Text unter den Zeilen: Die Erklärung steht nur hinter dem Info-Symbol. Voreinstellung: <b>Automatisch</b> (so verhält sich die App heute).</li>
+  <li><b>Kurze Bezeichnungen:</b> „Gespannt ab“ heißt nur noch „Gespannt“, „Betrag pro Partie“ nur noch „Betrag“. Was genau gemeint ist, sagt der Info-Text.</li>
+  <li><b>Info-Texte:</b> <i>Gespannt</i>: „Ab diesem Punktestand ist ein Paar gespannt und darf nicht mehr bieten. Üblich ist Ziel − 2.“ · <i>Gespannt-Strich</i>: „Automatisch: Die App zieht den Strich, sobald ein Paar gespannt ist. Von Hand: Ihr setzt ihn selbst; der Knopf dafür erscheint erst, wenn ein Paar gespannt sein kann.“ · <i>Betrag</i>: „Jeder Verlierer zahlt diesen Betrag pro Partie, jeder Gewinner erhält ihn. Schneider und Retourschneider vervielfachen ihn. Vor jeder Partie lässt er sich für diese eine Partie erhöhen.“</li>
+  <li><b>Von Hand:</b> Hat ein Paar „gespannt ab“ erreicht, erscheint an seinem Ende über den Tasten der Rahmen-Button „Gespannt-Strich setzen“ (44 px hoch). Darunter gibt es ihn nicht. Das gegnerische Paar sieht den Knopf nur, wenn es selbst im Bereich ist.</li>
+  <li><b>Nach dem Setzen:</b> Ein goldener senkrechter Strich geht durch alle Punkte des Paars, wie auf dem Bierdeckel, und in der Zeile der Chip „gespannt“. Der Knopf verschwindet. Der Zurück-Pfeil nimmt den Strich als Erstes zurück, wenn er das Letzte war.</li>
+  <li><b>Automatisch:</b> Der Strich wird gezogen, sobald ein Spiel das Paar auf „gespannt ab“ bringt, und leuchtet dabei einmal auf. Kein Knopf.</li>
+  <li>Gold bleibt sparsam: Strich und Chip zeigen, was gerade zählt. Der Knopf ist nur ein Rahmen-Button, keine Gold-Fläche.</li>
+</ul>
+<h3 class="notes" style="margin-bottom:0">Offene Fragen</h3>
+<ul class="notes" style="margin-top:4px">
+  <li><b>Retourschneider bei „Von Hand“:</b> Zählt als gespannt der Strich, also erst ab dem Setzen, oder weiter der Punktestand? Vorschlag: der Strich, sonst hätte „Von Hand“ keine Wirkung auf die Abrechnung.</li>
+  <li><b>Strich vergessen:</b> Soll die App beim nächsten Spiel fragen, wenn ein Paar im Bereich ist und keinen Strich hat? Vorschlag: nein, sie zeigt nur den Knopf.</li>
+</ul>
+
+</body>
+</html>

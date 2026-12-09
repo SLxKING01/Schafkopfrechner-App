@@ -7,7 +7,7 @@
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Check, Ellipsis } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,16 +16,20 @@ import { AppIcon } from '../../components/ui/AppIcon';
 import { AppText } from '../../components/ui/AppText';
 import { InteractionSheet } from '../../components/ui/InteractionSheet';
 import {
+  formatWattenAmount,
   type PartieEndInfo,
+  type StandingRow,
   TensionChip,
   WATTEN_MORE_KEYS,
   WattenColumn,
   WattenDoubleTapTip,
   WattenKeys,
   WattenLink,
+  WattenMarkButton,
   WattenNotice,
   WattenPairingPicker,
   WattenPartieEnd,
+  WattenStandings,
   WattenTeamEnd,
 } from '../../components/watten/WattenBoard';
 import { WattenHistory } from '../../components/watten/WattenHistory';
@@ -58,13 +62,18 @@ import type { WattenPair, WattenState, WattenTeam } from '../../types/game';
 import { tableAccess } from '../../utils/tableAccess';
 import {
   activeHands,
+  activeMarks,
+  canMarkTension,
+  isManualMark,
   otherTeam,
   partieOutcome,
+  partieStake,
+  WATTEN_MAX_STAKE,
   WATTEN_POINT_KEYS,
   WATTEN_TABLE_MODE,
   wattenPairings,
   wattenScore,
-  wattenTension,
+  wattenStrokes,
 } from '../../utils/watten';
 
 type Props = AppStackScreenProps<'WattenGame'>;
@@ -84,6 +93,7 @@ export function WattenGameScreen({ navigation }: Props) {
   const table = useGameStore((state) => state.currentTable);
   const players = useGameStore((state) => state.players);
   const rounds = useGameStore((state) => state.rounds);
+  const balances = useGameStore((state) => state.balances);
   const userId = useAuthStore((state) => state.user?.id);
   const offline = useSharedConnection((state) => state.offline);
   const soloTableId = useWattenSolo((state) => state.tableId);
@@ -103,6 +113,10 @@ export function WattenGameScreen({ navigation }: Props) {
   const [more, setMore] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  /** The Partie just booked, while its standings are shown. */
+  const [standingsFor, setStandingsFor] = useState<string | null>(null);
+  /** A raised amount for the next Partie; null = the table amount. */
+  const [nextStake, setNextStake] = useState<number | null>(null);
   const showTip = useWattenTipsStore(
     (state) => state.hydrated && !state.doubleTapExplained,
   );
@@ -116,6 +130,22 @@ export function WattenGameScreen({ navigation }: Props) {
   const access = wattenAccess(table, offline, soloTableId, userId);
   const locked = access === 'read' || access === 'offline';
   const canManage = tableAccess(table, userId).canManage;
+
+  // A Partie ends here or on another phone: show where the evening stands.
+  const runningId = current?.id;
+  const lastRunning = useRef(runningId);
+  useEffect(() => {
+    const ended = lastRunning.current;
+    lastRunning.current = runningId;
+    if (!ended || runningId) return;
+    const booked = useGameStore
+      .getState()
+      .currentTable?.watten?.partien.find((entry) => entry.id === ended);
+    if (booked?.roundId) {
+      setStandingsFor(ended);
+      setNextStake(null);
+    }
+  }, [runningId]);
 
   // Back online with every hand sent: all phones may count again.
   useEffect(() => {
@@ -303,6 +333,10 @@ export function WattenGameScreen({ navigation }: Props) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     else void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
+  const mark = async (team: WattenTeam) => {
+    if (await send({ kind: 'mark', team }))
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
   const undo = async (team?: WattenTeam) => {
     if (await send({ kind: 'undo', team })) void Haptics.selectionAsync();
   };
@@ -376,6 +410,67 @@ export function WattenGameScreen({ navigation }: Props) {
 
   const previous = watten.partien.at(-1);
   const nextNumber = (previous?.number ?? 0) + 1;
+  const bookedRound =
+    !current && previous?.id === standingsFor && previous.roundId
+      ? rounds.find((round) => round.id === previous.roundId)
+      : undefined;
+  if (previous && bookedRound) {
+    const finished = watten.partien.filter((entry) => entry.roundId);
+    const winsOf = (id: string) =>
+      finished.filter((entry) =>
+        rounds
+          .find((round) => round.id === entry.roundId)
+          ?.winnerIds?.includes(id),
+      ).length;
+    const winners = bookedRound.winnerIds ?? [];
+    const losers = bookedRound.loserIds;
+    const cents = (amount: number) => Math.round(amount * 100);
+    const totalCents = cents(bookedRound.amount);
+    const rows: StandingRow[] = players
+      .map((player) => {
+        const amount =
+          balances.find((entry) => entry.playerId === player.id)?.amount ?? 0;
+        const delta = winners.includes(player.id)
+          ? totalCents / Math.max(1, winners.length) / 100
+          : losers.includes(player.id)
+            ? -totalCents / Math.max(1, losers.length) / 100
+            : 0;
+        return {
+          id: player.id,
+          name: player.name,
+          rank: 0,
+          wins: winsOf(player.id),
+          amount,
+          delta,
+        };
+      })
+      .sort((a, b) => cents(b.amount) - cents(a.amount) || b.wins - a.wins);
+    // Equal money, equal place.
+    for (const row of rows)
+      row.rank =
+        1 +
+        rows.filter((other) => cents(other.amount) > cents(row.amount)).length;
+    const score = wattenScore(previous);
+    const winner: WattenTeam = score[1] > score[0] ? 1 : 0;
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <WattenStandings
+          number={previous.number}
+          winnerLabel={pairLabel(previous.teams[winner])}
+          score={[score[winner], score[otherTeam(winner)]]}
+          rows={rows}
+          partien={finished.length}
+          onNext={() => setStandingsFor(null)}
+          onEndEvening={canManage ? endEvening : undefined}
+        />
+        <View style={[styles.pickerMenu, { top: insets.top }]}>
+          {menuButton}
+        </View>
+        {notices}
+        {sheets}
+      </View>
+    );
+  }
   if (!current) {
     const lastIndex = previous
       ? pairings.findIndex(([a]) =>
@@ -404,10 +499,32 @@ export function WattenGameScreen({ navigation }: Props) {
                 }
               : undefined
           }
+          stake={
+            locked
+              ? undefined
+              : {
+                  value: nextStake ?? settings.stakePerLoser,
+                  min: settings.stakePerLoser,
+                  max: Math.max(WATTEN_MAX_STAKE, settings.stakePerLoser),
+                  onChange: (value) =>
+                    setNextStake(
+                      Math.round(value * 100) >
+                        Math.round(settings.stakePerLoser * 100)
+                        ? value
+                        : null,
+                    ),
+                }
+          }
           onPick={(index) => {
             if (locked) return;
-            void send({ kind: 'start', teams: pairings[index] }).then((ok) => {
-              if (ok) void Haptics.selectionAsync();
+            void send({
+              kind: 'start',
+              teams: pairings[index],
+              ...(nextStake !== null ? { stake: nextStake } : {}),
+            }).then((ok) => {
+              if (!ok) return;
+              setNextStake(null);
+              void Haptics.selectionAsync();
             });
           }}
           onLeave={() => void leave()}
@@ -425,10 +542,17 @@ export function WattenGameScreen({ navigation }: Props) {
   const labels = current.teams.map(pairLabel) as [string, string];
   const hands = activeHands(current);
   const score = wattenScore(current);
-  const tension = wattenTension(score, settings);
+  const strokes = wattenStrokes(current, settings);
+  const canMark = locked ? [false, false] : canMarkTension(current, settings);
+  const marks = activeMarks(current);
+  const hasEntries = (team: WattenTeam) =>
+    hands.some((hand) => hand.team === team) ||
+    marks.some((entry) => entry.team === team);
   const latestId = hands.at(-1)?.id;
   const outcome = partieOutcome(current, settings);
-  const info = `Partie ${current.number} · bis ${settings.targetPoints}`;
+  // A raised amount is named where the pair looks: "Partie 4 · bis 15 · 1,00 €".
+  const raised = current.stake !== undefined;
+  const info = `Partie ${current.number} · bis ${settings.targetPoints}${raised ? ` · ${formatWattenAmount(partieStake(current, settings))}` : ''}`;
   const endInfo: PartieEndInfo | null = outcome
     ? {
         number: current.number,
@@ -449,6 +573,8 @@ export function WattenGameScreen({ navigation }: Props) {
       latestId={latestId}
       rotated={rotated}
       selected={!mirrored && selected === team}
+      stroke={strokes[team]}
+      glow={!isManualMark(settings)}
       onDoubleTap={locked ? undefined : () => void book(team, 2)}
       onPress={
         mirrored
@@ -476,12 +602,14 @@ export function WattenGameScreen({ navigation }: Props) {
             rotated
             label={labels[0]}
             score={score[0]}
-            tense={tension[0]}
+            tense={strokes[0]}
             info={info}
-            canUndo={hands.some((hand) => hand.team === 0)}
+            canUndo={hasEntries(0)}
+            canMark={canMark[0]}
             disabled={locked}
             onPick={(points) => void book(0, points)}
             onUndo={() => void undo(0)}
+            onMark={() => void mark(0)}
           />
           <View style={styles.board}>
             <View style={styles.middleLine} />
@@ -495,12 +623,14 @@ export function WattenGameScreen({ navigation }: Props) {
             team={1}
             label={labels[1]}
             score={score[1]}
-            tense={tension[1]}
+            tense={strokes[1]}
             info={info}
-            canUndo={hands.some((hand) => hand.team === 1)}
+            canUndo={hasEntries(1)}
+            canMark={canMark[1]}
             disabled={locked}
             onPick={(points) => void book(1, points)}
             onUndo={() => void undo(1)}
+            onMark={() => void mark(1)}
           />
         </>
       ) : (
@@ -510,6 +640,9 @@ export function WattenGameScreen({ navigation }: Props) {
             <View style={styles.spacer} />
             <AppText style={styles.topText}>
               bis {settings.targetPoints} · gespannt ab {settings.tensionAt}
+              {raised
+                ? ` · ${formatWattenAmount(partieStake(current, settings))}`
+                : ''}
             </AppText>
             {menuButton}
           </View>
@@ -520,9 +653,18 @@ export function WattenGameScreen({ navigation }: Props) {
                   {labels[team]}{' '}
                   <AppText style={styles.headScore}>{score[team]}</AppText>
                 </AppText>
-                <View style={!tension[team] && styles.hidden}>
-                  <TensionChip />
-                </View>
+                {canMark[team] ? (
+                  <WattenMarkButton
+                    compact
+                    team={team}
+                    label={labels[team]}
+                    onPress={() => void mark(team)}
+                  />
+                ) : (
+                  <View style={!strokes[team] && styles.hidden}>
+                    <TensionChip />
+                  </View>
+                )}
               </View>
             ))}
           </View>
@@ -593,7 +735,7 @@ export function WattenGameScreen({ navigation }: Props) {
                 label="Letztes Spiel zurück"
                 icon="undo"
                 text="letztes Spiel zurück"
-                disabled={locked || hands.length === 0}
+                disabled={locked || (hands.length === 0 && marks.length === 0)}
                 onPress={() => void undo()}
               />
             </View>
