@@ -1,6 +1,6 @@
 # Styleguide
 
-Stand: 08.12.2026. Quelle der Wahrheit ist der Code in `src/theme/`. Dieses Dokument beschreibt ihn; weicht es ab, gilt der Code.
+Stand: 09.12.2026. Quelle der Wahrheit ist der Code in `src/theme/`. Dieses Dokument beschreibt ihn; weicht es ab, gilt der Code.
 
 ## Grundsätze
 
@@ -36,6 +36,7 @@ Die App wird am Wirtshaustisch benutzt: mit einer Hand, nebenbei, oft spät am A
 | **App trägt die Komplexität**   | Tarife, Stock, Leger und Faktoren rechnet die App. Der Spieler gibt nur ein, was am Tisch passiert ist.                |
 | **Große Ziele, kurze Wege**     | Tippflächen mindestens `authControlSizes.touch`. Häufige Aktionen im Daumenbereich, häufigste Option zuerst.           |
 | **Sofortige Antwort**           | Eine eingetragene Runde erscheint sofort; der Abgleich läuft im Hintergrund.                                           |
+| **Spürbare Rückmeldung**        | Jeder Button gibt beim Drücken sichtbar nach. Was sich durch eine Aktion ändert, leuchtet kurz auf.                    |
 
 ### Festgelegte Muster
 
@@ -49,6 +50,9 @@ Die App wird am Wirtshaustisch benutzt: mit einer Hand, nebenbei, oft spät am A
   - Hauptaktion ist „Abrechnung teilen“ (`GoldButton`), danach „Aktuellen Tisch öffnen“ bzw. „Neuen Tisch starten“ als Rahmen-Button, dann „Zur Tischübersicht“ als Textlink;
   - sind alle Zahlungen bestätigt: grüner Block „Alles bezahlt · Der Abend ist abgeschlossen.“, die erledigten Zahlungen eingeklappt hinter „N Zahlungen erledigt“;
   - Endstände bleiben eingeklappt.
+- **Zahlungs-Buttons** („Bezahlt“, „Geld erhalten“ usw. in `SettlementCard`) haben volle Tippgröße (`authControlSizes.touch`), ebenso die Filter-Chips der Statistik und der Aufklapper „Verlauf (n)“ in „Meine Abrechnungen“. Keine Bedienelemente mit 36 px mehr.
+- **Eindrücken beim Tippen:** Gold-, App-, Spielaktions- und Zahlungs-Buttons nutzen gemeinsam `usePressFeedback` (`src/hooks/usePressFeedback.ts`), siehe „Bewegung“. Neue Buttons verwenden den Hook, keine eigenen `pressed`-Stile. Listenzeilen (z. B. Spieler in der Lobby) werden beim Drücken nur dunkler, damit beim Ziehen nichts wackelt.
+- **Aufleuchten nach einer Änderung:** Ändert sich ein „Offen“-Betrag in der Spielerliste der Lobby (Runde gespeichert, rückgängig gemacht oder von Mitspielern eingetragen), leuchtet er einmal kurz auf: gold im Plus, rot im Minus (`PulsingAmount` in `ActiveGameScreen`). Unveränderte Beträge bleiben ruhig.
 
 ### Bewusst nicht so
 
@@ -224,6 +228,8 @@ Rundung 0 ist nur beim Segment-Regler gewollt.
 - Gedrückt: `opacity: 0.8`
 - Deaktiviert: `opacity: 0.5`
 
+Buttons verwenden statt dieser Werte `usePressFeedback` (gedrückt 96 % und `opacity: 0.9`, deaktiviert `opacity: 0.68`). Die Werte oben gelten nur noch für einfache Pressables wie Listenzeilen.
+
 ## Schatten (`authShadows`, `src/theme/shadows.ts`)
 
 | Token  | Wert                                  | Verwendung            |
@@ -262,6 +268,11 @@ Nur **Lucide** (`lucide-react-native`), immer über `AppIcon`:
 | `selectionEntering` | 140 ms | Einblenden nach einer Auswahl |
 
 Beide als Fade-In ohne Verzögerung mit Ease-out (`bezier(0.23, 1, 0.32, 1)`). Sie respektieren die System-Einstellung „Bewegung reduzieren“.
+
+| Rückmeldung           | Ablauf                                                                                                                      | Bei „Bewegung reduzieren“ |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Eindrücken (Buttons)  | 100 ms auf 96 % und `opacity: 0.9`, beim Loslassen 260 ms zurück mit leichtem Überschwingen (`bezier(0.34, 1.56, 0.64, 1)`) | nur Opacity, keine Größe  |
+| Aufleuchten (Beträge) | 150 ms auf 112 % mit farbigem Hof, 450 ms zurück, einmalig                                                                  | nur der Hof blendet       |
 
 ## Kompatibilität für ältere Screens
 
