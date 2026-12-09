@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   type PressableProps,
   type StyleProp,
   StyleSheet,
   type ViewStyle,
 } from 'react-native';
 
+import {
+  AnimatedPressable,
+  usePressFeedback,
+} from '../../hooks/usePressFeedback';
 import { authColors, authControlSizes, theme } from '../../theme';
 import { AppText } from './AppText';
 
@@ -36,19 +39,22 @@ export function AppButton({
   icon,
   accessibilityLabel,
 }: AppButtonProps) {
+  const { onPressIn, onPressOut, pressStyle } = usePressFeedback();
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
       onPress={onPress}
-      style={({ pressed }) => [
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      style={[
         styles.base,
         styles[variant],
         disabled && styles.disabled,
-        pressed && !disabled && !loading && styles.pressed,
         style,
+        pressStyle,
       ]}
     >
       {loading ? (
@@ -75,7 +81,7 @@ export function AppButton({
       >
         {title}
       </AppText>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -108,10 +114,6 @@ const styles = StyleSheet.create({
   },
   disabled: {
     backgroundColor: theme.colors.disabled,
-  },
-  pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.98 }],
   },
   text: {
     color: theme.colors.primaryText,

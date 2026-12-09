@@ -7,34 +7,59 @@ const renderer = jest.requireActual('react-test-renderer');
 let mockReducedMotion = false;
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
-  default: { View: jest.requireActual('react-native').View },
+  default: {
+    View: jest.requireActual('react-native').View,
+    createAnimatedComponent: (component: unknown) => component,
+  },
+  Easing: {
+    bezier: () => (t: number) => t,
+    out: (easing: unknown) => easing,
+    quad: (t: number) => t,
+  },
   useReducedMotion: () => mockReducedMotion,
-  useSharedValue: (value: number) => ({ value }),
-  useAnimatedStyle: () => ({}),
-  withSpring: (value: number) => value,
+  useSharedValue: (value: number) => {
+    const ref = jest.requireActual('react').useRef({
+      value,
+      set(next: number) {
+        this.value = next;
+      },
+    });
+    return ref.current;
+  },
+  // Runs the style worklet on every render, enough to read the target state.
+  useAnimatedStyle: (worklet: () => object) => worklet(),
+  withTiming: (value: number) => value,
 }));
 
+const pressStyle = (view: ReturnType<typeof renderer.create>) =>
+  StyleSheet.flatten(view.root.findAllByType(View)[0].props.style);
+
 it.each([false, true])(
-  'keeps press feedback with reduced motion set to %s',
+  'sinks while pressed and returns on release with reduced motion %s',
   async (reduceMotion) => {
     mockReducedMotion = reduceMotion;
+    const onPress = jest.fn();
+    // A fresh element each time so React re-renders and re-reads the style.
+    const element = () => <GoldButton title="Weiter" onPress={onPress} />;
     let view: ReturnType<typeof renderer.create>;
     await act(async () => {
-      view = renderer.create(<GoldButton title="Weiter" onPress={jest.fn()} />);
+      view = renderer.create(element());
     });
     const button = view.root.findByProps({ accessibilityLabel: 'Weiter' });
-    await act(async () => button.props.onPressIn());
-    const style = StyleSheet.flatten(
-      view.root.findAllByType(View)[0].props.style,
-    );
-    expect(style.opacity).toBe(0.88);
-    expect(style.transform).toEqual([{ scale: reduceMotion ? 1 : 0.985 }]);
-    expect(style.transitionDuration).toBe(reduceMotion ? 0 : 120);
-    await act(async () => button.props.onPressOut());
-    expect(
-      StyleSheet.flatten(view.root.findAllByType(View)[0].props.style)
-        .transform,
-    ).toEqual([{ scale: 1 }]);
+    await act(async () => {
+      button.props.onPressIn();
+      view.update(element());
+    });
+    expect(pressStyle(view).opacity).toBeCloseTo(0.9);
+    expect(pressStyle(view).transform).toEqual([
+      { scale: reduceMotion ? 1 : 0.96 },
+    ]);
+    await act(async () => {
+      button.props.onPressOut();
+      view.update(element());
+    });
+    expect(pressStyle(view).opacity).toBe(1);
+    expect(pressStyle(view).transform).toEqual([{ scale: 1 }]);
     await act(async () => view.unmount());
     mockReducedMotion = false;
   },

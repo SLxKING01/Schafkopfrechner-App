@@ -1,14 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
+import { usePressFeedback } from '../../hooks/usePressFeedback';
 import { authControlSizes, authShadows, authTextStyles } from '../../theme';
 import { authColors } from '../../theme/colors';
 import { authRadius, authSpacing } from '../../theme/spacing';
@@ -39,25 +39,11 @@ export function GoldButton({
   loading = false,
   style,
 }: GoldButtonProps) {
-  const [pressed, setPressed] = useState(false);
-  const reduceMotion = useReducedMotion();
   const blocked = disabled || loading;
+  const { onPressIn, onPressOut, pressStyle } = usePressFeedback(blocked);
 
   return (
-    <Animated.View
-      style={[
-        styles.feedback,
-        {
-          transitionProperty: ['transform', 'opacity'],
-          transitionDuration: reduceMotion ? 0 : 120,
-          transitionTimingFunction: 'ease-out',
-        },
-        pressed && !blocked && styles.pressed,
-        pressed && !blocked && !reduceMotion && styles.pressedScale,
-        blocked && styles.disabledContainer,
-        style,
-      ]}
-    >
+    <Animated.View style={[style, pressStyle]}>
       <Pressable
         accessibilityHint={accessibilityHint}
         accessibilityLabel={accessibilityLabel ?? title}
@@ -65,8 +51,8 @@ export function GoldButton({
         accessibilityState={{ disabled: disabled || loading, busy: loading }}
         disabled={disabled || loading}
         onPress={onPress}
-        onPressIn={() => setPressed(true)}
-        onPressOut={() => setPressed(false)}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
       >
         <LinearGradient
           colors={[authColors.goldHighlight, authColors.gold, '#B88920']}
@@ -92,11 +78,6 @@ export function GoldButton({
 }
 
 const styles = StyleSheet.create({
-  feedback: {
-    transform: [{ scale: 1 }],
-  },
-  pressed: { opacity: 0.88 },
-  pressedScale: { transform: [{ scale: 0.985 }] },
   button: {
     alignItems: 'center',
     borderRadius: authRadius.pill,
@@ -112,9 +93,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: authSpacing.lg,
   },
   compactText: { fontSize: authTypography.label },
-  disabledContainer: {
-    opacity: 0.68,
-  },
   text: {
     ...authTextStyles.button,
     color: authColors.onGold,

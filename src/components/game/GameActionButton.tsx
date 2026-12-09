@@ -1,12 +1,15 @@
 import { ChevronRight } from 'lucide-react-native';
 import {
   ActivityIndicator,
-  Pressable,
   type PressableProps,
   StyleSheet,
   type ViewStyle,
 } from 'react-native';
 
+import {
+  AnimatedPressable,
+  usePressFeedback,
+} from '../../hooks/usePressFeedback';
 import { authColors } from '../../theme/colors';
 import { authTypography } from '../../theme/typography';
 import { AppIcon } from '../ui/AppIcon';
@@ -35,18 +38,16 @@ export function GameActionButton({
   ...props
 }: Props) {
   const blocked = disabled || loading;
+  const { onPressIn, onPressOut, pressStyle } = usePressFeedback(blocked);
   return (
-    <Pressable
+    <AnimatedPressable
       {...props}
       accessibilityRole="button"
       accessibilityState={{ disabled: blocked, busy: loading }}
       disabled={blocked}
-      style={({ pressed }) => [
-        styles.button,
-        style,
-        pressed && styles.pressed,
-        blocked && styles.disabled,
-      ]}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      style={[styles.button, style, pressStyle]}
     >
       <AppText style={styles.text}>{title}</AppText>
       {loading ? (
@@ -54,7 +55,7 @@ export function GameActionButton({
       ) : (
         <AppIcon icon={ChevronRight} size="sm" weight="strong" color={gold} />
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -72,11 +73,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 44,
   },
-  pressed: {
-    opacity: 0.82,
-    transform: [{ scale: 0.988 }],
-  },
-  disabled: { opacity: 0.68 },
   text: {
     color: gold,
     fontSize: authTypography.label,

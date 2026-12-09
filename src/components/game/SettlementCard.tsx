@@ -2,6 +2,10 @@ import { Check } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import {
+  AnimatedPressable,
+  usePressFeedback,
+} from '../../hooks/usePressFeedback';
 import { authColors } from '../../theme/colors';
 import { authControlSizes, authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
@@ -161,24 +165,22 @@ function SmallButton({
   disabled = false,
   accessibilityLabel,
 }: SettlementCardAction & { accessibilityLabel?: string }) {
+  const { onPressIn, onPressOut, pressStyle } = usePressFeedback(disabled);
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.chip,
-        primary && styles.chipPrimary,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-      ]}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      style={[styles.chip, primary && styles.chipPrimary, pressStyle]}
     >
       <AppText style={[styles.chipText, primary && styles.chipTextPrimary]}>
         {label}
       </AppText>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -265,7 +267,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textDecorationLine: 'underline',
   },
-  pressed: { opacity: 0.8 },
-  disabled: { opacity: 0.5 },
   extra: { alignItems: 'flex-start', gap: authSpacing.sm },
 });
