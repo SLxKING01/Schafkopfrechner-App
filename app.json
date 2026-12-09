@@ -32,6 +32,14 @@
       "expo-font",
       "expo-secure-store",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Der Stammtischrechner nutzt die Kamera nur, um den QR-Code eines Freundes zu scannen.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-widgets",
         {
           "groupIdentifier": "group.com.simon.stammtischrechner",

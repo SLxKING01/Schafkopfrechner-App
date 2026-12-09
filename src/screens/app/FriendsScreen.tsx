@@ -1,7 +1,14 @@
 import { useIsFocused } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import * as crypto from 'expo-crypto';
-import { Check, MoreHorizontal, Search, X } from 'lucide-react-native';
+import {
+  Check,
+  MoreHorizontal,
+  QrCode as QrCodeIcon,
+  ScanLine,
+  Search,
+  X,
+} from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -21,6 +28,7 @@ import {
 import { AuthBackground } from '../../components/auth/AuthBackground';
 import { AuthInput } from '../../components/auth/AuthInput';
 import { GoldButton } from '../../components/auth/GoldButton';
+import { QrCode } from '../../components/friends/QrCode';
 import { ProfileAvatar } from '../../components/profile/ProfileAvatar';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppIcon } from '../../components/ui/AppIcon';
@@ -29,6 +37,10 @@ import { Notice } from '../../components/ui/Notice';
 import { PageHeader } from '../../components/ui/PageHeader';
 import type { AppStackScreenProps } from '../../navigation/types';
 import { assertFriendActor, findFriend } from '../../services/friends/friends';
+import {
+  canScanFriendCode,
+  scanFriendCode,
+} from '../../services/friends/scanFriendCode';
 import {
   REPORT_DETAILS_MAX,
   REPORT_REASONS,
@@ -126,6 +138,10 @@ export function FriendsContent({
   const [searchError, setSearchError] = useState('');
   const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const [canScan] = useState(canScanFriendCode);
+  const stopScan = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopScan.current?.(), []);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -238,6 +254,32 @@ export function FriendsContent({
       setNotice(
         'Teilen nicht möglich. Du kannst den Code kopieren und selbst verschicken.',
       );
+    }
+  }
+  /** Scanned code: same path as a friend link, the search runs at once. */
+  async function scanCode() {
+    setNotice('');
+    stopScan.current?.();
+    try {
+      stopScan.current = await scanFriendCode((outcome) => {
+        if (!alive.current || useAuthStore.getState().user?.id !== actor)
+          return;
+        if (outcome.status === 'code') {
+          setMode('friends');
+          setAdding(true);
+          updateCode(formatFriendCode(outcome.code));
+          searchLinkCode.current = true;
+        } else
+          setNotice(
+            outcome.status === 'denied'
+              ? 'Ohne Kamera-Zugriff kann die App keinen QR-Code scannen. Du kannst ihn in den iPhone-Einstellungen erlauben oder den Code eintippen.'
+              : outcome.status === 'other'
+                ? 'Das ist kein Freundescode aus dem Stammtischrechner.'
+                : 'Scannen nicht möglich. Du kannst den Code eintippen.',
+          );
+      });
+    } catch {
+      setNotice('Scannen nicht möglich. Du kannst den Code eintippen.');
     }
   }
   async function copyCode() {
@@ -561,6 +603,38 @@ export function FriendsContent({
               )}
             </Pressable>
           </View>
+          <View style={s.buttonRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Freundescode als QR-Code zeigen"
+              onPress={() => setShowQr(true)}
+              style={({ pressed }) => [
+                s.secondaryButton,
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <View style={s.copiedContent}>
+                <AppIcon icon={QrCodeIcon} size="sm" color={c.goldHighlight} />
+                <AppText style={s.secondaryText}>QR-Code</AppText>
+              </View>
+            </Pressable>
+            {canScan ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="QR-Code eines Freundes scannen"
+                onPress={() => void scanCode()}
+                style={({ pressed }) => [
+                  s.secondaryButton,
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <View style={s.copiedContent}>
+                  <AppIcon icon={ScanLine} size="sm" color={c.goldHighlight} />
+                  <AppText style={s.secondaryText}>Scannen</AppText>
+                </View>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       ) : null}
       <GoldButton
@@ -764,6 +838,40 @@ export function FriendsContent({
           ItemSeparatorComponent={ContactSeparator}
         />
       </KeyboardAvoidingView>
+      <Modal
+        visible={showQr && !!data}
+        transparent
+        animationType="none"
+        onRequestClose={() => setShowQr(false)}
+      >
+        {data ? (
+          <View style={s.modal}>
+            <ScrollView
+              style={s.dialog}
+              contentContainerStyle={[s.card, s.qrCard]}
+            >
+              <AppText accessibilityRole="header" variant="subtitle">
+                Dein Freundescode
+              </AppText>
+              <View style={s.qrFrame}>
+                <QrCode
+                  value={friendLink(data.code)}
+                  size={232}
+                  accessibilityLabel={`QR-Code für den Freundescode ${formatFriendCode(data.code)}`}
+                />
+              </View>
+              <AppText selectable style={s.code}>
+                {formatFriendCode(data.code)}
+              </AppText>
+              <AppText style={[s.hint, s.qrHint]}>
+                Dein Freund scannt ihn unter „Freunde“ mit „Scannen“ oder mit
+                der Handykamera.
+              </AppText>
+              <TextAction title="Schließen" onPress={() => setShowQr(false)} />
+            </ScrollView>
+          </View>
+        ) : null}
+      </Modal>
       <Modal
         visible={!!confirmation}
         transparent
@@ -1016,6 +1124,13 @@ const s = StyleSheet.create({
     textAlign: 'center',
   },
   codeCard: { borderColor: c.borderGold },
+  qrCard: { alignItems: 'center' },
+  qrFrame: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: authRadius.md,
+    padding: sp.sm,
+  },
+  qrHint: { textAlign: 'center' },
   buttonRow: { flexDirection: 'row', gap: sp.sm },
   flex: { flex: 1 },
   secondaryButton: {
