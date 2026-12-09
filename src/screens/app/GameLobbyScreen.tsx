@@ -51,6 +51,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { useOpenPaymentCounts } from '../../hooks/useOpenPaymentCounts';
 import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
 import { appAlert } from '../../lib/appAlert';
+import { useTabBarScroll } from '../../navigation/tabBarScroll';
 import type { AppStackParamList } from '../../navigation/types';
 import {
   exitSharedTable,
@@ -253,6 +254,7 @@ function groupOf(table: TablePreview) {
 }
 
 export function GameLobbyScreen() {
+  const tabBarScroll = useTabBarScroll();
   const navigation = useNavigation<GameLobbyNavigationProp>();
   const userId = useAuthStore((state) => state.user?.id);
   const shared = useSharedTableStatus();
@@ -864,6 +866,8 @@ export function GameLobbyScreen() {
         </View>
       ) : Platform.OS === 'web' || visibleTables.length < 2 ? (
         <FlatList
+          onScroll={tabBarScroll.onScroll}
+          scrollEventThrottle={tabBarScroll.scrollEventThrottle}
           contentContainerStyle={styles.content}
           data={visibleTables}
           keyExtractor={(table) => table.id}
@@ -886,6 +890,10 @@ export function GameLobbyScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           style={styles.scroller}
+          // The container keeps onScroll for itself; these still report
+          // where a scroll ended so the tab bar can follow.
+          onScrollEndDrag={tabBarScroll.onScroll}
+          onMomentumScrollEnd={tabBarScroll.onScroll}
         >
           {listHeader}
           {tableGroups.map(({ group, title, tables }) => (
