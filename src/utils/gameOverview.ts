@@ -68,7 +68,12 @@ export type OverviewPayment = {
   tableName: string;
   from: string;
   to: string;
+  /** Accounts behind the two seats, when they are linked. */
+  fromUserId?: string;
+  toUserId?: string;
   amountCents: number;
+  /** All payments of this table, paid ones included. */
+  tablePayments: number;
   target: OverviewTarget;
 };
 export type OverviewPlayer = {
@@ -258,16 +263,17 @@ export function buildGameOverview(input: OverviewInput, now = new Date()) {
     );
     // During play these are provisional balances, not finalized payment requests.
     if (active || parked) continue;
-    const names = new Map(
-      day.players.map((player) => [player.id, player.name]),
-    );
+    const seats = new Map(day.players.map((player) => [player.id, player]));
     for (const payment of day.settlements.filter((payment) => !payment.isPaid))
       payments.push({
         id: `${id}:${payment.id}`,
         tableName: day.table.name,
-        from: names.get(payment.fromPlayerId) ?? 'Unbekannt',
-        to: names.get(payment.toPlayerId) ?? 'Unbekannt',
+        from: seats.get(payment.fromPlayerId)?.name ?? 'Unbekannt',
+        to: seats.get(payment.toPlayerId)?.name ?? 'Unbekannt',
+        fromUserId: seats.get(payment.fromPlayerId)?.userId,
+        toUserId: seats.get(payment.toPlayerId)?.userId,
         amountCents: toSafeCents(payment.amount)!,
+        tablePayments: day.settlements.length,
         target,
       });
   }

@@ -182,3 +182,47 @@ it('says when everything is settled', async () => {
   expect(ui.buttons('Geld erhalten')).toHaveLength(0);
   await act(async () => ui.view.unmount());
 });
+
+it('shows how far the evening is paid and what is left', async () => {
+  mockJournal.events = [
+    {
+      id: 'e-p2',
+      payment_id: 'p2',
+      action: 'confirm',
+      actor_id: me,
+      actor_name: 'SLX01',
+      player_name: 'SLX01',
+      delegated: false,
+      occurred_at: '2026-12-08T20:00:00Z',
+    },
+  ];
+  const ui = await mount({ SLX01: me });
+  const progress = ui.view.root.findByProps({
+    accessibilityRole: 'progressbar',
+  });
+  expect(progress.props.accessibilityValue).toEqual({ min: 0, max: 2, now: 1 });
+  expect(ui.text()).toContain('von');
+  expect(ui.text()).toContain('25,00 €');
+  expect(ui.text()).toContain(
+    'Noch eine Zahlung, dann ist der Abend abgeschlossen.',
+  );
+  await act(async () => ui.view.unmount());
+});
+
+it('drops the progress once everything is paid', async () => {
+  mockJournal.events = ['p1', 'p2'].map((id) => ({
+    id: `e-${id}`,
+    payment_id: id,
+    action: 'confirm',
+    actor_id: me,
+    actor_name: 'SLX01',
+    player_name: 'SLX01',
+    delegated: false,
+    occurred_at: '2026-12-08T20:00:00Z',
+  }));
+  const ui = await mount({ SLX01: me });
+  expect(
+    ui.view.root.findAllByProps({ accessibilityRole: 'progressbar' }),
+  ).toHaveLength(0);
+  await act(async () => ui.view.unmount());
+});

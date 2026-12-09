@@ -225,6 +225,51 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
         </AppText>
       </View>
     ) : null;
+  // How far the evening is settled: closer to the end, more reason to finish.
+  const openCents = openList.reduce(
+    (sum, { payment }) => sum + Math.round(payment.amount * 100),
+    0,
+  );
+  const statusKnown = !shared || !!journal.events;
+  const progress =
+    closed && statusKnown && !allPaid && payments.length >= 2 ? (
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={`${doneList.length} von ${payments.length} Zahlungen bezahlt, noch ${formatAmount(openCents / 100)} offen`}
+        accessibilityValue={{
+          min: 0,
+          max: payments.length,
+          now: doneList.length,
+        }}
+        style={styles.progress}
+      >
+        <View style={styles.progressTop}>
+          <AppText style={styles.progressTitle}>
+            {doneList.length} von {payments.length} bezahlt
+          </AppText>
+          <AppText style={styles.progressMeta}>
+            noch {formatAmount(openCents / 100)} offen
+          </AppText>
+        </View>
+        <View style={styles.progressBar}>
+          {payments.map(({ payment }, index) => (
+            <View
+              key={payment.id}
+              style={[
+                styles.progressStep,
+                index < doneList.length && styles.progressStepDone,
+              ]}
+            />
+          ))}
+        </View>
+        {openList.length === 1 ? (
+          <AppText style={styles.progressHint}>
+            Noch eine Zahlung, dann ist der Abend abgeschlossen.
+          </AppText>
+        ) : null}
+      </View>
+    ) : null;
 
   function renderPayment(
     { payment: settlement, status, paypalURL }: (typeof payments)[number],
@@ -405,6 +450,7 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
           </View>
         ) : null}
         {winnerLine}
+        {progress}
         {table.isActive ? (
           <>
             <AppText accessibilityRole="header" style={styles.sectionTitle}>
@@ -832,5 +878,34 @@ const styles = StyleSheet.create({
   allPaidText: {
     color: authColors.textMutedGreen,
     fontSize: authTypography.body,
+  },
+  progress: { gap: authSpacing.sm },
+  progressTop: {
+    alignItems: 'baseline',
+    flexDirection: 'row',
+    gap: authSpacing.sm,
+    justifyContent: 'space-between',
+  },
+  progressTitle: {
+    color: authColors.textPrimary,
+    fontSize: authTypography.body,
+    fontWeight: '800',
+  },
+  progressMeta: {
+    color: authColors.textMutedGreen,
+    fontSize: authTypography.caption,
+    fontVariant: ['tabular-nums'],
+  },
+  progressBar: { flexDirection: 'row', gap: authSpacing.xs },
+  progressStep: {
+    backgroundColor: 'rgba(245,245,245,0.12)',
+    borderRadius: 4,
+    flex: 1,
+    height: 8,
+  },
+  progressStepDone: { backgroundColor: authColors.accentGreen },
+  progressHint: {
+    color: authColors.textSecondary,
+    fontSize: authTypography.caption,
   },
 });

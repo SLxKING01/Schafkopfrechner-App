@@ -33,6 +33,7 @@ import {
   authTextStyles,
 } from '../../theme';
 import { dashboardPersonal } from '../../utils/dashboardPersonal';
+import { formatOverviewMoney } from '../../utils/gameOverview';
 import { MAX_RUNNING_TABLES } from '../../utils/runningTables';
 import { isWattenTable } from '../../utils/tableMode';
 
@@ -84,16 +85,40 @@ export function DashboardScreen() {
         name: string;
         target: (typeof payments)[number]['target'];
         count: number;
+        total: number;
       }
     >();
     for (const p of payments) {
       const key = JSON.stringify(p.target);
       const entry = map.get(key);
       if (entry) entry.count++;
-      else map.set(key, { name: p.tableName, target: p.target, count: 1 });
+      else
+        map.set(key, {
+          name: p.tableName,
+          target: p.target,
+          count: 1,
+          total: p.tablePayments,
+        });
     }
     return [...map.entries()];
   }, [payments]);
+  // What is still open for this account: positive means money to receive.
+  const userId = user?.id;
+  const ownOpen = useMemo(() => {
+    let cents = 0;
+    const payees = new Set<string>();
+    if (userId)
+      for (const p of payments) {
+        if (p.toUserId === userId) cents += p.amountCents;
+        if (p.fromUserId === userId) {
+          cents -= p.amountCents;
+          payees.add(p.to);
+        }
+      }
+    return { cents, payee: payees.size === 1 ? [...payees][0] : undefined };
+  }, [payments, userId]);
+  const openPayments = unpaid.reduce((sum, [, p]) => sum + p.count, 0);
+  const single = unpaid.length === 1 ? unpaid[0][1] : undefined;
   const recent = useMemo(() => {
     const last = (rounds: { createdAt: string }[]) =>
       rounds.reduce((max, r) => Math.max(max, Date.parse(r.createdAt) || 0), 0);
@@ -285,15 +310,44 @@ export function DashboardScreen() {
                 pressed && authInteraction.pressed,
               ]}
             >
-              <AppIcon icon={ReceiptText} size="xl" color={c.textMutedGreen} />
+              <AppIcon icon={ReceiptText} size="xl" color={c.gold} />
               <View style={s.rowCopy}>
-                <AppText style={s.rowTitle}>
-                  {unpaid.length}{' '}
-                  {unpaid.length === 1
-                    ? 'Tisch noch offen'
-                    : 'Tische noch offen'}
+                <AppText style={s.rowTitle} numberOfLines={1}>
+                  {single ? single.name : `${unpaid.length} Tische noch offen`}
                 </AppText>
-                <AppText style={s.small}>Abgeschlossene Spielabende</AppText>
+                <AppText style={s.small}>
+                  {single && single.total > single.count
+                    ? `${single.count} von ${single.total} Zahlungen offen`
+                    : `${count(openPayments, 'Zahlung', 'Zahlungen')} offen`}
+                </AppText>
+                {ownOpen.cents !== 0 ? (
+                  <AppText
+                    style={[
+                      s.ownOpen,
+                      ownOpen.cents > 0 ? s.ownReceive : s.ownPay,
+                    ]}
+                  >
+                    {ownOpen.cents > 0
+                      ? `Du bekommst noch ${formatOverviewMoney(ownOpen.cents)}`
+                      : `Du zahlst noch ${formatOverviewMoney(-ownOpen.cents)}${
+                          ownOpen.payee ? ` an ${ownOpen.payee}` : ''
+                        }`}
+                  </AppText>
+                ) : null}
+                {single && single.total >= 2 ? (
+                  <View style={s.progress}>
+                    {Array.from({ length: single.total }, (_, index) => (
+                      <View
+                        key={index}
+                        style={[
+                          s.progressStep,
+                          index < single.total - single.count &&
+                            s.progressStepDone,
+                        ]}
+                      />
+                    ))}
+                  </View>
+                ) : null}
               </View>
               <AppIcon icon={ChevronRight} size="lg" color={c.textMutedGreen} />
             </Pressable>
@@ -429,6 +483,17 @@ const s = StyleSheet.create({
   activeTitle: { ...authTextStyles.subtitle, color: c.textPrimary },
   secondary: { ...authTextStyles.body, color: c.textSecondary, flexShrink: 1 },
   small: { ...authTextStyles.caption, color: c.textSecondary },
+  ownOpen: { ...authTextStyles.caption, fontWeight: '700', marginTop: 2 },
+  ownReceive: { color: c.accentGreen },
+  ownPay: { color: c.error },
+  progress: { flexDirection: 'row', gap: 4, marginTop: space.xs },
+  progressStep: {
+    flex: 1,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(245,245,245,0.12)',
+  },
+  progressStepDone: { backgroundColor: c.accentGreen },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

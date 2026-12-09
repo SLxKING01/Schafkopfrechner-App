@@ -291,6 +291,11 @@ it('automatically uses the authenticated account and keeps its totals through ar
   await act(async () => useGameStore.getState().finishGameDay());
   const archived = useGameStore.getState().archivedGameDays[0];
   expect(ui.button('Gesamtbilanz: +1,20 €')).toBeTruthy();
+  // The open row names the table and what this account still gets.
+  const open = JSON.stringify(ui.view.toJSON());
+  expect(open).toContain('Echter Tisch');
+  expect(open).toContain('1 Zahlung offen');
+  expect(open).toContain('Du bekommst noch 1,20 €');
   await ui.press('Offene Abrechnungen öffnen');
   expect(mockNavigate).toHaveBeenCalledWith('Settlement', {
     tableId: archived.table.id,
@@ -323,7 +328,11 @@ it('counts unpaid tables rather than transfer rows and offers each table when se
     await useGameStore.getState().finishGameDay();
   }
   const ui = await mountDashboard();
-  expect(JSON.stringify(ui.view.toJSON())).toContain('Tische noch offen');
+  expect(JSON.stringify(ui.view.toJSON())).toContain('2 Tische noch offen');
+  // Guests see the open payments, never a personal amount.
+  expect(JSON.stringify(ui.view.toJSON())).toContain('6 Zahlungen offen');
+  expect(JSON.stringify(ui.view.toJSON())).not.toContain('Du bekommst');
+  expect(JSON.stringify(ui.view.toJSON())).not.toContain('Du zahlst');
   await ui.press('Offene Abrechnungen öffnen');
   await ui.press('Abrechnung Erster Tisch öffnen');
   expect(mockNavigate).toHaveBeenCalledWith('Settlement', {
