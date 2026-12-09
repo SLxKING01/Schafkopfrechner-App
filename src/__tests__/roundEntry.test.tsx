@@ -182,7 +182,13 @@ it('keeps full player names and independent coin/result actions available at lar
   const ui = await mount(null, roster);
   await ui.press('Spieltyp Wenz');
   await ui.press(`Alleinspieler ${roster[0].name}`);
-  await ui.press('Ansager gewonnen');
+  await ui.press('Alleinspieler gewonnen');
+  // Solo has no separate Ansager block: the player list covers it.
+  expect(ui.button(`Ansager ${roster[0].name}`)).toBeUndefined();
+  expect(ui.button('Ansager gewonnen')).toBeUndefined();
+  expect(
+    ui.view.root.findAllByProps({ children: 'Alleinspieler' }).length,
+  ).toBeGreaterThan(0);
   const names = ui.view.root.findAllByProps({ children: roster[0].name });
   expect(names.length).toBeGreaterThan(0);
   expect(
@@ -204,7 +210,7 @@ it('uses independent coin buttons to add and undo knocking during entry and save
   const ui = await mount();
   await ui.press('Spieltyp Wenz');
   await ui.press('Alleinspieler C');
-  await ui.press('Ansager gewonnen');
+  await ui.press('Alleinspieler gewonnen');
   await ui.press('Klopfen A');
   expect(ui.button('Klopfen A').props.accessibilityState.selected).toBe(true);
   expect(ui.button('Alleinspieler C').props.accessibilityState.selected).toBe(
@@ -266,7 +272,7 @@ it('saves, restores and corrects a suit without changing the per-player tariff',
   const ui = await mount();
   await ui.press('Spieltyp Wenz');
   await ui.press('Alleinspieler A');
-  await ui.press('Ansager gewonnen');
+  await ui.press('Alleinspieler gewonnen');
   await ui.press('Kartenfarbe Herz');
   expect(ui.button('Kartenfarbe Herz').props.accessibilityState.selected).toBe(
     true,
@@ -320,7 +326,7 @@ it('keeps separate Kontra and Re controls consistent with the saved multiplier',
   const ui = await mount();
   await ui.press('Spieltyp Wenz');
   await ui.press('Alleinspieler A');
-  await ui.press('Ansager gewonnen');
+  await ui.press('Alleinspieler gewonnen');
   await ui.press('Re erhöhen');
   expect(
     useGameStore.getState().currentTable!.settings.bonusRules.stoss.enabled,
@@ -470,7 +476,7 @@ it('corrects an older game type using its original tariffs and immutable Leger c
   await ui.press('Spielart ändern');
   await ui.press('Spieltyp Solo');
   await ui.press('Alleinspieler C');
-  await ui.press('Ansager gewonnen');
+  await ui.press('Alleinspieler gewonnen');
   await ui.press('Alleinspieler verloren');
   await ui.press('Korrektur speichern');
   expect(useGameStore.getState().rounds[0]).toMatchObject({
@@ -490,7 +496,7 @@ it('does not confirm a failed disk write and retries the same round without a du
   const ui = await mount();
   await ui.press('Spieltyp Solo');
   await ui.press('Alleinspieler A');
-  await ui.press('Ansager gewonnen');
+  await ui.press('Alleinspieler gewonnen');
   const originalWrite = jest
     .mocked(AsyncStorage.setItem)
     .getMockImplementation()!;
@@ -527,16 +533,18 @@ it.each(['Solo', 'Wenz'])(
       ).length,
     ).toBeGreaterThan(0);
     await ui.press(`Spieltyp ${type}`);
-    expect(ui.button('Ansager B').props.accessibilityState.selected).toBe(true);
+    expect(ui.button('Alleinspieler B').props.accessibilityState.selected).toBe(
+      true,
+    );
     expect(
-      ui.button('Ansager gewonnen').props.accessibilityState.selected,
+      ui.button('Alleinspieler gewonnen').props.accessibilityState.selected,
     ).toBe(true);
     expect(
-      ui.button('Ansager verloren').props.accessibilityState.selected,
+      ui.button('Alleinspieler verloren').props.accessibilityState.selected,
     ).toBe(false);
     expect(ui.button('Runde speichern').props.disabled).toBe(false);
-    expect(ui.button('Ansager A').props.disabled).toBe(true);
-    await ui.press('Ansager verloren');
+    expect(ui.button('Alleinspieler A').props.disabled).toBe(true);
+    await ui.press('Alleinspieler verloren');
     await ui.press('Runde speichern');
     const round = useGameStore.getState().rounds[0];
     expect(round).toMatchObject({
@@ -551,13 +559,13 @@ it.each(['Solo', 'Wenz'])(
     expect(stored.state.rounds[0].declarerId).toBe('b');
     await act(async () => ui.view.unmount());
     const edit = await mount(round);
-    expect(edit.button('Ansager B').props.accessibilityState.selected).toBe(
-      true,
-    );
     expect(
-      edit.button('Ansager verloren').props.accessibilityState.selected,
+      edit.button('Alleinspieler B').props.accessibilityState.selected,
     ).toBe(true);
-    await edit.press('Ansager C');
+    expect(
+      edit.button('Alleinspieler verloren').props.accessibilityState.selected,
+    ).toBe(true);
+    await edit.press('Alleinspieler C');
     await edit.press('Korrektur speichern');
     expect(useGameStore.getState().rounds).toHaveLength(1);
     expect(useGameStore.getState().rounds[0]).toMatchObject({
@@ -728,7 +736,7 @@ it('keeps an open entry from silently recording a changed roster', async () => {
   const ui = await mount();
   await ui.press('Spieltyp Wenz');
   await ui.press('Alleinspieler A');
-  await ui.press('Ansager gewonnen');
+  await ui.press('Alleinspieler gewonnen');
   await act(async () =>
     useGameStore
       .getState()
@@ -779,7 +787,12 @@ it('offers only continuing or discarding an unsaved entry', async () => {
   expect(ui.onClose).not.toHaveBeenCalled();
   expect(ui.button('A verloren').props.accessibilityState.selected).toBe(true);
   await ui.press('Rundeneingabe schließen');
-  await ui.press('Entwurf verwerfen');
+  // Own table: no draft to keep, so the link says what happens.
+  expect(
+    ui.view.root.findAllByProps({ children: 'Runde nicht gespeichert' }).length,
+  ).toBeGreaterThan(0);
+  expect(ui.button('Entwurf verwerfen')).toBeUndefined();
+  await ui.press('Verwerfen und schließen');
   expect(ui.onClose).toHaveBeenCalledTimes(1);
   expect(useGameStore.getState().rounds).toHaveLength(0);
   await act(async () => ui.view.unmount());
@@ -825,7 +838,7 @@ it('opens an existing entry and returns to the unchanged draft before explicit p
   const ui = await mount();
   await ui.press('Spieltyp Wenz');
   await ui.press('Alleinspieler A');
-  await ui.press('Ansager gewonnen');
+  await ui.press('Alleinspieler gewonnen');
   await ui.press('Runde speichern');
   expect(ui.onSaved).not.toHaveBeenCalled();
   expect(useGameStore.getState().rounds).toHaveLength(0);
@@ -854,7 +867,7 @@ it('reopens a retained player draft from the shortcut without losing its operati
   const ui = await mount(null, players, 'a');
   await ui.press('Spieltyp Wenz');
   await ui.press('Alleinspieler A');
-  await ui.press('Ansager gewonnen');
+  await ui.press('Alleinspieler gewonnen');
   await ui.press('Runde speichern');
   const first = save.mock.calls[0];
   expect(ui.onSaved).not.toHaveBeenCalled();

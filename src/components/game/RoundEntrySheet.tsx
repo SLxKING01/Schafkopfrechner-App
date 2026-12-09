@@ -72,6 +72,7 @@ import {
 import { selectSauspielResult } from '../../utils/sauspielSelection';
 import { tableAccess } from '../../utils/tableAccess';
 import { GoldButton } from '../auth/GoldButton';
+import { AppButton } from '../ui/AppButton';
 import { AppIcon } from '../ui/AppIcon';
 import { AppSwitch } from '../ui/AppSwitch';
 import { AppText } from '../ui/AppText';
@@ -658,6 +659,8 @@ export function RoundEntrySheet({
             }
           : {}),
       };
+  // A shared table can park an unsaved new round as a draft.
+  const canKeepDraft = sharedNew && !committedId;
   let hint = '';
   if (!customMode && !editingRound && players.length !== 4)
     hint = 'Mindestens vier aktive Spieler erforderlich';
@@ -668,7 +671,10 @@ export function RoundEntrySheet({
     !editingRound &&
     !draft.declarer
   )
-    hint = 'Bitte Ansager wählen.';
+    hint =
+      guided && !partnerGame
+        ? 'Bitte Alleinspieler wählen.'
+        : 'Bitte Ansager wählen.';
   else if (partnerGame && draft.declarer && !draft.partner)
     hint = 'Bitte den Partner des Ansagers wählen.';
   else if (
@@ -1365,8 +1371,10 @@ export function RoundEntrySheet({
                         </View>
                       ) : (
                         <>
+                          {/* Solo: Alleinspieler and result are chosen right
+                              in the player list below, so no extra block. */}
                           {draft.gameType !== 'ramsch' &&
-                          (!partnerGame || !draft.declarer) ? (
+                          (partnerGame ? !draft.declarer : !guided) ? (
                             <View style={styles.card}>
                               <AppText style={styles.text}>Ansager</AppText>
                               <View style={styles.roleRow}>
@@ -1610,6 +1618,13 @@ export function RoundEntrySheet({
                                         draft.partner === player.id ? (
                                         <AppText style={styles.gold}>
                                           Gesuchter
+                                        </AppText>
+                                      ) : guided &&
+                                        !partnerGame &&
+                                        draft.gameType !== 'ramsch' &&
+                                        draft.solo === player.id ? (
+                                        <AppText style={styles.gold}>
+                                          Alleinspieler
                                         </AppText>
                                       ) : null}
                                       <AppText
@@ -2227,46 +2242,71 @@ export function RoundEntrySheet({
             contentContainerStyle={styles.dialogContent}
           >
             <AppText accessibilityRole="header" style={styles.dialogTitle}>
-              {'Eingabe schließen?'}
+              Runde nicht gespeichert
             </AppText>
-            <AppText style={styles.hint}>
+            <AppText variant="caption" style={styles.dialogText}>
               {committedId
                 ? 'Die Runde ist noch nicht auf dem Gerät gesichert.'
                 : sharedAttempted
                   ? 'Die Serverantwort ist unklar. Bitte erneut speichern, um zu prüfen, ob die Runde bereits eingetragen wurde. Du kannst den Entwurf behalten und später fortsetzen.'
-                  : 'Nicht gespeicherte Eingaben gehen verloren.'}
+                  : canKeepDraft
+                    ? 'Du kannst den Entwurf behalten und später weitermachen.'
+                    : 'Schließt du jetzt, gehen deine Eingaben verloren.'}
             </AppText>
             {saveError ? (
-              <AppText accessibilityRole="alert" style={styles.hint}>
+              <AppText
+                accessibilityRole="alert"
+                variant="caption"
+                style={styles.dialogText}
+              >
                 {saveError}
               </AppText>
             ) : null}
-            <GoldButton
-              title="Weiter bearbeiten"
-              onPress={() => setCloseChoice(false)}
-            />
-            {sharedNew && !committedId ? (
-              <GoldButton
-                title="Entwurf behalten"
-                disabled={saving}
-                onPress={() => leave(true)}
-              />
-            ) : null}
-            {!committedId && !sharedAttempted ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Entwurf verwerfen"
-                style={({ pressed }) => [
-                  styles.dialogDiscard,
-                  pressed && authInteraction.pressed,
-                ]}
-                onPress={() => leave(false)}
-              >
-                <AppText style={styles.dialogDiscardText}>
-                  Entwurf verwerfen
-                </AppText>
-              </Pressable>
-            ) : null}
+            {/* One gold action: keeping the draft where that is possible,
+                otherwise going back to the entry. */}
+            <View style={styles.dialogActions}>
+              {canKeepDraft ? (
+                <>
+                  <GoldButton
+                    title="Entwurf behalten"
+                    disabled={saving}
+                    onPress={() => leave(true)}
+                  />
+                  <AppButton
+                    title="Weiter bearbeiten"
+                    variant="secondary"
+                    style={styles.dialogSecondary}
+                    onPress={() => setCloseChoice(false)}
+                  />
+                </>
+              ) : (
+                <GoldButton
+                  title="Weiter bearbeiten"
+                  onPress={() => setCloseChoice(false)}
+                />
+              )}
+              {!committedId && !sharedAttempted ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    canKeepDraft
+                      ? 'Entwurf verwerfen'
+                      : 'Verwerfen und schließen'
+                  }
+                  style={({ pressed }) => [
+                    styles.dialogDiscard,
+                    pressed && authInteraction.pressed,
+                  ]}
+                  onPress={() => leave(false)}
+                >
+                  <AppText style={styles.dialogDiscardText}>
+                    {canKeepDraft
+                      ? 'Entwurf verwerfen'
+                      : 'Verwerfen und schließen'}
+                  </AppText>
+                </Pressable>
+              ) : null}
+            </View>
           </ScrollView>
         </View>
       </Modal>
@@ -2586,8 +2626,19 @@ const styles = StyleSheet.create({
   },
   dialogTitle: {
     color: authColors.textPrimary,
-    fontSize: authTypography.metric,
-    fontWeight: '700',
+    fontSize: authTypography.subtitle,
+    fontWeight: '600',
+  },
+  dialogText: {
+    marginTop: -authSpacing.sm,
+  },
+  dialogActions: {
+    gap: authSpacing.sm,
+    marginTop: authSpacing.xs,
+  },
+  dialogSecondary: {
+    borderRadius: authRadius.pill,
+    minHeight: authControlSizes.field,
   },
   dialogDiscard: {
     minHeight: authControlSizes.touch,

@@ -66,6 +66,9 @@ Die App wird am Wirtshaustisch benutzt: mit einer Hand, nebenbei, oft spät am A
 - **Tab-Leiste:** schwebende Pille (`FloatingTabBar` in `src/navigation/`) mit 16 px Abstand zu den Rändern, höchstens 480 px breit, 64 px hoch, halbtransparent mit Unschärfe, feinem Goldrand (`borderGold`) und Schatten. Der aktive Tab ist gold und hat `selectedSurface` als Hintergrund. Scrollt eine Tab-Seite nach unten, schrumpft sie auf 280 × 50 px und zeigt nur Symbole, der aktive Tab behält seinen Namen; nach oben scrollen, der Seitenanfang und ein Tab-Wechsel machen sie wieder groß. Jede Tab-Seite meldet ihr Scrollen über `useTabBarScroll` (`src/navigation/tabBarScroll.tsx`); neue Tab-Seiten hängen es an ihre Liste. Inhalte lassen unten mindestens 120 px frei.
 - **Sheets von unten** haben oben einen Griff und schließen beim Wischen nach unten: `InteractionSheet` von selbst, einfache Fenster in einem `Modal` (z. B. Regel-Infos in „Regeln & Tarife“) über `SwipeDownToClose` (`src/components/ui/`). Ab 80 px oder einem schnellen Wisch schließt es, sonst springt es zurück. Warnungen bleiben mittige Dialoge mit Bestätigung.
 
+- **Ungespeicherte Runde schließen:** mittiger Dialog „Runde nicht gespeichert“ (Titel `subtitle`, Text `caption`). Genau ein Gold-Button: am gemeinsamen Tisch „Entwurf behalten“, darunter „Weiter bearbeiten“ als Rahmen-Button und „Entwurf verwerfen“ als roter Textlink; am eigenen Tisch „Weiter bearbeiten“ und der Textlink „Verwerfen und schließen“. Mockup: `design/eingabe-schliessen-mockup.html`.
+- **Solo-Eingabe:** kein eigener Ansager-Block. Alleinspieler und Ergebnis werden in der Spielerliste gewählt, der Alleinspieler trägt dort den goldenen Hinweis „Alleinspieler“. Bei Partnerspielen (Sauspiel, Hochzeit, Kreuzbock) bleibt der Ansager-Block.
+
 ### Bewusst nicht so
 
 - **Regeln & Tarife** bleiben bei „Neuer Tisch“ ausgeklappt und direkt einstellbar, keine Zusammenfassung mit „Anpassen“.

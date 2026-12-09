@@ -1321,7 +1321,7 @@ it('calculates a selected Solo with configured bonuses and saves its three oppon
   ).toHaveLength(0);
   expect(button('Runde speichern').props.disabled).toBe(false);
   await act(async () => button('Alleinspieler Berkay').props.onPress());
-  await act(async () => button('Ansager gewonnen').props.onPress());
+  await act(async () => button('Alleinspieler gewonnen').props.onPress());
   expect(button('Runde speichern').props.disabled).toBe(false);
   await act(async () => button('Laufende erhöhen').props.onPress());
   await act(async () =>
