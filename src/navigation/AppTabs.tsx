@@ -57,6 +57,8 @@ export function AppTabs() {
         tabBar={(props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
+          // Pages slide a little and cross-fade when the tab changes.
+          animation: 'shift',
         }}
       >
         <Tab.Screen
