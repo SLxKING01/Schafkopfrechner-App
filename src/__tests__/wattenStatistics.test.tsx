@@ -23,6 +23,7 @@ import {
 const renderer = jest.requireActual('react-test-renderer');
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
+  useScrollToTop: () => undefined,
 }));
 jest.mock('../hooks/useReceivedInvitations', () => ({
   useReceivedInvitations: () => [],

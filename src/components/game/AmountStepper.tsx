@@ -2,11 +2,13 @@
  * A euro amount on its own, as the same value control as the tariff rows of
  * TableSettingsEditor (styleguide "Wert-Regler"): dark field with a fine gold
  * edge, gold − and +, 10-cent steps, a tap on the amount opens the keyboard.
+ * Every step ticks like a picker wheel, with a firmer bump at min or max.
  */
 import { Minus, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { stepHaptic } from '../../lib/stepHaptics';
 import { authColors } from '../../theme/colors';
 import { authInteraction, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
@@ -108,6 +110,10 @@ export function AmountStepper({
 
   const canDecrease = cents > minCents;
   const canIncrease = cents < maxCents;
+  const step = (next: number) => {
+    stepHaptic(next === minCents || next === maxCents);
+    onChange(next / 100);
+  };
   return (
     <View style={styles.valueBox}>
       <Pressable
@@ -117,7 +123,7 @@ export function AmountStepper({
         accessibilityState={{ disabled: !canDecrease }}
         disabled={!canDecrease}
         hitSlop={STEP_HIT_SLOP}
-        onPress={() => onChange(Math.max(minCents, cents - 10) / 100)}
+        onPress={() => step(Math.max(minCents, cents - 10))}
         style={({ pressed }) => [
           styles.stepButton,
           !canDecrease && styles.stepDisabled,
@@ -145,7 +151,7 @@ export function AmountStepper({
         accessibilityState={{ disabled: !canIncrease }}
         disabled={!canIncrease}
         hitSlop={STEP_HIT_SLOP}
-        onPress={() => onChange(Math.min(maxCents, cents + 10) / 100)}
+        onPress={() => step(Math.min(maxCents, cents + 10))}
         style={({ pressed }) => [
           styles.stepButton,
           !canIncrease && styles.stepDisabled,

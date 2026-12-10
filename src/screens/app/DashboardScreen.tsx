@@ -1,5 +1,5 @@
 import type { NavigationProp } from '@react-navigation/native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useScrollToTop } from '@react-navigation/native';
 import {
   ChevronRight,
   MailOpen,
@@ -7,7 +7,7 @@ import {
   ReceiptText,
   Spade,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -53,6 +53,8 @@ function count(n: number, one: string, many: string) {
 
 export function DashboardScreen() {
   const tabBarScroll = useTabBarScroll();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
   const user = useAuthStore((s) => s.user);
   const navigation = useNavigation();
   // Only the game chosen on the start screen.
@@ -153,6 +155,7 @@ export function DashboardScreen() {
       withEdgeBorder={false}
     >
       <ScrollView
+        ref={scrollRef}
         onScroll={tabBarScroll.onScroll}
         scrollEventThrottle={tabBarScroll.scrollEventThrottle}
         contentInsetAdjustmentBehavior="automatic"
