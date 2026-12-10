@@ -1,5 +1,6 @@
+import { useScrollToTop } from '@react-navigation/native';
 import { BarChart3, Check, ChevronDown } from 'lucide-react-native';
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AuthBackground } from '../../components/auth/AuthBackground';
@@ -35,6 +36,8 @@ import { authTypography } from '../../theme/typography';
 
 export function StatisticsScreen() {
   const tabBarScroll = useTabBarScroll();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
   const [tableId, setTableId] = useState<string>();
   const [period, setPeriod] = useState<StatisticsPeriod>('month');
   const [picker, setPicker] = useState<'scope' | 'period'>();
@@ -85,6 +88,7 @@ export function StatisticsScreen() {
   return (
     <AuthBackground withEdgeBorder={false}>
       <ScrollView
+        ref={scrollRef}
         onScroll={tabBarScroll.onScroll}
         scrollEventThrottle={tabBarScroll.scrollEventThrottle}
         key={table?.id ?? 'overview'}

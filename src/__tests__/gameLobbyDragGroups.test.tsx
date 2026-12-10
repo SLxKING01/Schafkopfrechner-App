@@ -14,6 +14,7 @@ jest.mock('react-native', () => {
 });
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
+  useScrollToTop: () => undefined,
   useFocusEffect: (effect: () => void | (() => void)) =>
     jest.requireActual('react').useEffect(effect, [effect]),
 }));

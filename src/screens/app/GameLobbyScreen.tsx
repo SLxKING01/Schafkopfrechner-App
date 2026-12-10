@@ -1,4 +1,4 @@
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useScrollToTop } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import {
@@ -18,8 +18,8 @@ import {
   Settings,
   Spade,
 } from 'lucide-react-native';
-import type { ComponentType } from 'react';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import type { ComponentRef, ComponentType } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -255,6 +255,13 @@ function groupOf(table: TablePreview) {
 
 export function GameLobbyScreen() {
   const tabBarScroll = useTabBarScroll();
+  // Tapping the active Tische tab scrolls whichever list is shown back up.
+  const listRef = useRef<FlatList<TablePreview>>(null);
+  const groupedRef = useRef<ComponentRef<typeof NestableScrollContainer>>(null);
+  useScrollToTop(listRef);
+  // The draggable container is typed as gesture-handler's ScrollView class,
+  // but at run time it is a plain scroll view with scrollTo.
+  useScrollToTop(groupedRef as Parameters<typeof useScrollToTop>[0]);
   const navigation = useNavigation<GameLobbyNavigationProp>();
   const userId = useAuthStore((state) => state.user?.id);
   const shared = useSharedTableStatus();
@@ -864,6 +871,7 @@ export function GameLobbyScreen() {
         </View>
       ) : Platform.OS === 'web' || visibleTables.length < 2 ? (
         <FlatList
+          ref={listRef}
           onScroll={tabBarScroll.onScroll}
           scrollEventThrottle={tabBarScroll.scrollEventThrottle}
           contentContainerStyle={styles.content}
@@ -884,6 +892,7 @@ export function GameLobbyScreen() {
         />
       ) : (
         <NestableScrollContainer
+          ref={groupedRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}

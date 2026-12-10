@@ -18,6 +18,7 @@ import {
   normalizeTableSettings,
   type TableSettingDefinition,
 } from '../../constants/tableSettings';
+import { stepHaptic } from '../../lib/stepHaptics';
 import { authColors } from '../../theme/colors';
 import { authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
@@ -666,21 +667,23 @@ const SettingRow = memo(function SettingRow({
     closeTariffInput();
   }
 
-  const canDecrease =
-    entry.enabled && entry.value > (points ? points.min : isMultiplier ? 1 : 0);
+  const lowest = points ? points.min : isMultiplier ? 1 : 0;
+  const canDecrease = entry.enabled && entry.value > lowest;
   const canIncrease = entry.enabled && (!points || entry.value < points.max);
-  const decrease = () =>
-    onValueChange(
-      isMultiplier
-        ? entry.value - 1
-        : Math.max(0, Math.round(entry.value * 100) - 10) / 100,
-    );
-  const increase = () =>
-    onValueChange(
-      isMultiplier
-        ? entry.value + 1
-        : (Math.round(entry.value * 100) + 10) / 100,
-    );
+  const decrease = () => {
+    const next = isMultiplier
+      ? entry.value - 1
+      : Math.max(0, Math.round(entry.value * 100) - 10) / 100;
+    stepHaptic(next === lowest);
+    onValueChange(next);
+  };
+  const increase = () => {
+    const next = isMultiplier
+      ? entry.value + 1
+      : (Math.round(entry.value * 100) + 10) / 100;
+    stepHaptic(points !== undefined && next === points.max);
+    onValueChange(next);
+  };
   const value = points
     ? String(entry.value)
     : formatValue(entry.value, entry.mode);

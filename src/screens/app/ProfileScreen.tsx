@@ -2,6 +2,7 @@ import {
   type NavigationProp,
   useFocusEffect,
   useNavigation,
+  useScrollToTop,
 } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -15,7 +16,7 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { type ComponentRef, useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AuthBackground } from '../../components/auth/AuthBackground';
@@ -63,6 +64,8 @@ type SettingsSectionProps = {
 
 export function ProfileScreen() {
   const tabBarScroll = useTabBarScroll();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
   const navigation =
     useNavigation<NativeStackNavigationProp<AppStackParamList>>();
   const user = useAuthStore((state) => state.user);
@@ -204,6 +207,7 @@ export function ProfileScreen() {
   return (
     <AuthBackground>
       <ScrollView
+        ref={scrollRef}
         onScroll={tabBarScroll.onScroll}
         scrollEventThrottle={tabBarScroll.scrollEventThrottle}
         contentInsetAdjustmentBehavior="automatic"
