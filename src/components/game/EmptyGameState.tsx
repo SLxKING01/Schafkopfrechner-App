@@ -1,5 +1,5 @@
 import type { LucideProps } from 'lucide-react-native';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { authColors } from '../../theme/colors';
@@ -12,18 +12,22 @@ type EmptyGameStateProps = {
   icon: ComponentType<LucideProps>;
   title: string;
   message: string;
+  /** Optional main action below the message, e.g. a GoldButton. */
+  action?: ReactNode;
 };
 
 export function EmptyGameState({
   icon: Icon,
   title,
   message,
+  action,
 }: EmptyGameStateProps) {
   return (
     <View style={styles.card}>
       <AppIcon icon={Icon} size="xl" color={authColors.goldHighlight} />
       <AppText style={styles.title}>{title}</AppText>
       <AppText style={styles.message}>{message}</AppText>
+      {action ? <View style={styles.action}>{action}</View> : null}
     </View>
   );
 }
@@ -49,5 +53,9 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: authSpacing.xs,
     textAlign: 'center',
+  },
+  action: {
+    alignSelf: 'stretch',
+    marginTop: authSpacing.lg,
   },
 });

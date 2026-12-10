@@ -3,6 +3,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import {
   Bell,
+  ChevronRight,
   Copy,
   GripVertical,
   Heart,
@@ -41,6 +42,7 @@ import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeabl
 import Animated, { FadeOutLeft } from 'react-native-reanimated';
 
 import { AuthBackground } from '../../components/auth/AuthBackground';
+import { GoldButton } from '../../components/auth/GoldButton';
 import { SchafkopfBackdrop } from '../../components/dashboard/SchafkopfBackdrop';
 import { EmptyGameState } from '../../components/game/EmptyGameState';
 import { SharedTableConflictNotice } from '../../components/game/SharedTablePanel';
@@ -486,6 +488,9 @@ export function GameLobbyScreen() {
     tableNames,
   ]);
 
+  // Without a table the screen leads with one action: create the first one.
+  const isEmpty = visibility.hydrated && visibleTables.length === 0;
+
   const visibleTableIds = useMemo(
     () => visibleTables.map((table) => table.id),
     [visibleTables],
@@ -806,7 +811,7 @@ export function GameLobbyScreen() {
         }
       />
       <SharedTableConflictNotice />
-      {userId ? (
+      {userId && !isEmpty ? (
         <View style={styles.shortcutRow}>
           <Pressable
             accessibilityRole="button"
@@ -875,11 +880,82 @@ export function GameLobbyScreen() {
           style={styles.scroller}
           ListHeaderComponent={listHeader}
           ListEmptyComponent={
-            <EmptyGameState
-              icon={Spade}
-              title="Noch kein Tisch"
-              message="Tische, denen du zugeordnet bist, erscheinen hier automatisch. Über das Plus kannst du einen Tisch erstellen."
-            />
+            <View style={styles.empty}>
+              <EmptyGameState
+                icon={Spade}
+                title="Noch kein Tisch"
+                message="Erstelle deinen ersten Tisch. Tische, zu denen du eingeladen wirst, erscheinen hier automatisch."
+                action={
+                  <GoldButton
+                    title="Neuer Tisch"
+                    accessibilityLabel="Neuen Tisch erstellen"
+                    icon={
+                      <AppIcon
+                        icon={Plus}
+                        size="sm"
+                        weight="strong"
+                        color={authColors.onGold}
+                      />
+                    }
+                    onPress={openCreateTable}
+                  />
+                }
+              />
+              {userId ? (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      receivedInvitations
+                        ? `Einladungen, ${receivedInvitations} neu`
+                        : 'Einladungen'
+                    }
+                    onPress={() => navigation.navigate('TableInvitations')}
+                    style={({ pressed }) => [
+                      styles.emptyHint,
+                      pressed && styles.tablePressed,
+                    ]}
+                  >
+                    <AppIcon icon={Mail} size="md" color={screenColors.gold} />
+                    <View style={styles.emptyHintCopy}>
+                      <AppText style={styles.shortcutTitle} numberOfLines={1}>
+                        Einladungen
+                      </AppText>
+                      <AppText style={styles.emptyHintText}>
+                        Jemand hat dich an seinen Tisch eingeladen?
+                      </AppText>
+                    </View>
+                    {receivedInvitations ? (
+                      <View style={styles.shortcutBadge}>
+                        <AppText style={styles.shortcutBadgeText}>
+                          {receivedInvitations}
+                        </AppText>
+                      </View>
+                    ) : null}
+                    <AppIcon
+                      icon={ChevronRight}
+                      size="md"
+                      color={authColors.textMutedGreen}
+                    />
+                  </Pressable>
+                  {/* Past settlements can outlive every visible table. */}
+                  <Pressable
+                    accessibilityRole="link"
+                    accessibilityLabel="Frühere Abrechnungen"
+                    hitSlop={8}
+                    onPress={() => navigation.navigate('PersonalSettlements')}
+                    style={({ pressed }) => [
+                      styles.emptyLink,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <AppText style={styles.emptyLinkText}>
+                      Frühere Abrechnungen
+                    </AppText>
+                  </Pressable>
+                </>
+              ) : null}
+            </View>
           }
         />
       ) : (
@@ -919,7 +995,7 @@ export function GameLobbyScreen() {
         </NestableScrollContainer>
       )}
 
-      {visibility.hydrated ? (
+      {visibility.hydrated && !isEmpty ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Neuen Tisch erstellen"
@@ -1485,6 +1561,41 @@ const styles = StyleSheet.create({
     fontSize: authTypography.caption,
     fontWeight: '800',
     textAlign: 'center',
+  },
+  empty: {
+    gap: authSpacing.md,
+    marginTop: authSpacing.lg,
+  },
+  emptyHint: {
+    alignItems: 'center',
+    backgroundColor: authColors.tableCard,
+    borderColor: 'rgba(245,245,245,0.09)',
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: authSpacing.md,
+    minHeight: authControlSizes.touch + 12,
+    paddingHorizontal: authSpacing.md,
+    paddingVertical: authSpacing.sm,
+  },
+  emptyHintCopy: {
+    flex: 1,
+    gap: 2,
+    minWidth: 0,
+  },
+  emptyHintText: {
+    color: authColors.textSecondary,
+    fontSize: authTypography.caption,
+  },
+  emptyLink: {
+    alignSelf: 'center',
+    paddingVertical: authSpacing.sm,
+  },
+  emptyLinkText: {
+    color: authColors.textSecondary,
+    fontSize: authTypography.caption,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   shortcutTitle: {
     color: screenColors.text,
