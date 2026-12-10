@@ -9,6 +9,7 @@ import {
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { AuthBackground } from '../../components/auth/AuthBackground';
 import { GoldButton } from '../../components/auth/GoldButton';
@@ -34,6 +35,7 @@ import {
   authSpacing as space,
   authTextStyles,
 } from '../../theme';
+import { createListStagger } from '../../theme/motion';
 import { dashboardPersonal } from '../../utils/dashboardPersonal';
 import { formatOverviewMoney } from '../../utils/gameOverview';
 import { MAX_RUNNING_TABLES } from '../../utils/runningTables';
@@ -143,6 +145,8 @@ export function DashboardScreen() {
     (navigation as unknown as NavigationProp<AuthStackParamList>).navigate(
       'Login',
     );
+  // Entrances play top to bottom, in the order the elements render.
+  const enter = createListStagger();
   return (
     <AuthBackground
       backgroundPattern={<SchafkopfBackdrop />}
@@ -155,13 +159,15 @@ export function DashboardScreen() {
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
       >
-        <DashboardHeader
-          username={username}
-          gameLabel={watten ? 'Watten' : 'Schafkopf'}
-          onProfile={openProfile}
-          onModes={openModes}
-        />
-        <View style={s.totals}>
+        <Animated.View entering={enter()}>
+          <DashboardHeader
+            username={username}
+            gameLabel={watten ? 'Watten' : 'Schafkopf'}
+            onProfile={openProfile}
+            onModes={openModes}
+          />
+        </Animated.View>
+        <Animated.View entering={enter()} style={s.totals}>
           <DashboardTotals
             balance={personal.summary.balance}
             count={personal.summary.count}
@@ -195,45 +201,46 @@ export function DashboardScreen() {
               )
             }
           />
-        </View>
+        </Animated.View>
 
         {invitations.length ? (
-          <View style={s.section}>
+          <Animated.View entering={enter()} style={s.section}>
             <AppText accessibilityRole="header" style={s.sectionLabel}>
               Einladungen
             </AppText>
             {invitations.slice(0, 3).map((invitation) => (
-              <Pressable
-                key={invitation.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Einladung von ${invitation.sender.displayName} zu ${invitation.tableName} ansehen`}
-                onPress={openInvitations}
-                style={({ pressed }) => [
-                  s.row,
-                  pressed && authInteraction.pressed,
-                ]}
-              >
-                <AppIcon icon={MailOpen} size="lg" color={c.gold} />
-                <View style={s.rowCopy}>
-                  <AppText style={s.rowTitle} numberOfLines={1}>
-                    {`${invitation.sender.displayName} lädt dich ein`}
-                  </AppText>
-                  <AppText style={s.small} numberOfLines={1}>
-                    {`${invitation.tableName} · Platz ${invitation.playerName}`}
-                  </AppText>
-                </View>
-                <AppIcon
-                  icon={ChevronRight}
-                  size="lg"
-                  color={c.textMutedGreen}
-                />
-              </Pressable>
+              <Animated.View key={invitation.id} entering={enter()}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Einladung von ${invitation.sender.displayName} zu ${invitation.tableName} ansehen`}
+                  onPress={openInvitations}
+                  style={({ pressed }) => [
+                    s.row,
+                    pressed && authInteraction.pressed,
+                  ]}
+                >
+                  <AppIcon icon={MailOpen} size="lg" color={c.gold} />
+                  <View style={s.rowCopy}>
+                    <AppText style={s.rowTitle} numberOfLines={1}>
+                      {`${invitation.sender.displayName} lädt dich ein`}
+                    </AppText>
+                    <AppText style={s.small} numberOfLines={1}>
+                      {`${invitation.tableName} · Platz ${invitation.playerName}`}
+                    </AppText>
+                  </View>
+                  <AppIcon
+                    icon={ChevronRight}
+                    size="lg"
+                    color={c.textMutedGreen}
+                  />
+                </Pressable>
+              </Animated.View>
             ))}
-          </View>
+          </Animated.View>
         ) : null}
 
         {activeTable || parkedTables.length ? (
-          <View style={s.section}>
+          <Animated.View entering={enter()} style={s.section}>
             <AppText accessibilityRole="header" style={s.sectionLabel}>
               Läuft gerade
             </AppText>
@@ -256,32 +263,33 @@ export function DashboardScreen() {
               </>
             ) : null}
             {parkedTables.map(({ table, rounds, players: seats, target }) => (
-              <Pressable
-                key={table.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Weiterspielen an ${table.name}`}
-                onPress={() => openTarget(target)}
-                style={({ pressed }) => [
-                  s.row,
-                  pressed && authInteraction.pressed,
-                ]}
-              >
-                <AppIcon icon={Spade} size="lg" color={c.gold} />
-                <View style={s.rowCopy}>
-                  <AppText style={s.rowTitle} numberOfLines={1}>
-                    {table.name}
-                  </AppText>
-                  <AppText style={s.small}>
-                    {playedCount(rounds, isWattenTable(table))} ·{' '}
-                    {count(seats, 'Spieler', 'Spieler')}
-                  </AppText>
-                </View>
-                <AppIcon
-                  icon={ChevronRight}
-                  size="lg"
-                  color={c.textMutedGreen}
-                />
-              </Pressable>
+              <Animated.View key={table.id} entering={enter()}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Weiterspielen an ${table.name}`}
+                  onPress={() => openTarget(target)}
+                  style={({ pressed }) => [
+                    s.row,
+                    pressed && authInteraction.pressed,
+                  ]}
+                >
+                  <AppIcon icon={Spade} size="lg" color={c.gold} />
+                  <View style={s.rowCopy}>
+                    <AppText style={s.rowTitle} numberOfLines={1}>
+                      {table.name}
+                    </AppText>
+                    <AppText style={s.small}>
+                      {playedCount(rounds, isWattenTable(table))} ·{' '}
+                      {count(seats, 'Spieler', 'Spieler')}
+                    </AppText>
+                  </View>
+                  <AppIcon
+                    icon={ChevronRight}
+                    size="lg"
+                    color={c.textMutedGreen}
+                  />
+                </Pressable>
+              </Animated.View>
             ))}
             {canStartTable ? (
               <Pressable
@@ -297,15 +305,15 @@ export function DashboardScreen() {
                 <AppText style={s.secondary}>Neuer Tisch</AppText>
               </Pressable>
             ) : null}
-          </View>
+          </Animated.View>
         ) : (
-          <View style={s.section}>
+          <Animated.View entering={enter()} style={s.section}>
             <GoldButton title="Neuer Tisch" onPress={createTable} />
-          </View>
+          </Animated.View>
         )}
 
         {unpaid.length ? (
-          <View style={s.section}>
+          <Animated.View entering={enter()} style={s.section}>
             <AppText accessibilityRole="header" style={s.sectionLabel}>
               Abrechnungen
             </AppText>
@@ -363,64 +371,70 @@ export function DashboardScreen() {
               </View>
               <AppIcon icon={ChevronRight} size="lg" color={c.textMutedGreen} />
             </Pressable>
-          </View>
+          </Animated.View>
         ) : null}
 
         {recent.length ? (
-          <View style={s.section}>
+          <Animated.View entering={enter()} style={s.section}>
             <AppText accessibilityRole="header" style={s.sectionLabel}>
               Letzte Tische
             </AppText>
             {recent.map(({ table, open }) => (
-              <Pressable
-                key={table.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${table.name} öffnen`}
-                onPress={() => openTarget(table.target)}
-                style={({ pressed }) => [
-                  s.row,
-                  pressed && authInteraction.pressed,
-                ]}
-              >
-                <AppIcon icon={Spade} size="lg" color={c.textMutedGreen} />
-                <View style={s.rowCopy}>
-                  <AppText style={s.rowTitle} numberOfLines={1}>
-                    {table.name}
-                  </AppText>
-                  <AppText style={s.small}>
-                    {playedCount(table.rounds.length, table.mode === 'watten')}{' '}
-                    ·{' '}
-                    {table.target.kind === 'legacy'
-                      ? 'frühere App-Version'
-                      : table.target.kind === 'exited'
-                        ? 'kein Zugriff mehr'
-                        : open
-                          ? `${count(open, 'Zahlung', 'Zahlungen')} offen`
-                          : 'abgerechnet'}
-                  </AppText>
-                </View>
-                <AppIcon
-                  icon={ChevronRight}
-                  size="lg"
-                  color={c.textMutedGreen}
-                />
-              </Pressable>
+              <Animated.View key={table.id} entering={enter()}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${table.name} öffnen`}
+                  onPress={() => openTarget(table.target)}
+                  style={({ pressed }) => [
+                    s.row,
+                    pressed && authInteraction.pressed,
+                  ]}
+                >
+                  <AppIcon icon={Spade} size="lg" color={c.textMutedGreen} />
+                  <View style={s.rowCopy}>
+                    <AppText style={s.rowTitle} numberOfLines={1}>
+                      {table.name}
+                    </AppText>
+                    <AppText style={s.small}>
+                      {playedCount(
+                        table.rounds.length,
+                        table.mode === 'watten',
+                      )}{' '}
+                      ·{' '}
+                      {table.target.kind === 'legacy'
+                        ? 'frühere App-Version'
+                        : table.target.kind === 'exited'
+                          ? 'kein Zugriff mehr'
+                          : open
+                            ? `${count(open, 'Zahlung', 'Zahlungen')} offen`
+                            : 'abgerechnet'}
+                    </AppText>
+                  </View>
+                  <AppIcon
+                    icon={ChevronRight}
+                    size="lg"
+                    color={c.textMutedGreen}
+                  />
+                </Pressable>
+              </Animated.View>
             ))}
-          </View>
+          </Animated.View>
         ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Alle Tische ansehen"
-          onPress={openTables}
-          style={({ pressed }) => [
-            s.allTables,
-            pressed && authInteraction.pressed,
-          ]}
-        >
-          <AppText style={s.secondary}>Alle Tische ansehen</AppText>
-          <AppIcon icon={ChevronRight} size="lg" color={c.textSecondary} />
-        </Pressable>
+        <Animated.View entering={enter()}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Alle Tische ansehen"
+            onPress={openTables}
+            style={({ pressed }) => [
+              s.allTables,
+              pressed && authInteraction.pressed,
+            ]}
+          >
+            <AppText style={s.secondary}>Alle Tische ansehen</AppText>
+            <AppIcon icon={ChevronRight} size="lg" color={c.textSecondary} />
+          </Pressable>
+        </Animated.View>
         {sheet === 'payments' ? (
           <DashboardSheet
             title="Offene Abrechnungen"
