@@ -611,3 +611,42 @@ it('retries a failed payment write without registering another payment', async (
   ).toHaveLength(1);
   await act(async () => ui.view.unmount());
 });
+
+it('leads with one create action while there is no table', async () => {
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(<GameLobbyScreen />);
+  });
+  const createActions = () =>
+    view.root.findAll(
+      (node: { type: unknown; props: { accessibilityLabel?: string } }) =>
+        typeof node.type === 'string' &&
+        node.props.accessibilityLabel === 'Neuen Tisch erstellen',
+    );
+
+  // The empty card's button replaces the floating plus.
+  const [button] = view!.root.findAllByType(GoldButton);
+  expect(button.props.title).toBe('Neuer Tisch');
+  expect(createActions()).toHaveLength(1);
+  await act(async () => button.props.onPress());
+  expect(mockNavigate).toHaveBeenCalledWith('CreateTable');
+
+  await act(async () => view.unmount());
+  useGameStore.getState().createTable('Stammtisch', [
+    { id: 'a', name: 'Anna', isLocal: true },
+    { id: 'b', name: 'Max', isLocal: true },
+  ]);
+  await act(async () => {
+    view = renderer.create(<GameLobbyScreen />);
+  });
+  // With a table the plus is back and the empty card is gone.
+  expect(
+    view!.root
+      .findAllByType(GoldButton)
+      .some(
+        (node: { props: { title: string } }) =>
+          node.props.title === 'Neuer Tisch',
+      ),
+  ).toBe(false);
+  expect(createActions().length).toBeGreaterThan(0);
+});

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf: Tische ohne Tisch</title>
+<style>
+  :root {
+    --bg: #07110B; --surface: rgba(13,27,19,.7); --card: #1A2D24; --gold: #D4AF37;
+    --gold-hi: #F2C94C; --text: #F5F5F5; --text2: #A1A1A1; --muted: #A8B9AD;
+    --border: rgba(245,245,245,.08); --ctrl-border: rgba(107,163,110,.2); --on-gold: #17150B;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #030805; color: var(--text); font: 15px/1.35 -apple-system, "Segoe UI", Roboto, sans-serif; padding: 28px 16px 48px; }
+  h1 { font-size: 20px; text-align: center; margin-bottom: 6px; }
+  .lead { color: var(--text2); text-align: center; max-width: 640px; margin: 0 auto 24px; }
+  .phones { display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .col h2 { font-size: 15px; color: var(--gold); }
+  .col p.note { color: var(--text2); font-size: 13px; max-width: 320px; text-align: center; min-height: 54px; }
+  .phone { width: 340px; height: 720px; border-radius: 44px; border: 8px solid #1b1f1c; background: radial-gradient(120% 60% at 50% 0%, #10241C, var(--bg)); overflow: hidden; position: relative; }
+  .screen { padding: 64px 20px 20px; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+  .top h3 { font-size: 34px; font-weight: 800; }
+  .gear { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(212,175,55,.42); background: rgba(22,51,40,.8); display: grid; place-items: center; }
+  .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chip { display: flex; align-items: center; gap: 8px; padding: 13px 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--ctrl-border); font-weight: 700; font-size: 14px; }
+  .empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px 20px; border-radius: 24px; background: var(--surface); border: 1px solid var(--border); }
+  .empty .t { font-weight: 900; margin-top: 12px; }
+  .empty .m { color: var(--text2); font-size: 13px; line-height: 19px; margin-top: 4px; }
+  .gold-btn { margin-top: 18px; align-self: stretch; display: flex; justify-content: center; align-items: center; gap: 8px; background: linear-gradient(180deg, var(--gold-hi), var(--gold)); color: var(--on-gold); font-weight: 800; border-radius: 999px; padding: 13px; }
+  .hint { margin-top: 14px; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; background: var(--card); border: 1px solid var(--ctrl-border); }
+  .hint .copy { flex: 1; }
+  .hint .rt { font-weight: 700; font-size: 14px; }
+  .hint .sm { color: var(--text2); font-size: 12.5px; }
+  .chev { color: var(--muted); font-size: 20px; }
+  .fab { position: absolute; right: 20px; bottom: 104px; width: 60px; height: 60px; border-radius: 50%; background: var(--gold-hi); display: grid; place-items: center; }
+  .tabbar { position: absolute; left: 14px; right: 14px; bottom: 18px; height: 66px; border-radius: 33px; background: rgba(13,27,19,.92); border: 1px solid rgba(212,175,55,.2); display: grid; grid-template-columns: repeat(4,1fr); align-items: center; padding: 6px; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11.5px; color: var(--muted); height: 100%; justify-content: center; border-radius: 28px; }
+  .tab.on { background: rgba(212,175,55,.22); color: var(--gold-hi); }
+  .mark { outline: 2px dashed #F87171; outline-offset: 2px; }
+  .specs { max-width: 720px; margin: 30px auto 0; background: #0D1B13; border: 1px solid var(--ctrl-border); border-radius: 16px; padding: 16px 20px; color: var(--text2); font-size: 14px; }
+  .specs b { color: var(--text); }
+  .specs li { margin: 6px 0 0 18px; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+  <h1>Entwurf: Tische ohne Tisch</h1>
+  <p class="lead">Links der heutige Stand (wie dein Screenshot), rechts die neue Ordnung. Rot gestrichelt sind die Stellen markiert, die sich ändern.</p>
+
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <symbol id="spade" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 9c-1.5 1.5-3 3.2-3 5.5A5.5 5.5 0 0 0 7.5 20c1.8 0 3-.5 4.5-2 1.5 1.5 2.7 2 4.5 2a5.5 5.5 0 0 0 5.5-5.5c0-2.3-1.5-4-3-5.5l-7-7-7 7Z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 18v4"/></symbol>
+      <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="m22 7-10 6L2 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="receipt" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+      <symbol id="home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></symbol>
+      <symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-4M13 16V8M18 16v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 21v-1a6 6 0 0 1 12 0v1M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21v-1a8 8 0 0 1 16 0v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="phones">
+    <div class="col">
+      <h2>Heute</h2>
+      <p class="note">Karte klebt an den Knöpfen, „Abrechnungen“ ohne Inhalt, der Text verweist aufs Plus unten rechts.</p>
+      <div class="phone"><div class="screen">
+        <div class="top"><h3>Tische</h3><div class="gear" style="color:var(--gold-hi)"><svg width="22" height="22"><use href="#gear"/></svg></div></div>
+        <div class="quick">
+          <div class="chip"><svg width="20" height="20" style="color:var(--gold-hi)"><use href="#mail"/></svg>Einladungen</div>
+          <div class="chip mark"><svg width="20" height="20" style="color:var(--gold-hi)"><use href="#receipt"/></svg>Abrechnungen</div>
+        </div>
+        <div class="empty mark" style="margin-top:0">
+          <svg width="36" height="36" style="color:var(--gold-hi)"><use href="#spade"/></svg>
+          <div class="t">Noch kein Tisch</div>
+          <div class="m">Tische, denen du zugeordnet bist, erscheinen hier automatisch. Über das Plus kannst du einen Tisch erstellen.</div>
+        </div>
+      </div>
+        <div class="fab mark" style="color:var(--on-gold)"><svg width="28" height="28"><use href="#plus"/></svg></div>
+        <div class="tabbar">
+          <div class="tab"><svg width="22" height="22"><use href="#home"/></svg>Dashboard</div>
+          <div class="tab"><svg width="22" height="22"><use href="#chart"/></svg>Statistik</div>
+          <div class="tab on"><svg width="22" height="22"><use href="#users"/></svg>Tische</div>
+          <div class="tab"><svg width="22" height="22"><use href="#user"/></svg>Profil</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <h2>Vorschlag</h2>
+      <p class="note">Eine klare Hauptaktion in der Karte, darunter der Weg für Eingeladene. Abrechnungen und Plus kommen zurück, sobald es Tische gibt.</p>
+      <div class="phone"><div class="screen">
+        <div class="top"><h3>Tische</h3><div class="gear" style="color:var(--gold-hi)"><svg width="22" height="22"><use href="#gear"/></svg></div></div>
+        <div class="empty">
+          <svg width="36" height="36" style="color:var(--gold-hi)"><use href="#spade"/></svg>
+          <div class="t">Noch kein Tisch</div>
+          <div class="m">Erstelle deinen ersten Tisch. Tische, zu denen du eingeladen wirst, erscheinen hier automatisch.</div>
+          <div class="gold-btn"><svg width="18" height="18"><use href="#plus"/></svg>Neuer Tisch</div>
+        </div>
+        <div class="hint">
+          <svg width="22" height="22" style="color:var(--gold-hi)"><use href="#mail"/></svg>
+          <div class="copy"><div class="rt">Einladungen</div><div class="sm">Jemand hat dich an seinen Tisch eingeladen?</div></div>
+          <div class="chev">›</div>
+        </div>
+      </div>
+        <div class="tabbar">
+          <div class="tab"><svg width="22" height="22"><use href="#home"/></svg>Dashboard</div>
+          <div class="tab"><svg width="22" height="22"><use href="#chart"/></svg>Statistik</div>
+          <div class="tab on"><svg width="22" height="22"><use href="#users"/></svg>Tische</div>
+          <div class="tab"><svg width="22" height="22"><use href="#user"/></svg>Profil</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="specs">
+    <b>Was sich ändert, nur solange kein Tisch da ist</b>
+    <ul>
+      <li>Leer-Karte direkt unter der Überschrift, mit goldenem Button „Neuer Tisch“ (gleiche Aktion wie das Plus).</li>
+      <li>Das Plus unten rechts entfällt, damit es die Aktion nicht doppelt gibt.</li>
+      <li>„Einladungen“ wird zur Zeile unter der Karte, mit kurzer Erklärung. Kommt eine Einladung an, zeigt die Zeile die Anzahl.</li>
+      <li>„Abrechnungen“ wird ausgeblendet: ohne Tisch gibt es nichts abzurechnen.</li>
+      <li>Sobald ein Tisch existiert, sieht der Screen aus wie heute.</li>
+    </ul>
+  </div>
+</body>
+</html>
