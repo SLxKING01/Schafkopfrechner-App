@@ -1,18 +1,13 @@
 import { ChevronRight, Spade, Users } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AuthBackground } from '../../components/auth/AuthBackground';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppIcon } from '../../components/ui/AppIcon';
 import { AppLogo } from '../../components/ui/AppLogo';
 import { AppText } from '../../components/ui/AppText';
+import { CardShuffleLoader } from '../../components/ui/CardShuffleLoader';
 import { Notice } from '../../components/ui/Notice';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import type { AppStackScreenProps } from '../../navigation/types';
@@ -140,11 +135,7 @@ export function QuickRoundScreen({
           </AppText>
         </View>
         {checking ? (
-          <ActivityIndicator
-            accessibilityLabel="Wird geprüft"
-            color={c.gold}
-            size="large"
-          />
+          <CardShuffleLoader accessibilityLabel="Wird geprüft" />
         ) : null}
         {error ? <Notice>{error}</Notice> : null}
         {options?.map((option) => (

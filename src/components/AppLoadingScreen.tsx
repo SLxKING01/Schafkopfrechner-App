@@ -1,12 +1,13 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { theme } from '../theme';
 import { AppText } from './ui/AppText';
+import { CardShuffleLoader } from './ui/CardShuffleLoader';
 
 export function AppLoadingScreen() {
   return (
     <View style={styles.container}>
-      <ActivityIndicator color={theme.colors.primary} size="large" />
+      <CardShuffleLoader accessibilityLabel="Stammtischrechner wird geladen" />
       <AppText variant="caption">Stammtischrechner wird geladen...</AppText>
     </View>
   );

@@ -21,7 +21,6 @@ import {
 import type { ComponentType } from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   type ListRenderItemInfo,
@@ -47,6 +46,7 @@ import { EmptyGameState } from '../../components/game/EmptyGameState';
 import { SharedTableConflictNotice } from '../../components/game/SharedTablePanel';
 import { AppIcon } from '../../components/ui/AppIcon';
 import { AppText } from '../../components/ui/AppText';
+import { CardShuffleLoader } from '../../components/ui/CardShuffleLoader';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useOpenPaymentCounts } from '../../hooks/useOpenPaymentCounts';
 import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
@@ -859,7 +859,7 @@ export function GameLobbyScreen() {
     >
       {!visibility.hydrated ? (
         <View style={styles.loading} accessibilityLiveRegion="polite">
-          <ActivityIndicator color={screenColors.gold} size="large" />
+          <CardShuffleLoader accessibilityLabel="Tische werden geladen" />
           <AppText style={styles.loadingText}>Tische werden geladen …</AppText>
         </View>
       ) : Platform.OS === 'web' || visibleTables.length < 2 ? (
