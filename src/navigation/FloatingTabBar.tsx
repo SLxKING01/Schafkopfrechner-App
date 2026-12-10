@@ -12,11 +12,13 @@ import {
   View,
 } from 'react-native';
 import Animated, {
+  type DerivedValue,
   interpolate,
   interpolateColor,
   ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   withSequence,
@@ -34,11 +36,18 @@ const FULL_HEIGHT = 64;
 const COMPACT_HEIGHT = 50;
 /** The full pill never gets wider than this, e.g. on tablets and web. */
 const FULL_MAX_WIDTH = 480;
-const COMPACT_WIDTH = 280;
-/** Share of the compact pill the active tab gets next to the icon-only ones. */
-const ACTIVE_GROW = 2.6;
+/** Width of an icon-only tab while the pill is compact. */
+const COMPACT_TAB = 48;
+/** Used for the active tab until its label has been measured. */
+const FALLBACK_GROW = 2.6;
 const ROW_PADDING = authSpacing.xs + 1;
 const TAB_GAP = 2;
+const ICON_SIZE = 24;
+const SMALL_GAP = 6;
+/** Breathing room so rounding at the border never cuts the label. */
+const LABEL_SLACK = 8;
+/** Labels grow with the system text size, but only up to this factor. */
+const LABEL_MAX_SCALE = 1.3;
 /** The highlight glides to the new tab with a slight overshoot. */
 const GLIDE_SPRING = {
   damping: 17,
@@ -47,17 +56,60 @@ const GLIDE_SPRING = {
   reduceMotion: ReduceMotion.System,
 } as const;
 
+/** Inter Medium for the tab labels once the font has loaded. */
+function labelFontStyle(): TextStyle | undefined {
+  return isLoaded(authFontFamilies[500])
+    ? { fontFamily: authFontFamilies[500], fontWeight: 'normal' }
+    : undefined;
+}
+
 /** 1 for the tab the highlight sits on, fading to 0 one tab away. */
 function activeness(index: number, position: number) {
   'worklet';
   return Math.max(0, 1 - Math.abs(index - position));
 }
 
-/** Flex share of a tab: the active one grows while the pill is compact. */
-function tabGrow(index: number, position: number, compact: number) {
+/**
+ * How many icon-only tabs wide a tab must be to show its icon and its whole
+ * label side by side, from the label's measured width.
+ */
+function compactGrow(labelWidth: number) {
   'worklet';
-  const grow = interpolate(compact, [0, 1], [1, ACTIVE_GROW]);
+  if (labelWidth <= 0) return FALLBACK_GROW;
+  const needed =
+    2 * authSpacing.xs +
+    ICON_SIZE +
+    SMALL_GAP +
+    Math.ceil(labelWidth) +
+    LABEL_SLACK;
+  return Math.max(1, needed / COMPACT_TAB);
+}
+
+/** Flex share of a tab: the active one grows while the pill is compact. */
+function tabGrow(
+  index: number,
+  position: number,
+  compact: number,
+  grows: number[],
+) {
+  'worklet';
+  const grow = interpolate(compact, [0, 1], [1, grows[index] ?? 1]);
   return 1 + (grow - 1) * activeness(index, position);
+}
+
+/** Width the compact pill needs so the active tab's label fits whole. */
+function compactPillWidth(position: number, grows: number[]) {
+  'worklet';
+  let total = 0;
+  for (let k = 0; k < grows.length; k += 1) {
+    total += tabGrow(k, position, 1, grows);
+  }
+  return (
+    total * COMPACT_TAB +
+    TAB_GAP * (grows.length - 1) +
+    2 * ROW_PADDING +
+    2 * StyleSheet.hairlineWidth
+  );
 }
 
 /**
@@ -67,18 +119,21 @@ function tabGrow(index: number, position: number, compact: number) {
 function glideFrame(
   position: number,
   compact: number,
-  count: number,
+  grows: number[],
   rowWidth: number,
 ) {
   'worklet';
+  const count = grows.length;
   let total = 0;
-  for (let k = 0; k < count; k += 1) total += tabGrow(k, position, compact);
+  for (let k = 0; k < count; k += 1) {
+    total += tabGrow(k, position, compact, grows);
+  }
   const unit = (rowWidth - TAB_GAP * (count - 1)) / total;
   const lefts: number[] = [];
   const widths: number[] = [];
   let x = 0;
   for (let k = 0; k < count; k += 1) {
-    const w = tabGrow(k, position, compact) * unit;
+    const w = tabGrow(k, position, compact, grows) * unit;
     lefts.push(x);
     widths.push(w);
     x += w + TAB_GAP;
@@ -112,7 +167,7 @@ export function FloatingTabBar({
   const { width } = useWindowDimensions();
 
   const fullMargin = Math.max(authSpacing.lg, (width - FULL_MAX_WIDTH) / 2);
-  const compactMargin = Math.max(fullMargin, (width - COMPACT_WIDTH) / 2);
+  const fullWidth = width - 2 * fullMargin;
   const bottom = Math.max(insets.bottom, authSpacing.md);
   const count = state.routes.length;
 
@@ -122,32 +177,86 @@ export function FloatingTabBar({
     position.set(withSpring(state.index, GLIDE_SPRING));
   }, [state.index, setCompact, position]);
 
-  const pillStyle = useAnimatedStyle(
-    () => ({
-      left: interpolate(compact.value, [0, 1], [fullMargin, compactMargin]),
-      right: interpolate(compact.value, [0, 1], [fullMargin, compactMargin]),
-      height: interpolate(compact.value, [0, 1], [FULL_HEIGHT, COMPACT_HEIGHT]),
-    }),
-    [fullMargin, compactMargin],
+  // The labels are measured as rendered (system text size included), so the
+  // compact pill makes the active tab exactly wide enough for its name.
+  const labelWidths = useSharedValue<number[]>([]);
+  const grows = useDerivedValue(() =>
+    Array.from({ length: count }, (_, k) =>
+      compactGrow(labelWidths.value[k] ?? 0),
+    ),
   );
+  const onLabelMeasured = (index: number, labelWidth: number) => {
+    const next = [...labelWidths.get()];
+    if (next[index] === labelWidth) return;
+    next[index] = labelWidth;
+    labelWidths.set(next);
+  };
+
+  const pillWidth = (compactValue: number, positionValue: number) => {
+    'worklet';
+    const compactWidth = Math.min(
+      fullWidth,
+      compactPillWidth(positionValue, grows.value),
+    );
+    return interpolate(compactValue, [0, 1], [fullWidth, compactWidth]);
+  };
+
+  const pillStyle = useAnimatedStyle(() => {
+    const margin = (width - pillWidth(compact.value, position.value)) / 2;
+    return {
+      left: margin,
+      right: margin,
+      height: interpolate(compact.value, [0, 1], [FULL_HEIGHT, COMPACT_HEIGHT]),
+    };
+  }, [width, fullWidth]);
 
   const glideStyle = useAnimatedStyle(() => {
-    const margin = interpolate(
-      compact.value,
-      [0, 1],
-      [fullMargin, compactMargin],
-    );
     const rowWidth =
-      width - 2 * margin - 2 * StyleSheet.hairlineWidth - 2 * ROW_PADDING;
-    const frame = glideFrame(position.value, compact.value, count, rowWidth);
+      pillWidth(compact.value, position.value) -
+      2 * StyleSheet.hairlineWidth -
+      2 * ROW_PADDING;
+    const frame = glideFrame(
+      position.value,
+      compact.value,
+      grows.value,
+      rowWidth,
+    );
     return { left: ROW_PADDING + frame.left, width: frame.width };
-  }, [width, fullMargin, compactMargin, count]);
+  }, [fullWidth]);
+
+  const labelOf = (key: string, name: string) => {
+    const { options } = descriptors[key];
+    return typeof options.tabBarLabel === 'string'
+      ? options.tabBarLabel
+      : (options.title ?? name);
+  };
 
   return (
     <Animated.View style={[styles.pill, { bottom }, pillStyle]}>
       <View style={styles.clip}>
         <BlurView intensity={28} tint="dark" style={StyleSheet.absoluteFill} />
         <View style={styles.tint} />
+        <View
+          pointerEvents="none"
+          style={styles.measure}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          aria-hidden
+        >
+          {state.routes.map((route, index) => (
+            <Text
+              key={route.key}
+              numberOfLines={1}
+              maxFontSizeMultiplier={LABEL_MAX_SCALE}
+              style={[styles.label, labelFontStyle()]}
+              onLayout={(event) =>
+                onLabelMeasured(index, event.nativeEvent.layout.width)
+              }
+            >
+              {labelOf(route.key, route.name)}
+            </Text>
+          ))}
+        </View>
         <View style={styles.row} accessibilityRole="tablist">
           <Animated.View
             pointerEvents="none"
@@ -156,10 +265,7 @@ export function FloatingTabBar({
           {state.routes.map((route, index) => {
             const { options } = descriptors[route.key];
             const focused = state.index === index;
-            const label =
-              typeof options.tabBarLabel === 'string'
-                ? options.tabBarLabel
-                : (options.title ?? route.name);
+            const label = labelOf(route.key, route.name);
             const onPress = () => {
               const event = navigation.emit({
                 type: 'tabPress',
@@ -181,6 +287,7 @@ export function FloatingTabBar({
                 index={index}
                 position={position}
                 compact={compact}
+                grows={grows}
                 focused={focused}
                 label={label}
                 badge={options.tabBarBadge}
@@ -202,6 +309,7 @@ type TabButtonProps = {
   index: number;
   position: SharedValue<number>;
   compact: SharedValue<number>;
+  grows: DerivedValue<number[]>;
   focused: boolean;
   label: string;
   badge?: string | number;
@@ -214,6 +322,7 @@ function TabButton({
   index,
   position,
   compact,
+  grows,
   focused,
   label,
   badge,
@@ -223,9 +332,7 @@ function TabButton({
 }: TabButtonProps) {
   const { onPressIn, onPressOut, pressStyle } = usePressFeedback();
   const reduceMotion = useReducedMotion();
-  const labelFont: TextStyle | undefined = isLoaded(authFontFamilies[500])
-    ? { fontFamily: authFontFamilies[500], fontWeight: 'normal' }
-    : undefined;
+  const labelFont = labelFontStyle();
 
   // The icon hops once when its tab becomes active (not on first render).
   const hop = useSharedValue(0);
@@ -243,7 +350,9 @@ function TabButton({
   }, [focused, hop, reduceMotion]);
 
   const growStyle = useAnimatedStyle(
-    () => ({ flexGrow: tabGrow(index, position.value, compact.value) }),
+    () => ({
+      flexGrow: tabGrow(index, position.value, compact.value, grows.value),
+    }),
     [index],
   );
   const fullStyle = useAnimatedStyle(() => ({ opacity: 1 - compact.value }));
@@ -314,6 +423,7 @@ function TabButton({
         {icon}
         <Animated.Text
           numberOfLines={1}
+          maxFontSizeMultiplier={LABEL_MAX_SCALE}
           style={[styles.label, labelFont, labelColorStyle]}
         >
           {label}
@@ -327,6 +437,7 @@ function TabButton({
         {focused ? (
           <Animated.Text
             numberOfLines={1}
+            maxFontSizeMultiplier={LABEL_MAX_SCALE}
             style={[
               styles.label,
               styles.labelSmall,
@@ -396,7 +507,15 @@ const styles = StyleSheet.create({
   },
   layerSmall: {
     flexDirection: 'row',
-    gap: 6,
+    gap: SMALL_GAP,
+  },
+  measure: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 400,
+    alignItems: 'flex-start',
+    opacity: 0,
   },
   label: {
     fontSize: authTypography.control,
