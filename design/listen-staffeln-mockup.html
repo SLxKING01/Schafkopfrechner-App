@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf: Listen gestaffelt einblenden</title>
+<style>
+  :root {
+    --bg: #07110B; --surface: #0D1B13; --gold: #D4AF37; --text: #F5F5F5;
+    --text2: #A1A1A1; --muted: #A8B9AD; --control: rgba(22,51,40,.8);
+    --border: rgba(107,163,110,.2); --sep: rgba(107,163,110,.25);
+    --ease-out: cubic-bezier(.23,1,.32,1);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #030805; color: var(--text); font: 15px/1.35 -apple-system, "Segoe UI", Roboto, sans-serif; padding: 28px 16px 48px; }
+  h1 { font-size: 20px; text-align: center; margin-bottom: 6px; }
+  .lead { color: var(--text2); text-align: center; max-width: 640px; margin: 0 auto 18px; }
+  .controls { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 24px; }
+  button.ctl { background: var(--gold); color: #17150B; border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 700; font-size: 15px; cursor: pointer; }
+  button.ctl.secondary { background: var(--control); color: var(--text); border: 1px solid var(--border); }
+  button.ctl[aria-pressed="true"] { outline: 2px solid var(--gold); }
+  .phones { display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .col h2 { font-size: 15px; color: var(--gold); }
+  .col p.note { color: var(--text2); font-size: 13px; max-width: 300px; text-align: center; min-height: 36px; }
+  .phone { width: 320px; height: 640px; border-radius: 40px; border: 8px solid #1b1f1c; background: radial-gradient(120% 60% at 50% 0%, #10241C, var(--bg)); overflow: hidden; position: relative; }
+  .screen { padding: 52px 18px 18px; height: 100%; overflow: hidden; }
+  .hello { font-size: 13px; color: var(--muted); }
+  .title { font-size: 26px; font-weight: 800; margin-bottom: 18px; }
+  .section { margin-bottom: 18px; }
+  .label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+  .row + .row { border-top: 1px solid var(--sep); }
+  .icon { width: 30px; height: 30px; border-radius: 10px; background: var(--control); display: grid; place-items: center; color: var(--gold); font-size: 15px; flex: none; }
+  .copy { flex: 1; min-width: 0; }
+  .rt { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sm { font-size: 12.5px; color: var(--text2); }
+  .chev { color: var(--muted); }
+  .gold-btn { margin-top: 10px; background: var(--gold); color: #17150B; font-weight: 700; text-align: center; border-radius: 999px; padding: 11px; }
+  .neg { color: #F87171; font-weight: 600; font-size: 13px; }
+  .tabbar { position: absolute; left: 18px; right: 18px; bottom: 16px; height: 56px; border-radius: 28px; background: rgba(13,27,19,.92); border: 1px solid var(--border); display: flex; justify-content: space-around; align-items: center; color: var(--muted); font-size: 18px; }
+
+  /* Animation states */
+  .anim { opacity: 0; }
+  .play .anim { animation-name: fadeIn; animation-fill-mode: both; animation-timing-function: var(--ease-out); }
+  .staggered.play .anim { animation-name: riseIn; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes riseIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .specs { max-width: 680px; margin: 30px auto 0; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px; color: var(--text2); font-size: 14px; }
+  .specs b { color: var(--text); }
+  .specs li { margin: 6px 0 0 18px; }
+</style>
+</head>
+<body>
+  <h1>Entwurf: Listen gestaffelt einblenden</h1>
+  <p class="lead">Startseite beim Öffnen. Links wie heute, rechts der Vorschlag. Mit „Zeitlupe“ siehst du die Reihenfolge genauer.</p>
+  <div class="controls">
+    <button class="ctl" id="replay">▶ Nochmal abspielen</button>
+    <button class="ctl secondary speed" data-speed="fast" aria-pressed="false">Schnell</button>
+    <button class="ctl secondary speed" data-speed="mid" aria-pressed="true">Mittelweg</button>
+    <button class="ctl secondary speed" data-speed="slow" aria-pressed="false">Zeitlupe (4×)</button>
+  </div>
+
+  <div class="phones">
+    <div class="col">
+      <h2>Heute</h2>
+      <p class="note">Alles blendet gleichzeitig ein (240 ms, ease-out).</p>
+      <div class="phone"><div class="screen" data-mode="now"></div></div>
+    </div>
+    <div class="col">
+      <h2>Vorschlag: gestaffelt</h2>
+      <p class="note" id="newNote"></p>
+      <div class="phone"><div class="screen staggered" data-mode="new"></div></div>
+    </div>
+  </div>
+
+  <div class="specs">
+    <b>So würde es in der App umgesetzt</b>
+    <ul>
+      <li>Neuer Baustein in <code>src/theme/motion.ts</code>: <code>listEntering(index)</code> = FadeInDown, 340 ms, ease-out, Verzögerung <code>min(index, 8) × 55 ms</code> (Mittelweg) (ab dem 9. Eintrag keine weitere Wartezeit).</li>
+      <li>Nur beim ersten Öffnen eines Screens, nicht bei jedem Neuladen der Daten oder Zurückkehren.</li>
+      <li>„Bewegung reduzieren“ im System: dann nur kurzes Einblenden ohne Staffelung (wie heute).</li>
+      <li>Kandidaten: Startseite, Tische, Freunde, Statistik, Spielverlauf (nur die sichtbaren ersten Zeilen).</li>
+    </ul>
+  </div>
+
+<template id="dash">
+  <div class="anim hello">Servus</div>
+  <div class="anim title">Stammtisch</div>
+  <div class="section">
+    <div class="anim label">Läuft gerade</div>
+    <div class="anim card"><div class="row"><div class="icon">♠</div><div class="copy"><div class="rt">Donnerstagsrunde</div><div class="sm">24 Spiele · 4 Spieler</div></div></div>
+      <div style="padding:0 14px 14px"><div class="gold-btn">Weiterspielen</div></div></div>
+  </div>
+  <div class="section">
+    <div class="anim label">Abrechnungen</div>
+    <div class="anim card"><div class="row"><div class="icon">🧾</div><div class="copy"><div class="rt">2 Tische noch offen</div><div class="sm">3 Zahlungen offen</div><div class="neg">Du zahlst 12,40 €</div></div><div class="chev">›</div></div></div>
+  </div>
+  <div class="section">
+    <div class="anim label">Letzte Tische</div>
+    <div class="card">
+      <div class="anim row"><div class="icon" style="color:var(--muted)">♠</div><div class="copy"><div class="rt">Wirtshaus Huber</div><div class="sm">31 Spiele · abgerechnet</div></div><div class="chev">›</div></div>
+      <div class="anim row"><div class="icon" style="color:var(--muted)">♠</div><div class="copy"><div class="rt">Familie Weihnachten</div><div class="sm">18 Spiele · 2 Zahlungen offen</div></div><div class="chev">›</div></div>
+      <div class="anim row"><div class="icon" style="color:var(--muted)">♠</div><div class="copy"><div class="rt">Watten Freitag</div><div class="sm">7 Partien · abgerechnet</div></div><div class="chev">›</div></div>
+    </div>
+  </div>
+  <div class="tabbar"><span style="color:var(--gold)">⌂</span><span>♠</span><span>☺</span><span>▤</span></div>
+</template>
+
+<script>
+  const tpl = document.getElementById('dash');
+  const screens = document.querySelectorAll('.screen');
+  // gap = Abstand zwischen zwei Elementen, dur = Dauer pro Element, factor = Zeitlupe
+  const speeds = {
+    fast: { gap: 35, dur: 260, factor: 1, note: 'Schnell: 35 ms Abstand, 260 ms pro Element. Nach ~0,5 s ist alles da.' },
+    mid:  { gap: 55, dur: 340, factor: 1, note: 'Mittelweg: 55 ms Abstand, 340 ms pro Element. Nach ~0,8 s ist alles da.' },
+    slow: { gap: 35, dur: 260, factor: 4, note: 'Zeitlupe: „Schnell“ viermal langsamer, nach ~2 s ist alles da.' },
+  };
+  let speed = speeds.mid;
+  const newNote = document.getElementById('newNote');
+
+  function play() {
+    newNote.textContent = speed.note;
+    const slow = speed.factor;
+    screens.forEach((screen) => {
+      screen.classList.remove('play');
+      screen.innerHTML = '';
+      screen.appendChild(tpl.content.cloneNode(true));
+      const staggered = screen.dataset.mode === 'new';
+      screen.querySelectorAll('.anim').forEach((el, i) => {
+        const delay = staggered ? Math.min(i, 8) * speed.gap : 0;
+        el.style.animationDuration = (staggered ? speed.dur : 240) * slow + 'ms';
+        el.style.animationDelay = delay * slow + 'ms';
+      });
+      void screen.offsetWidth;
+      screen.classList.add('play');
+    });
+  }
+
+  document.getElementById('replay').onclick = play;
+  document.querySelectorAll('.speed').forEach((btn) => {
+    btn.onclick = () => {
+      speed = speeds[btn.dataset.speed];
+      document.querySelectorAll('.speed').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b === btn)));
+      play();
+    };
+  });
+  play();
+</script>
+</body>
+</html>
