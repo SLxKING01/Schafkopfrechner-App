@@ -604,12 +604,14 @@ export const TableSettingsEditor = memo(function TableSettingsEditor({
 
 const INFO_ICON_COLOR = 'rgba(245, 245, 245, 0.45)';
 
+// Gold when on, like Durchmarsch in the round entry. The off track stays
+// light grey: the dark `control` green vanishes on the settings cards.
 const switchColors = {
-  ios_backgroundColor: 'rgba(245, 245, 245, 0.2)',
-  thumbColor: '#F5F5F5',
+  ios_backgroundColor: authColors.controlSeparator,
+  thumbColor: authColors.textPrimary,
   trackColor: {
-    false: 'rgba(245, 245, 245, 0.18)',
-    true: 'rgba(111, 169, 114, 0.85)',
+    false: authColors.controlSeparator,
+    true: authColors.gold,
   },
 };
 
