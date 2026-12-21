@@ -19,6 +19,7 @@ import {
   authSpacing as space,
   authTextStyles,
 } from '../../theme';
+import { authFontFamilies } from '../../theme/typography';
 import { cardSuits, formatRoundGameType } from '../../utils/cardSuits';
 import { formatOverviewMoney } from '../../utils/gameOverview';
 import {
@@ -34,8 +35,9 @@ import { CardSuitIcon } from '../game/CardSuitIcon';
 import { AppIcon } from '../ui/AppIcon';
 import { AppText } from '../ui/AppText';
 
+// A real minus sign: the hyphen leaves a gap before the digits.
 export const money = (n: number) =>
-  `${n > 0 ? '+' : ''}${formatOverviewMoney(n)}`;
+  `${n > 0 ? '+' : ''}${formatOverviewMoney(n).replace(/^-/, '\u2212')}`;
 export const rate = (n: number, total: number) =>
   total
     ? `${((n / total) * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })}\u00a0%`
@@ -472,7 +474,8 @@ export function TableStatisticsPanel({
                         x={0}
                         y={y(v) + 4}
                         fontSize={10}
-                        fill={c.textSecondary}
+                        fontFamily={authFontFamilies[400]}
+                        fill={v < 0 ? c.errorText : c.textSecondary}
                       >
                         {(v / 100).toLocaleString('de-DE')} €
                       </SvgText>
@@ -508,6 +511,7 @@ export function TableStatisticsPanel({
                     x={left}
                     y={186}
                     fontSize={11}
+                    fontFamily={authFontFamilies[400]}
                     fill={c.textSecondary}
                   >
                     Start
@@ -517,6 +521,7 @@ export function TableStatisticsPanel({
                     y={186}
                     textAnchor="end"
                     fontSize={11}
+                    fontFamily={authFontFamilies[400]}
                     fill={c.textSecondary}
                   >
                     {unit} {table.rounds.length}

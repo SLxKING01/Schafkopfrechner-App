@@ -13,6 +13,7 @@ import {
 import { AppIcon } from '../ui/AppIcon';
 import { AppText } from '../ui/AppText';
 import { PersonalBalanceOverview } from './PersonalBalanceOverview';
+import { StatBar } from './StatBar';
 import { money, rate, StatNote } from './StatisticsPanels';
 
 export function PlayerStatistics({
@@ -31,6 +32,10 @@ export function PlayerStatistics({
   const types = useMemo(
     () => groupStatistics(entries, (r) => r.type),
     [entries],
+  );
+  const maxBalance = Math.max(
+    1,
+    ...types.map((type) => Math.abs(type.summary.balance)),
   );
   if (!entries.length) {
     return <StatNote>Noch keine gespielten Spiele für diese Person.</StatNote>;
@@ -53,37 +58,17 @@ export function PlayerStatistics({
             const quote = rate(type.summary.wins, type.summary.knownResults);
             const balance = type.summary.balance;
             return (
-              <Pressable
+              <StatBar
                 key={type.id}
-                accessibilityRole="button"
+                label={name}
+                meta={`· ${count}`}
+                value={money(balance)}
+                fraction={balance / maxBalance}
+                divided={i > 0}
                 accessibilityLabel={`${name}, ${count} ${count === 1 ? 'Spiel' : 'Spiele'}, ${quote} gewonnen, ${money(balance)}`}
                 accessibilityHint="Öffnet die Details dieser Spielart"
                 onPress={() => onOpenType(type.id)}
-                style={({ pressed }) => [
-                  styles.row,
-                  i > 0 && styles.divided,
-                  pressed && authInteraction.pressed,
-                ]}
-              >
-                <AppText style={styles.name} numberOfLines={1}>
-                  {name} <AppText style={styles.count}>{count}</AppText>
-                </AppText>
-                <AppText style={styles.rate}>{quote}</AppText>
-                <AppText
-                  style={[
-                    styles.balance,
-                    balance > 0 && styles.positive,
-                    balance < 0 && styles.negative,
-                  ]}
-                >
-                  {money(balance)}
-                </AppText>
-                <AppIcon
-                  icon={ChevronRight}
-                  size="sm"
-                  color={authColors.goldHighlight}
-                />
-              </Pressable>
+              />
             );
           })}
         </View>
@@ -131,35 +116,10 @@ const styles = StyleSheet.create({
     paddingLeft: authSpacing.md,
     paddingRight: authSpacing.sm,
   },
-  divided: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: authColors.listSeparator,
-  },
   name: {
     flex: 1,
     minWidth: 0,
     fontSize: authTypography.button,
     fontWeight: '700',
   },
-  count: {
-    fontSize: authTypography.caption,
-    fontWeight: '400',
-    color: authColors.textMutedGreen,
-  },
-  rate: {
-    width: 56,
-    textAlign: 'right',
-    fontSize: authTypography.control,
-    color: authColors.textSecondary,
-    fontVariant: ['tabular-nums'],
-  },
-  balance: {
-    minWidth: 76,
-    textAlign: 'right',
-    fontSize: authTypography.label,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  positive: { color: authColors.accentGreen },
-  negative: { color: authColors.errorText },
 });

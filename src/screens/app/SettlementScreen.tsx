@@ -5,7 +5,7 @@ import {
   Share2,
   Trophy,
 } from 'lucide-react-native';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import {
   Linking,
   Platform,
@@ -14,6 +14,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuthBackground } from '../../components/auth/AuthBackground';
 import { GoldButton } from '../../components/auth/GoldButton';
@@ -31,7 +32,6 @@ import {
   StatNote,
   StatPanel,
 } from '../../components/statistics/StatisticsPanels';
-import { AppButton } from '../../components/ui/AppButton';
 import { AppIcon } from '../../components/ui/AppIcon';
 import { AppText } from '../../components/ui/AppText';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -46,7 +46,7 @@ import {
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
 import { authColors } from '../../theme/colors';
-import { authSpacing } from '../../theme/spacing';
+import { authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
 import { getStockBalanceCents } from '../../utils/accounting';
 import { formatRoundGameType } from '../../utils/cardSuits';
@@ -69,7 +69,7 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
   const [historyVisible, setHistoryVisible] = useState(false);
   const [paypalErrorId, setPaypalErrorId] = useState<string>();
   const [openPaymentId, setOpenPaymentId] = useState<string>();
-  const [doneExpanded, setDoneExpanded] = useState(false);
+  const insets = useSafeAreaInsets();
   const currentTable = useGameStore((state) => state.currentTable);
   const actorId = useAuthStore((state) => state.user?.id);
   const currentPlayers = useGameStore((state) => state.players);
@@ -77,7 +77,6 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
   const currentRounds = useGameStore((state) => state.rounds);
   const currentBalances = useGameStore((state) => state.balances);
   const archivedGameDays = useGameStore((state) => state.archivedGameDays);
-  const activeGame = useGameStore((state) => state.activeGame);
   const markSettlementPaid = useGameStore((state) => state.markSettlementPaid);
   const tableId = route?.params?.tableId ?? currentTable?.id;
   const archived = archivedGameDays.find((day) => day.table.id === tableId);
@@ -115,10 +114,6 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
     players.map((player) => [player.id, player.name]),
   );
   const getPlayerName = (id: string) => playerNameById.get(id) ?? 'Unbekannt';
-  function startNewTable() {
-    navigation.navigate('CreateTable');
-  }
-
   function openLobby() {
     navigation.navigate('AppTabs', { screen: 'GameLobby' });
   }
@@ -174,12 +169,13 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
     !!me && (payment.fromPlayerId === me.id || payment.toPlayerId === me.id);
   const openList = payments.filter(({ status }) => !status.confirmed);
   const doneList = payments.filter(({ status }) => status.confirmed);
-  const mine = personal
-    ? openList.filter(({ payment }) => isMine(payment))
-    : [];
-  const others = personal
-    ? openList.filter(({ payment }) => !isMine(payment))
-    : openList;
+  // One list to tick off; paid ones stay in place. Mine come first.
+  const ordered = personal
+    ? [
+        ...payments.filter(({ payment }) => isMine(payment)),
+        ...payments.filter(({ payment }) => !isMine(payment)),
+      ]
+    : payments;
   // The end of the evening is what people remember: who won it, and that
   // everything is paid.
   const closed = !table.isActive;
@@ -214,10 +210,6 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
           <AppText style={styles.winnerName} numberOfLines={2}>
             {winners.map((w) => w.name).join(' und ')}{' '}
             {winners.length === 1 ? 'gewinnt' : 'gewinnen'}
-          </AppText>
-          <AppText style={styles.winnerMeta}>
-            {rounds.length} {rounds.length === 1 ? 'Spiel' : 'Spiele'} ·{' '}
-            {players.length} Spieler
           </AppText>
         </View>
         <AppText style={styles.winnerAmount}>
@@ -263,17 +255,13 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
             />
           ))}
         </View>
-        {openList.length === 1 ? (
-          <AppText style={styles.progressHint}>
-            Noch eine Zahlung, dann ist der Abend abgeschlossen.
-          </AppText>
-        ) : null}
       </View>
     ) : null;
 
   function renderPayment(
     { payment: settlement, status, paypalURL }: (typeof payments)[number],
     tone: 'default' | 'mine' | 'other',
+    first: boolean,
   ) {
     if (!table) return null;
     const from = getPlayerName(settlement.fromPlayerId);
@@ -355,6 +343,7 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
             : undefined
         }
         tone={tone}
+        first={first}
         isPaid={status.confirmed}
         tag={
           !shared || status.confirmed
@@ -405,7 +394,7 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
             !autoDate && archived?.completedAt
               ? `${new Date(archived.completedAt).toLocaleDateString('de-DE')} · `
               : ''
-          }${players.length} Spieler`}
+          }${rounds.length} ${rounds.length === 1 ? 'Spiel' : 'Spiele'} · ${players.length} Spieler`}
         />
         {selected ? (
           <StatPanel>
@@ -444,9 +433,6 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
             <AppText accessibilityRole="header" style={styles.allPaidTitle}>
               Alles bezahlt
             </AppText>
-            <AppText style={styles.allPaidText}>
-              Der Abend ist abgeschlossen.
-            </AppText>
           </View>
         ) : null}
         {winnerLine}
@@ -477,47 +463,15 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
                 {journal.error ?? 'Zahlungsstatus werden geladen …'}
               </AppText>
             ) : null}
-            {mine.length > 0 ? (
-              <PaymentGroup
-                label={mine.length === 1 ? 'Deine Zahlung' : 'Deine Zahlungen'}
-              >
-                {mine.map((p) => renderPayment(p, 'mine'))}
-              </PaymentGroup>
-            ) : null}
-            {others.length > 0 ? (
-              <PaymentGroup label={mine.length > 0 ? 'Andere' : undefined}>
-                {others.map((p) =>
-                  renderPayment(p, personal ? 'other' : 'default'),
-                )}
-              </PaymentGroup>
-            ) : null}
-            {doneList.length > 0 && openList.length > 0 ? (
-              <PaymentGroup label="Erledigt">
-                {doneList.map((p) => renderPayment(p, 'default'))}
-              </PaymentGroup>
-            ) : null}
-            {allPaid ? (
-              <View style={styles.group}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Erledigte Zahlungen anzeigen"
-                  accessibilityState={{ expanded: doneExpanded }}
-                  onPress={() => setDoneExpanded(!doneExpanded)}
-                  style={styles.link}
-                >
-                  <AppText style={styles.linkText}>
-                    {doneList.length}{' '}
-                    {doneList.length === 1 ? 'Zahlung' : 'Zahlungen'} erledigt
-                  </AppText>
-                  <AppText style={styles.linkIcon}>
-                    {doneExpanded ? '−' : '+'}
-                  </AppText>
-                </Pressable>
-                {doneExpanded
-                  ? doneList.map((p) => renderPayment(p, 'default'))
-                  : null}
-              </View>
-            ) : null}
+            <View style={styles.slim}>
+              {ordered.map((p, index) =>
+                renderPayment(
+                  p,
+                  personal ? (isMine(p.payment) ? 'mine' : 'other') : 'default',
+                  index === 0,
+                ),
+              )}
+            </View>
           </View>
         )}
         <View>
@@ -618,68 +572,47 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
             ))}
           </StatPanel>
         )}
-        <View style={styles.actions}>
-          {closed ? (
-            <>
-              {/* Sending the result to the group is how the evening ends. */}
-              <SettlementShare
-                table={table}
-                players={players}
-                balances={balances}
-                settlements={payments.map(({ payment, status }) => ({
-                  ...payment,
-                  isPaid: status.confirmed,
-                }))}
-                completedAt={archived?.completedAt ?? null}
-                renderTrigger={(open) => (
-                  <GoldButton
-                    title="Abrechnung teilen"
-                    icon={
-                      <AppIcon
-                        icon={Share2}
-                        size="sm"
-                        color={authColors.onGold}
-                      />
-                    }
-                    onPress={open}
-                  />
-                )}
-              />
-              {activeGame ? (
-                <AppButton
-                  title="Aktuellen Tisch öffnen"
-                  variant="secondary"
-                  onPress={() => navigation.navigate('ActiveGame')}
-                />
-              ) : (
-                <AppButton
-                  title="Neuen Tisch starten"
-                  variant="secondary"
-                  onPress={startNewTable}
-                />
-              )}
-            </>
-          ) : activeGame ? (
-            <GoldButton
-              title="Aktuellen Tisch öffnen"
-              onPress={() => navigation.navigate('ActiveGame')}
-            />
-          ) : (
-            <GoldButton title="Neuen Tisch starten" onPress={startNewTable} />
-          )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Zur Tischübersicht"
-            onPress={openLobby}
-            style={({ pressed }) => [
-              styles.textButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <AppText style={styles.textButtonLabel}>Zur Tischübersicht</AppText>
-          </Pressable>
-        </View>
       </ScrollView>
+      {/* Always in reach: send the result, then back to the tables. */}
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: Math.max(insets.bottom, authSpacing.lg) },
+        ]}
+      >
+        {closed ? (
+          <SettlementShare
+            table={table}
+            players={players}
+            balances={balances}
+            settlements={payments.map(({ payment, status }) => ({
+              ...payment,
+              isPaid: status.confirmed,
+            }))}
+            completedAt={archived?.completedAt ?? null}
+            renderTrigger={(open) => (
+              <GoldButton
+                title="Abrechnung teilen"
+                icon={
+                  <AppIcon icon={Share2} size="sm" color={authColors.onGold} />
+                }
+                onPress={open}
+              />
+            )}
+          />
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Zur Tischübersicht"
+          onPress={openLobby}
+          style={({ pressed }) => [
+            styles.textButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <AppText style={styles.textButtonLabel}>Zur Tischübersicht</AppText>
+        </Pressable>
+      </View>
       {historyVisible ? (
         <RoundHistoryModal
           table={table}
@@ -689,25 +622,6 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
         />
       ) : null}
     </AuthBackground>
-  );
-}
-
-function PaymentGroup({
-  label,
-  children,
-}: {
-  label?: string;
-  children: ReactNode;
-}) {
-  return (
-    <View style={styles.group}>
-      {label ? (
-        <AppText accessibilityRole="header" style={styles.groupLabel}>
-          {label}
-        </AppText>
-      ) : null}
-      {children}
-    </View>
   );
 }
 
@@ -734,8 +648,26 @@ function LinkRow({
 }
 
 const styles = StyleSheet.create({
-  payments: { gap: authSpacing.lg },
-  group: { gap: authSpacing.sm },
+  payments: { gap: authSpacing.sm },
+  slim: {
+    backgroundColor: authColors.surfaceElevated,
+    borderColor: authColors.borderSoft,
+    borderRadius: authRadius.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  footer: {
+    backgroundColor: 'rgba(7,17,11,0.96)',
+    borderTopColor: authColors.borderSoft,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    bottom: 0,
+    gap: authSpacing.xs,
+    left: 0,
+    paddingHorizontal: authSpacing.xl,
+    paddingTop: authSpacing.md,
+    position: 'absolute',
+    right: 0,
+  },
   groupLabel: {
     color: authColors.textSecondary,
     fontSize: authTypography.caption,
@@ -791,7 +723,7 @@ const styles = StyleSheet.create({
 
   content: {
     gap: authSpacing.xl,
-    paddingBottom: 120,
+    paddingBottom: 200,
     paddingHorizontal: authSpacing.xl,
     paddingTop: authSpacing.xl,
   },
@@ -803,7 +735,6 @@ const styles = StyleSheet.create({
   stack: {
     gap: authSpacing.md,
   },
-  actions: { gap: authSpacing.sm },
   textButton: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -840,11 +771,6 @@ const styles = StyleSheet.create({
     fontSize: authTypography.body,
     fontWeight: '800',
   },
-  winnerMeta: {
-    color: authColors.textMutedGreen,
-    fontSize: authTypography.caption,
-    marginTop: 2,
-  },
   winnerAmount: {
     color: authColors.accentGreen,
     fontSize: authTypography.subhead,
@@ -875,10 +801,6 @@ const styles = StyleSheet.create({
     fontSize: authTypography.subtitle,
     fontWeight: '800',
   },
-  allPaidText: {
-    color: authColors.textMutedGreen,
-    fontSize: authTypography.body,
-  },
   progress: { gap: authSpacing.sm },
   progressTop: {
     alignItems: 'baseline',
@@ -904,8 +826,4 @@ const styles = StyleSheet.create({
     height: 8,
   },
   progressStepDone: { backgroundColor: authColors.accentGreen },
-  progressHint: {
-    color: authColors.textSecondary,
-    fontSize: authTypography.caption,
-  },
 });

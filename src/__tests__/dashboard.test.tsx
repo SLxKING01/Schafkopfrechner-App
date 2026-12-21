@@ -143,7 +143,7 @@ it('offers only personal and table scopes, then shows player statistics inside t
   );
   expect(
     button('Spielbilanz im Verlauf').props.accessibilityValue.text,
-  ).toContain('-0,20 €');
+  ).toContain('−0,20 €');
   // Game types are a plain list; each opens its own detail page.
   expect(JSON.stringify(view.toJSON())).not.toContain('Weitere Kennzahlen');
   expect(JSON.stringify(view.toJSON())).toContain('Schlechtester Tag');

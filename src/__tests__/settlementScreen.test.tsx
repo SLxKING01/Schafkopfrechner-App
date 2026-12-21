@@ -8,6 +8,11 @@ import { seedLegacyRound } from '../testUtils/seedLegacyRound';
 
 const renderer = jest.requireActual('react-test-renderer');
 const mockJournal = { events: [] as unknown[], links: [] as unknown[] };
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: jest.requireActual('react-native').View,
+  SafeAreaInsetsContext: jest.requireActual('react').createContext(null),
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('../services/shared/settlementEvents', () => ({
   ...jest.requireActual('../services/shared/settlementEvents'),
   useSettlementEvents: () => ({
@@ -140,7 +145,7 @@ it('lists payments as equals while not everyone has an account', async () => {
   expect(ui.text()).toContain('08.12.2026');
   expect(ui.text()).not.toContain('Tisch vom');
   expect(ui.text()).not.toContain('zum Ausgleichen');
-  expect(ui.text()).not.toContain('Deine Zahlung');
+  expect(ui.text()).not.toContain('Du zahlst');
   expect(ui.text()).not.toContain('"Offen"');
   // As creator, I confirm for the guests on both cards.
   expect(ui.buttons('Geld erhalten')).toHaveLength(2);
@@ -158,10 +163,8 @@ it('puts my own payment first once everyone joined with an account', async () =>
     Peter: 'acc-peter',
   });
   const t = ui.text();
-  expect(t).toContain('Deine Zahlung');
   expect(t).toContain('Du zahlst Havi');
   expect(t.indexOf('Du zahlst Havi')).toBeLessThan(t.indexOf('Domi → Peter'));
-  expect(t).toContain('Andere');
   expect(ui.buttons('Als bezahlt melden')).toHaveLength(1);
   await act(async () => ui.view.unmount());
 });
@@ -203,9 +206,10 @@ it('shows how far the evening is paid and what is left', async () => {
   expect(progress.props.accessibilityValue).toEqual({ min: 0, max: 2, now: 1 });
   expect(ui.text()).toContain('von');
   expect(ui.text()).toContain('25,00 €');
-  expect(ui.text()).toContain(
-    'Noch eine Zahlung, dann ist der Abend abgeschlossen.',
-  );
+  // The paid one stays in the list, struck through.
+  expect(ui.text()).toContain('line-through');
+  expect(ui.buttons('Aktuellen Tisch öffnen')).toHaveLength(0);
+  expect(ui.buttons('Zur Tischübersicht')).toHaveLength(1);
   await act(async () => ui.view.unmount());
 });
 

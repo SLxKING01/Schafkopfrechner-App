@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 
 import { authColors, authSpacing } from '../../theme';
-import { authTypography } from '../../theme/typography';
+import { authFontFamilies, authTypography } from '../../theme/typography';
 import type {
   StatisticsEntry,
   StatisticsSummary,
@@ -11,6 +11,8 @@ import type {
 import { AppText } from '../ui/AppText';
 import { average, money, rate } from './StatisticsPanels';
 
+// Axis labels in the app font, like the rest of the page.
+const chartFont = authFontFamilies[400];
 const dateLabel = new Intl.DateTimeFormat('de-DE', {
   day: 'numeric',
   month: 'short',
@@ -170,7 +172,12 @@ export function PersonalBalanceOverview({
                     y={y(value) + 4}
                     textAnchor="end"
                     fontSize={11}
-                    fill={authColors.textMutedGreen}
+                    fontFamily={chartFont}
+                    fill={
+                      value < 0
+                        ? authColors.errorText
+                        : authColors.textMutedGreen
+                    }
                   >
                     {value === 0 ? '0 €' : money(value)}
                   </SvgText>
@@ -200,6 +207,7 @@ export function PersonalBalanceOverview({
                     y={113}
                     textAnchor={dates.length > 1 && i === 0 ? 'start' : 'end'}
                     fontSize={11}
+                    fontFamily={chartFont}
                     fill={authColors.textMutedGreen}
                   >
                     {dateLabel.format(day)}
@@ -211,9 +219,16 @@ export function PersonalBalanceOverview({
           <View style={s.caption} accessibilityLiveRegion="polite">
             <AppText style={s.note}>
               {annotation}{' '}
-              <AppText style={s.annotationValue}>{money(point.change)}</AppText>
+              <AppText
+                style={[
+                  s.annotationValue,
+                  point.change > 0 && s.positive,
+                  point.change < 0 && s.negative,
+                ]}
+              >
+                {money(point.change)}
+              </AppText>
             </AppText>
-            <AppText style={s.note}>Ohne Stock und Zahlungen</AppText>
           </View>
         </View>
       ) : null}
