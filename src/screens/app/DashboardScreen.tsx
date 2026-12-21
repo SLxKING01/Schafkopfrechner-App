@@ -39,14 +39,12 @@ import {
 import { createListStagger } from '../../theme/motion';
 import { dashboardPersonal } from '../../utils/dashboardPersonal';
 import { formatOverviewMoney } from '../../utils/gameOverview';
-import {
-  limitedTableIds,
-  MAX_RUNNING_TABLES,
-  tableGame,
-} from '../../utils/runningTables';
+import { tableGame } from '../../utils/runningTables';
 import { isWattenTable } from '../../utils/tableMode';
 
 const RECENT_TABLES = 3;
+/** The dashboard lists at most this many running tables, the rest on Tische. */
+const RUNNING_ROWS = 2;
 
 /** Watten books one round per Partie. */
 function playedCount(n: number, watten: boolean) {
@@ -67,10 +65,6 @@ export function DashboardScreen() {
   const watten = game === 'watten';
   const overview = useGameOverview(game);
   const players = useGameStore((s) => s.players);
-  const currentTable = useGameStore((s) => s.currentTable);
-  const activeGame = useGameStore((s) => s.activeGame);
-  const archivedGameDays = useGameStore((s) => s.archivedGameDays);
-  const settlements = useGameStore((s) => s.settlements);
   const sharedTables = useSharedTableStatus((s) =>
     s.tablesUserId === user?.id ? s.tables : null,
   );
@@ -113,13 +107,30 @@ export function DashboardScreen() {
       ),
     [game, overview.runningTables, sharedTables],
   );
-  // Each game has its own limit, shared tables included.
-  const canStartTable =
-    limitedTableIds(
-      { currentTable, activeGame, archivedGameDays, settlements },
-      sharedTables ?? [],
-      game,
-    ).size < MAX_RUNNING_TABLES;
+  const running = [
+    ...(activeTable
+      ? [
+          {
+            id: activeTable.id,
+            name: activeTable.name,
+            detail: `${playedCount(activeRounds, isWattenTable(activeTable))} · ${count(players.length, 'Spieler', 'Spieler')}`,
+            open: () => openTarget({ kind: 'active' }),
+          },
+        ]
+      : []),
+    ...parkedTables.map(({ table, rounds, players: seats, target }) => ({
+      id: table.id,
+      name: table.name,
+      detail: `${playedCount(rounds, isWattenTable(table))} · ${count(seats, 'Spieler', 'Spieler')}`,
+      open: () => openTarget(target),
+    })),
+    ...remoteTables.map((remote) => ({
+      id: remote.id,
+      name: remote.name,
+      detail: `Gemeinsam · ${count(remote.players.length, 'Spieler', 'Spieler')}`,
+      open: () => openShared(remote.id),
+    })),
+  ];
   const unpaid = useMemo(() => {
     const map = new Map<
       string,
@@ -209,13 +220,10 @@ export function DashboardScreen() {
             wins={personal.summary.wins}
             known={signedIn}
             countLabel={watten ? 'Partien gesamt' : undefined}
+            countShort={watten ? 'Partien' : undefined}
             caption={
               signedIn
-                ? personal.summary.count
-                  ? 'Über deine verknüpften Spielerkonten'
-                  : watten
-                    ? 'Deine Bilanz beginnt mit der ersten Partie'
-                    : 'Deine Bilanz beginnt mit dem ersten Spiel'
+                ? undefined
                 : 'Melde dich an, um deine Bilanz zu speichern.'
             }
             onPress={openStatistics}
@@ -244,136 +252,107 @@ export function DashboardScreen() {
               Einladungen
             </AppText>
             {invitations.slice(0, 3).map((invitation) => (
-              <Animated.View key={invitation.id} entering={enter()}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Einladung von ${invitation.sender.displayName} zu ${invitation.tableName} ansehen`}
-                  onPress={openInvitations}
-                  style={({ pressed }) => [
-                    s.row,
-                    pressed && authInteraction.pressed,
-                  ]}
-                >
-                  <AppIcon icon={MailOpen} size="lg" color={c.gold} />
-                  <View style={s.rowCopy}>
-                    <AppText style={s.rowTitle} numberOfLines={1}>
-                      {`${invitation.sender.displayName} lädt dich ein`}
-                    </AppText>
-                    <AppText style={s.small} numberOfLines={1}>
-                      {`${invitation.tableName} · Platz ${invitation.playerName}`}
-                    </AppText>
-                  </View>
-                  <AppIcon
-                    icon={ChevronRight}
-                    size="lg"
-                    color={c.textMutedGreen}
-                  />
-                </Pressable>
-              </Animated.View>
-            ))}
-          </Animated.View>
-        ) : null}
-
-        {activeTable || parkedTables.length || remoteTables.length ? (
-          <Animated.View entering={enter()} style={s.section}>
-            <AppText accessibilityRole="header" style={s.sectionLabel}>
-              Läuft gerade
-            </AppText>
-            {activeTable ? (
-              <>
-                <View style={s.activeCopy}>
-                  <AppText style={s.activeTitle} numberOfLines={2}>
-                    {activeTable.name}
-                  </AppText>
-                  <AppText style={s.small}>
-                    {playedCount(activeRounds, isWattenTable(activeTable))} ·{' '}
-                    {count(players.length, 'Spieler', 'Spieler')}
-                  </AppText>
-                </View>
-                <GoldButton
-                  title="Weiterspielen"
-                  accessibilityLabel={`Weiterspielen an ${activeTable.name}`}
-                  onPress={() => openTarget({ kind: 'active' })}
-                />
-              </>
-            ) : null}
-            {parkedTables.map(({ table, rounds, players: seats, target }) => (
-              <Animated.View key={table.id} entering={enter()}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Weiterspielen an ${table.name}`}
-                  onPress={() => openTarget(target)}
-                  style={({ pressed }) => [
-                    s.row,
-                    pressed && authInteraction.pressed,
-                  ]}
-                >
-                  <AppIcon icon={Spade} size="lg" color={c.gold} />
-                  <View style={s.rowCopy}>
-                    <AppText style={s.rowTitle} numberOfLines={1}>
-                      {table.name}
-                    </AppText>
-                    <AppText style={s.small}>
-                      {playedCount(rounds, isWattenTable(table))} ·{' '}
-                      {count(seats, 'Spieler', 'Spieler')}
-                    </AppText>
-                  </View>
-                  <AppIcon
-                    icon={ChevronRight}
-                    size="lg"
-                    color={c.textMutedGreen}
-                  />
-                </Pressable>
-              </Animated.View>
-            ))}
-            {remoteTables.map((remote) => (
-              <Animated.View key={remote.id} entering={enter()}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Weiterspielen an ${remote.name}`}
-                  onPress={() => openShared(remote.id)}
-                  style={({ pressed }) => [
-                    s.row,
-                    pressed && authInteraction.pressed,
-                  ]}
-                >
-                  <AppIcon icon={Spade} size="lg" color={c.gold} />
-                  <View style={s.rowCopy}>
-                    <AppText style={s.rowTitle} numberOfLines={1}>
-                      {remote.name}
-                    </AppText>
-                    <AppText style={s.small}>
-                      {`Gemeinsamer Tisch · ${count(remote.players.length, 'Spieler', 'Spieler')}`}
-                    </AppText>
-                  </View>
-                  <AppIcon
-                    icon={ChevronRight}
-                    size="lg"
-                    color={c.textMutedGreen}
-                  />
-                </Pressable>
-              </Animated.View>
-            ))}
-            {canStartTable ? (
               <Pressable
+                key={invitation.id}
                 accessibilityRole="button"
-                accessibilityLabel="Neuer Tisch"
-                onPress={createTable}
+                accessibilityLabel={`Einladung von ${invitation.sender.displayName} zu ${invitation.tableName} ansehen`}
+                onPress={openInvitations}
                 style={({ pressed }) => [
                   s.row,
                   pressed && authInteraction.pressed,
                 ]}
               >
-                <AppIcon icon={Plus} size="lg" color={c.textSecondary} />
-                <AppText style={s.secondary}>Neuer Tisch</AppText>
+                <AppIcon icon={MailOpen} size="lg" color={c.gold} />
+                <View style={s.rowCopy}>
+                  <AppText style={s.rowTitle} numberOfLines={1}>
+                    {`${invitation.sender.displayName} lädt dich ein`}
+                  </AppText>
+                  <AppText style={s.small} numberOfLines={1}>
+                    {`${invitation.tableName} · Platz ${invitation.playerName}`}
+                  </AppText>
+                </View>
+                <AppIcon
+                  icon={ChevronRight}
+                  size="lg"
+                  color={c.textMutedGreen}
+                />
               </Pressable>
-            ) : null}
+            ))}
           </Animated.View>
-        ) : (
+        ) : null}
+
+        {running.length ? (
           <Animated.View entering={enter()} style={s.section}>
-            <GoldButton title="Neuer Tisch" onPress={createTable} />
+            <AppText accessibilityRole="header" style={s.sectionLabel}>
+              {`Laufende Tische · ${running.length}`}
+            </AppText>
+            <View style={s.card}>
+              {running.slice(0, RUNNING_ROWS).map((item, index) => (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Weiterspielen an ${item.name}`}
+                  onPress={item.open}
+                  style={({ pressed }) => [
+                    s.cardRow,
+                    index > 0 && s.cardRowLine,
+                    pressed && authInteraction.pressed,
+                  ]}
+                >
+                  <AppIcon icon={Spade} size="lg" color={c.gold} />
+                  <View style={s.rowCopy}>
+                    <AppText style={s.rowTitle} numberOfLines={1}>
+                      {item.name}
+                    </AppText>
+                    <AppText style={s.small} numberOfLines={1}>
+                      {item.detail}
+                    </AppText>
+                  </View>
+                  {index === 0 ? (
+                    <AppText style={s.continue}>Weiter ›</AppText>
+                  ) : (
+                    <AppIcon
+                      icon={ChevronRight}
+                      size="lg"
+                      color={c.textMutedGreen}
+                    />
+                  )}
+                </Pressable>
+              ))}
+              {running.length > RUNNING_ROWS ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${running.length - RUNNING_ROWS} weitere laufende Tische anzeigen`}
+                  onPress={openTables}
+                  style={({ pressed }) => [
+                    s.cardRow,
+                    s.cardRowLine,
+                    pressed && authInteraction.pressed,
+                  ]}
+                >
+                  <AppText style={[s.secondary, s.rowCopy]}>
+                    {`${running.length - RUNNING_ROWS} weitere anzeigen`}
+                  </AppText>
+                  <AppIcon
+                    icon={ChevronRight}
+                    size="lg"
+                    color={c.textMutedGreen}
+                  />
+                </Pressable>
+              ) : null}
+            </View>
           </Animated.View>
-        )}
+        ) : null}
+        <Animated.View entering={enter()} style={s.newTable}>
+          <GoldButton
+            title="Neuer Tisch"
+            icon={
+              <AppIcon icon={Plus} size="sm" weight="strong" color={c.onGold} />
+            }
+            accessibilityLabel="Neuer Tisch"
+            onPress={createTable}
+          />
+        </Animated.View>
 
         {unpaid.length ? (
           <Animated.View entering={enter()} style={s.section}>
@@ -443,43 +422,39 @@ export function DashboardScreen() {
               Letzte Tische
             </AppText>
             {recent.map(({ table, open }) => (
-              <Animated.View key={table.id} entering={enter()}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${table.name} öffnen`}
-                  onPress={() => openTarget(table.target)}
-                  style={({ pressed }) => [
-                    s.row,
-                    pressed && authInteraction.pressed,
-                  ]}
-                >
-                  <AppIcon icon={Spade} size="lg" color={c.textMutedGreen} />
-                  <View style={s.rowCopy}>
-                    <AppText style={s.rowTitle} numberOfLines={1}>
-                      {table.name}
-                    </AppText>
-                    <AppText style={s.small}>
-                      {playedCount(
-                        table.rounds.length,
-                        table.mode === 'watten',
-                      )}{' '}
-                      ·{' '}
-                      {table.target.kind === 'legacy'
-                        ? 'frühere App-Version'
-                        : table.target.kind === 'exited'
-                          ? 'kein Zugriff mehr'
-                          : open
-                            ? `${count(open, 'Zahlung', 'Zahlungen')} offen`
-                            : 'abgerechnet'}
-                    </AppText>
-                  </View>
-                  <AppIcon
-                    icon={ChevronRight}
-                    size="lg"
-                    color={c.textMutedGreen}
-                  />
-                </Pressable>
-              </Animated.View>
+              <Pressable
+                key={table.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${table.name} öffnen`}
+                onPress={() => openTarget(table.target)}
+                style={({ pressed }) => [
+                  s.row,
+                  pressed && authInteraction.pressed,
+                ]}
+              >
+                <AppIcon icon={Spade} size="lg" color={c.textMutedGreen} />
+                <View style={s.rowCopy}>
+                  <AppText style={s.rowTitle} numberOfLines={1}>
+                    {table.name}
+                  </AppText>
+                  <AppText style={s.small}>
+                    {playedCount(table.rounds.length, table.mode === 'watten')}{' '}
+                    ·{' '}
+                    {table.target.kind === 'legacy'
+                      ? 'frühere App-Version'
+                      : table.target.kind === 'exited'
+                        ? 'kein Zugriff mehr'
+                        : open
+                          ? `${count(open, 'Zahlung', 'Zahlungen')} offen`
+                          : 'abgerechnet'}
+                  </AppText>
+                </View>
+                <AppIcon
+                  icon={ChevronRight}
+                  size="lg"
+                  color={c.textMutedGreen}
+                />
+              </Pressable>
             ))}
           </Animated.View>
         ) : null}
@@ -538,12 +513,7 @@ export function DashboardScreen() {
 }
 const s = StyleSheet.create({
   content: { paddingHorizontal: space.xl, paddingBottom: 120 },
-  totals: {
-    marginTop: space.xxl,
-    paddingBottom: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: c.borderSoft,
-  },
+  totals: { marginTop: space.xl },
   loginLink: {
     alignSelf: 'center',
     minHeight: authControlSizes.touch,
@@ -568,8 +538,29 @@ const s = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 0.4,
   },
-  activeCopy: { gap: space.xs, paddingBottom: space.sm },
-  activeTitle: { ...authTextStyles.subtitle, color: c.textPrimary },
+  card: {
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: c.borderSoft,
+    backgroundColor: c.surfaceElevated,
+    paddingHorizontal: space.lg,
+  },
+  cardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: authControlSizes.touch + space.md,
+  },
+  cardRowLine: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: c.borderSoft,
+  },
+  continue: {
+    ...authTextStyles.caption,
+    color: c.goldHighlight,
+    fontWeight: '800',
+  },
+  newTable: { paddingVertical: space.lg },
   secondary: { ...authTextStyles.body, color: c.textSecondary, flexShrink: 1 },
   small: { ...authTextStyles.caption, color: c.textSecondary },
   ownOpen: { ...authTextStyles.caption, fontWeight: '700', marginTop: 2 },

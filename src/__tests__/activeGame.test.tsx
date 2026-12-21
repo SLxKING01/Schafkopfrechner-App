@@ -6,6 +6,7 @@ import { G } from 'react-native-svg';
 import { MatchHistoryCard } from '../components/game/MatchHistoryCard';
 import { RoundEntrySheet } from '../components/game/RoundEntrySheet';
 import { SyncStatus } from '../components/game/SyncStatus';
+import { getCurrentAppAlert, resolveAppAlert } from '../lib/appAlert';
 import { ActiveGameScreen } from '../screens/app/ActiveGameScreen';
 import { CreateTableScreen } from '../screens/app/CreateTableScreen';
 import { EditTableScreen } from '../screens/app/EditTableScreen';
@@ -1656,4 +1657,67 @@ it('automatically doubles stock for a lost calling party and shows the movement 
       ),
   ).toBe(true);
   await act(async () => view.unmount());
+});
+
+it('locks Neuer Tisch at five open tables until one is finished here', async () => {
+  const seats = [
+    { id: 'a', name: 'Berkay', isLocal: true },
+    { id: 'b', name: 'Flo', isLocal: true },
+  ];
+  // The table from beforeEach plus four more: the Schafkopf limit.
+  for (const name of ['Zwei', 'Drei', 'Vier', 'Fünf'])
+    await act(async () => {
+      useGameStore.getState().createTable(name, seats);
+    });
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(
+      <CreateTableScreen
+        navigation={{ navigate, canGoBack: () => true } as never}
+        route={{} as never}
+      />,
+    );
+  });
+  const labels = () =>
+    view!.root
+      .findAll(
+        (node: { props: { accessibilityLabel?: string; onPress?: unknown } }) =>
+          typeof node.props.accessibilityLabel === 'string' &&
+          typeof node.props.onPress === 'function',
+      )
+      .map(
+        (node: { props: { accessibilityLabel: string } }) =>
+          node.props.accessibilityLabel,
+      );
+  expect(JSON.stringify(view!.toJSON())).toContain('Schon 5 Tische offen');
+  expect(labels()).toContain('Zurück');
+  expect(labels()).not.toContain('Tisch starten');
+  expect(labels()).toContain('Zwei abschließen');
+
+  const finish = view!.root
+    .findAllByProps({ accessibilityLabel: 'Zwei abschließen' })
+    .find(
+      (node: { props: { onPress?: unknown } }) =>
+        typeof node.props.onPress === 'function',
+    )!;
+  await act(async () => finish.props.onPress());
+  // Asked first; nothing is finished yet.
+  const alert = getCurrentAppAlert()!;
+  expect(alert.title).toBe('Tisch abschließen?');
+  expect(useGameStore.getState().archivedGameDays).toHaveLength(4);
+  await act(async () => {
+    resolveAppAlert(
+      alert.id,
+      alert.buttons.find((button) => button.text === 'Abschließen'),
+    );
+  });
+  // Back to the form right away.
+  expect(labels()).toContain('Tisch starten');
+  expect(JSON.stringify(view!.toJSON())).not.toContain('Schon 5 Tische offen');
+  const finished = [
+    useGameStore.getState().currentTable,
+    ...useGameStore.getState().archivedGameDays.map((day) => day.table),
+  ].find((table) => table?.name === 'Zwei');
+  expect(finished?.isActive).toBe(false);
+  await act(async () => view!.unmount());
 });

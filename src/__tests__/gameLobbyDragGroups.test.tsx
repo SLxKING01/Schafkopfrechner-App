@@ -87,7 +87,7 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-it('keeps the group headings fixed and drags tables only within their group', async () => {
+it('drags tables only within the group on screen', async () => {
   const players = [
     { id: 'a', name: 'Anna', isLocal: true },
     { id: 'b', name: 'Max', isLocal: true },
@@ -106,35 +106,31 @@ it('keeps the group headings fixed and drags tables only within their group', as
   const { NestableDraggableFlatList } = jest.requireMock(
     'react-native-draggable-flatlist',
   );
-  const lists = () => view.root.findAllByType(NestableDraggableFlatList);
-  const names = () =>
-    lists().map((list: { props: { data: Row[] } }) =>
-      list.props.data.map((table) => table.name),
-    );
+  const list = () => view.root.findByType(NestableDraggableFlatList);
+  const names = () => (list().props.data as Row[]).map((table) => table.name);
 
-  // One drag list per group; nothing can be dropped across the heading.
-  expect(names()).toHaveLength(2);
-  expect(names()[0]).toEqual(['Laufender Abend']);
-  expect([...names()[1]].sort()).toEqual(['Erster Abend', 'Zweiter Abend']);
-
-  // Each heading is shown, but never inside the draggable rows.
-  for (const title of ['Laufend', 'Abgeschlossen']) {
-    expect(
-      view.root.findAllByProps({ children: title }).length,
-    ).toBeGreaterThan(0);
-    for (const list of lists()) {
-      expect(list.findAllByProps({ children: title })).toHaveLength(0);
-    }
-  }
+  // One running table: a plain list, nothing to drag.
+  expect(view.root.findAllByType(NestableDraggableFlatList)).toHaveLength(0);
+  const finishedTab = view.root
+    .findAllByProps({ accessibilityRole: 'tab' })
+    .find(
+      (node: { props: { accessibilityLabel?: string; onPress?: unknown } }) =>
+        node.props.accessibilityLabel === 'Fertige Tische: 2' &&
+        typeof node.props.onPress === 'function',
+    )!;
+  await act(async () => finishedTab.props.onPress());
+  expect([...names()].sort()).toEqual(['Erster Abend', 'Zweiter Abend']);
 
   // Reordering the finished tables keeps the running one in its group.
-  const finished = lists()[1].props.data as Row[];
+  const finished = [...names()].reverse();
   await act(async () => {
-    lists()[1].props.onDragEnd({ data: [...finished].reverse() });
+    list().props.onDragEnd({
+      data: (list().props.data as Row[]).slice().reverse(),
+    });
   });
-  expect(names()[0]).toEqual(['Laufender Abend']);
-  expect(names()[1]).toEqual(
-    [...finished].reverse().map((table) => table.name),
-  );
+  expect(names()).toEqual(finished);
+  const order = useGameStore.getState().tableOrderIds;
+  const running = useGameStore.getState().currentTable!.id;
+  expect(order.indexOf(running)).toBe(0);
   await act(async () => view.unmount());
 });

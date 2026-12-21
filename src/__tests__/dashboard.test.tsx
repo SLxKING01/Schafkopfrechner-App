@@ -347,7 +347,7 @@ it('counts unpaid tables rather than transfer rows and offers each table when se
 it('offers to continue the running table and still start another one', async () => {
   table();
   const ui = await mountDashboard();
-  expect(JSON.stringify(ui.view.toJSON())).toContain('Läuft gerade');
+  expect(JSON.stringify(ui.view.toJSON())).toContain('Laufende Tische');
   await ui.press('Neuer Tisch');
   expect(mockNavigate).toHaveBeenCalledWith('CreateTable');
   await ui.press('Weiterspielen an Echter Tisch');
@@ -377,7 +377,7 @@ it('lists parked running tables without counting them as open payments', async (
   useGameStore.getState().createTable('Zweiter Tisch', players);
   const ui = await mountDashboard();
   const text = JSON.stringify(ui.view.toJSON());
-  expect(text).toContain('Läuft gerade');
+  expect(text).toContain('Laufende Tische');
   expect(text).not.toContain('Tische noch offen');
   expect(text).not.toContain('Tisch noch offen');
   await ui.press('Weiterspielen an Erster Tisch');

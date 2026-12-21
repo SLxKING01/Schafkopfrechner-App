@@ -331,7 +331,7 @@ it('shows each game only its own tables on the dashboard', async () => {
   // The finished Schafkopf evening counts games; the Watten table is not here.
   expect(text).toContain('1 Spiel');
   expect(text).not.toContain('Partien');
-  expect(text).not.toContain('Läuft gerade');
+  expect(text).not.toContain('Laufende Tische');
   await act(async () => view!.unmount());
 
   useGameModeStore.setState({ game: 'watten' });

@@ -16,7 +16,6 @@ import {
   Pin,
   Plus,
   ReceiptText,
-  Settings,
   Spade,
   Trash2,
 } from 'lucide-react-native';
@@ -171,8 +170,6 @@ type TablePreview = {
   statusLabel?: string;
   /** The signed-in player's (or guest's) own result in cents, if known. */
   balance?: number;
-  /** First card of the "Laufend" or "Abgeschlossen" group. */
-  groupStart?: boolean;
   suit: SchafkopfSuit;
   isCurrent?: boolean;
   hasOpenPayments?: boolean;
@@ -256,8 +253,14 @@ function ownBalance(
   return amount === undefined ? undefined : Math.round(amount * 100);
 }
 
+const GROUPS = [
+  { title: 'Laufend', label: 'Laufende Tische' },
+  { title: 'Offen', label: 'Tische mit offenen Zahlungen' },
+  { title: 'Fertig', label: 'Fertige Tische' },
+] as const;
+
 function groupOf(table: TablePreview) {
-  return table.status === 'done' ? 1 : 0;
+  return table.status === 'running' ? 0 : table.status === 'open' ? 1 : 2;
 }
 
 export function GameLobbyScreen() {
@@ -490,10 +493,7 @@ export function GameLobbyScreen() {
           Number(!!second.isFavorite) - Number(!!first.isFavorite) ||
           first.sortOrder - second.sortOrder,
       );
-    return sorted.map((table, index) => ({
-      ...table,
-      groupStart: index === 0 || groupOf(sorted[index - 1]) !== groupOf(table),
-    }));
+    return sorted;
   }, [
     activeGame,
     baseTables,
@@ -507,6 +507,29 @@ export function GameLobbyScreen() {
 
   // Without a table the screen leads with one action: create the first one.
   const isEmpty = visibility.hydrated && visibleTables.length === 0;
+
+  // Only one group is shown at a time; at first the first one with tables.
+  const [pickedGroup, setPickedGroup] = useState<number | null>(null);
+  const groupCounts = useMemo(
+    () =>
+      GROUPS.map(
+        (_, group) =>
+          visibleTables.filter((table) => groupOf(table) === group).length,
+      ),
+    [visibleTables],
+  );
+  const shownGroup =
+    pickedGroup ??
+    Math.max(
+      0,
+      groupCounts.findIndex((count) => count > 0),
+    );
+  const shownTables = useMemo(
+    () => visibleTables.filter((table) => groupOf(table) === shownGroup),
+    [shownGroup, visibleTables],
+  );
+  const firstId = shownTables[0]?.id;
+  const lastId = shownTables.at(-1)?.id;
 
   const visibleTableIds = useMemo(
     () => visibleTables.map((table) => table.id),
@@ -555,13 +578,6 @@ export function GameLobbyScreen() {
       }
     },
     [activeGame, archivedGameDays, currentTable?.id, navigation, remoteTables],
-  );
-
-  // Always the defaults for new tables; a running table's rules are edited
-  // from inside the game (#87).
-  const openSettings = useCallback(
-    () => navigation.navigate('TableDefaults', { game }),
-    [game, navigation],
   );
 
   const copyTable = useCallback(
@@ -643,7 +659,7 @@ export function GameLobbyScreen() {
   const reorderTables = useCallback(
     (nextTables: TablePreview[]) => {
       // Tables keep their group; pinned ones stay on top within it.
-      const ordered = [0, 1].flatMap((group) => {
+      const ordered = GROUPS.flatMap((_, group) => {
         const inGroup = nextTables.filter((table) => groupOf(table) === group);
         return [
           ...inGroup.filter((table) => table.isFavorite),
@@ -660,21 +676,6 @@ export function GameLobbyScreen() {
       ]);
     },
     [safeTableOrderIds, setPersistedTableOrderIds, visibleTableIds],
-  );
-
-  // "Laufend" and "Abgeschlossen" are separate lists: a table is only
-  // moved within its own group and the headings stay where they are.
-  // Finishing a table happens in the table itself, not by dragging.
-  const tableGroups = useMemo(
-    () =>
-      [0, 1]
-        .map((group) => ({
-          group,
-          title: group === 0 ? 'Laufend' : 'Abgeschlossen',
-          tables: visibleTables.filter((table) => groupOf(table) === group),
-        }))
-        .filter((entry) => entry.tables.length > 0),
-    [visibleTables],
   );
 
   const handleDragBegin = useCallback((table: TablePreview | undefined) => {
@@ -804,22 +805,11 @@ export function GameLobbyScreen() {
 
   const renderTableItem = useCallback(
     (params: TableRenderParams) => (
-      <View
-        style={
-          // In a drag list the group's wrapper already holds the gap.
-          'getIndex' in params && params.getIndex() === 0
-            ? undefined
-            : styles.tableListItem
-        }
-      >
-        {/* The drag lists show their heading above the list instead. */}
-        {params.item.groupStart && !('drag' in params) ? (
-          <AppText accessibilityRole="header" style={styles.groupTitle}>
-            {groupOf(params.item) === 0 ? 'Laufend' : 'Abgeschlossen'}
-          </AppText>
-        ) : null}
+      <View>
         <TableCard
           table={params.item}
+          first={params.item.id === firstId}
+          last={params.item.id === lastId}
           canReorder={'drag' in params}
           isDraggingAny={activeReorderTableId !== null}
           isReordering={'isActive' in params ? params.isActive : false}
@@ -835,6 +825,8 @@ export function GameLobbyScreen() {
     [
       activeReorderTableId,
       copyTable,
+      firstId,
+      lastId,
       leaveTable,
       openRenameTable,
       openTable,
@@ -847,61 +839,72 @@ export function GameLobbyScreen() {
       <PageHeader
         title="Tische"
         action={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Standard-Tischeinstellungen öffnen"
-            onPress={openSettings}
-            style={({ pressed }) => [
-              styles.settingsButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <AppIcon icon={Settings} size="md" color={screenColors.gold} />
-          </Pressable>
+          userId ? (
+            <View style={styles.headerActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  receivedInvitations
+                    ? `Einladungen, ${receivedInvitations} neu`
+                    : 'Einladungen'
+                }
+                onPress={() => navigation.navigate('TableInvitations')}
+                style={({ pressed }) => [
+                  styles.roundButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <AppIcon icon={Mail} size="md" color={screenColors.gold} />
+                {receivedInvitations ? (
+                  <View style={styles.roundBadge}>
+                    <AppText style={styles.shortcutBadgeText}>
+                      {receivedInvitations}
+                    </AppText>
+                  </View>
+                ) : null}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Frühere Abrechnungen"
+                onPress={() => navigation.navigate('PersonalSettlements')}
+                style={({ pressed }) => [
+                  styles.roundButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <AppIcon
+                  icon={ReceiptText}
+                  size="md"
+                  color={screenColors.gold}
+                />
+              </Pressable>
+            </View>
+          ) : undefined
         }
       />
       <SharedTableConflictNotice />
-      {userId && !isEmpty ? (
-        <View style={styles.shortcutRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              receivedInvitations
-                ? `Einladungen, ${receivedInvitations} neu`
-                : 'Einladungen'
-            }
-            onPress={() => navigation.navigate('TableInvitations')}
-            style={({ pressed }) => [
-              styles.shortcutCard,
-              pressed && styles.tablePressed,
-            ]}
-          >
-            <AppIcon icon={Mail} size="sm" color={screenColors.gold} />
-            <AppText style={styles.shortcutTitle} numberOfLines={1}>
-              Einladungen
-            </AppText>
-            {receivedInvitations ? (
-              <View style={styles.shortcutBadge}>
-                <AppText style={styles.shortcutBadgeText}>
-                  {receivedInvitations}
-                </AppText>
-              </View>
-            ) : null}
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Frühere Abrechnungen"
-            onPress={() => navigation.navigate('PersonalSettlements')}
-            style={({ pressed }) => [
-              styles.shortcutCard,
-              pressed && styles.tablePressed,
-            ]}
-          >
-            <AppIcon icon={ReceiptText} size="sm" color={screenColors.gold} />
-            <AppText style={styles.shortcutTitle} numberOfLines={1}>
-              Abrechnungen
-            </AppText>
-          </Pressable>
+      {!isEmpty ? (
+        <View accessibilityRole="tablist" style={styles.tabs}>
+          {GROUPS.map((group, index) => (
+            <Pressable
+              key={group.title}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: shownGroup === index }}
+              accessibilityLabel={`${group.label}: ${groupCounts[index]}`}
+              onPress={() => setPickedGroup(index)}
+              style={[styles.tab, shownGroup === index && styles.tabSelected]}
+            >
+              <AppText
+                numberOfLines={1}
+                style={[
+                  styles.tabText,
+                  shownGroup === index && styles.tabTextSelected,
+                ]}
+              >
+                {`${group.title} ${groupCounts[index]}`}
+              </AppText>
+            </Pressable>
+          ))}
         </View>
       ) : null}
     </>
@@ -917,13 +920,13 @@ export function GameLobbyScreen() {
           <CardShuffleLoader accessibilityLabel="Tische werden geladen" />
           <AppText style={styles.loadingText}>Tische werden geladen …</AppText>
         </View>
-      ) : Platform.OS === 'web' || visibleTables.length < 2 ? (
+      ) : Platform.OS === 'web' || shownTables.length < 2 ? (
         <FlatList
           ref={listRef}
           onScroll={tabBarScroll.onScroll}
           scrollEventThrottle={tabBarScroll.scrollEventThrottle}
           contentContainerStyle={styles.content}
-          data={visibleTables}
+          data={shownTables}
           keyExtractor={(table) => table.id}
           keyboardShouldPersistTaps="handled"
           renderItem={renderTableItem}
@@ -931,82 +934,90 @@ export function GameLobbyScreen() {
           style={styles.scroller}
           ListHeaderComponent={listHeader}
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <EmptyGameState
-                icon={Spade}
-                title="Noch kein Tisch"
-                message="Erstelle deinen ersten Tisch. Tische, zu denen du eingeladen wirst, erscheinen hier automatisch."
-                action={
-                  <GoldButton
-                    title="Neuer Tisch"
-                    accessibilityLabel="Neuen Tisch erstellen"
-                    icon={
+            !isEmpty ? (
+              <AppText style={styles.groupEmpty}>Keine Tische</AppText>
+            ) : (
+              <View style={styles.empty}>
+                <EmptyGameState
+                  icon={Spade}
+                  title="Noch kein Tisch"
+                  message="Erstelle deinen ersten Tisch. Tische, zu denen du eingeladen wirst, erscheinen hier automatisch."
+                  action={
+                    <GoldButton
+                      title="Neuer Tisch"
+                      accessibilityLabel="Neuen Tisch erstellen"
+                      icon={
+                        <AppIcon
+                          icon={Plus}
+                          size="sm"
+                          weight="strong"
+                          color={authColors.onGold}
+                        />
+                      }
+                      onPress={openCreateTable}
+                    />
+                  }
+                />
+                {userId ? (
+                  <>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        receivedInvitations
+                          ? `Einladungen, ${receivedInvitations} neu`
+                          : 'Einladungen'
+                      }
+                      onPress={() => navigation.navigate('TableInvitations')}
+                      style={({ pressed }) => [
+                        styles.emptyHint,
+                        pressed && styles.tablePressed,
+                      ]}
+                    >
                       <AppIcon
-                        icon={Plus}
-                        size="sm"
-                        weight="strong"
-                        color={authColors.onGold}
+                        icon={Mail}
+                        size="md"
+                        color={screenColors.gold}
                       />
-                    }
-                    onPress={openCreateTable}
-                  />
-                }
-              />
-              {userId ? (
-                <>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      receivedInvitations
-                        ? `Einladungen, ${receivedInvitations} neu`
-                        : 'Einladungen'
-                    }
-                    onPress={() => navigation.navigate('TableInvitations')}
-                    style={({ pressed }) => [
-                      styles.emptyHint,
-                      pressed && styles.tablePressed,
-                    ]}
-                  >
-                    <AppIcon icon={Mail} size="md" color={screenColors.gold} />
-                    <View style={styles.emptyHintCopy}>
-                      <AppText style={styles.shortcutTitle} numberOfLines={1}>
-                        Einladungen
-                      </AppText>
-                      <AppText style={styles.emptyHintText}>
-                        Jemand hat dich an seinen Tisch eingeladen?
-                      </AppText>
-                    </View>
-                    {receivedInvitations ? (
-                      <View style={styles.shortcutBadge}>
-                        <AppText style={styles.shortcutBadgeText}>
-                          {receivedInvitations}
+                      <View style={styles.emptyHintCopy}>
+                        <AppText style={styles.shortcutTitle} numberOfLines={1}>
+                          Einladungen
+                        </AppText>
+                        <AppText style={styles.emptyHintText}>
+                          Jemand hat dich an seinen Tisch eingeladen?
                         </AppText>
                       </View>
-                    ) : null}
-                    <AppIcon
-                      icon={ChevronRight}
-                      size="md"
-                      color={authColors.textMutedGreen}
-                    />
-                  </Pressable>
-                  {/* Past settlements can outlive every visible table. */}
-                  <Pressable
-                    accessibilityRole="link"
-                    accessibilityLabel="Frühere Abrechnungen"
-                    hitSlop={8}
-                    onPress={() => navigation.navigate('PersonalSettlements')}
-                    style={({ pressed }) => [
-                      styles.emptyLink,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <AppText style={styles.emptyLinkText}>
-                      Frühere Abrechnungen
-                    </AppText>
-                  </Pressable>
-                </>
-              ) : null}
-            </View>
+                      {receivedInvitations ? (
+                        <View style={styles.shortcutBadge}>
+                          <AppText style={styles.shortcutBadgeText}>
+                            {receivedInvitations}
+                          </AppText>
+                        </View>
+                      ) : null}
+                      <AppIcon
+                        icon={ChevronRight}
+                        size="md"
+                        color={authColors.textMutedGreen}
+                      />
+                    </Pressable>
+                    {/* Past settlements can outlive every visible table. */}
+                    <Pressable
+                      accessibilityRole="link"
+                      accessibilityLabel="Frühere Abrechnungen"
+                      hitSlop={8}
+                      onPress={() => navigation.navigate('PersonalSettlements')}
+                      style={({ pressed }) => [
+                        styles.emptyLink,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <AppText style={styles.emptyLinkText}>
+                        Frühere Abrechnungen
+                      </AppText>
+                    </Pressable>
+                  </>
+                ) : null}
+              </View>
+            )
           }
         />
       ) : (
@@ -1022,28 +1033,23 @@ export function GameLobbyScreen() {
           onMomentumScrollEnd={tabBarScroll.onScroll}
         >
           {listHeader}
-          {tableGroups.map(({ group, title, tables }) => (
-            <View key={group} style={styles.tableListItem}>
-              <AppText accessibilityRole="header" style={styles.groupTitle}>
-                {title}
-              </AppText>
-              <NestableDraggableFlatList
-                activationDistance={16}
-                animationConfig={{ damping: 22, mass: 0.72, stiffness: 185 }}
-                autoscrollSpeed={110}
-                autoscrollThreshold={120}
-                data={tables}
-                dragItemOverflow
-                extraData={activeReorderTableId}
-                keyExtractor={(table) => table.id}
-                keyboardShouldPersistTaps="handled"
-                renderItem={renderTableItem}
-                onDragBegin={(index) => handleDragBegin(tables[index])}
-                onDragEnd={({ data }) => handleDragEnd(group, data)}
-                onRelease={() => setActiveReorderTableId(null)}
-              />
-            </View>
-          ))}
+          <View style={styles.tableBox}>
+            <NestableDraggableFlatList
+              activationDistance={16}
+              animationConfig={{ damping: 22, mass: 0.72, stiffness: 185 }}
+              autoscrollSpeed={110}
+              autoscrollThreshold={120}
+              data={shownTables}
+              dragItemOverflow
+              extraData={activeReorderTableId}
+              keyExtractor={(table) => table.id}
+              keyboardShouldPersistTaps="handled"
+              renderItem={renderTableItem}
+              onDragBegin={(index) => handleDragBegin(shownTables[index])}
+              onDragEnd={({ data }) => handleDragEnd(shownGroup, data)}
+              onRelease={() => setActiveReorderTableId(null)}
+            />
+          </View>
         </NestableScrollContainer>
       )}
 
@@ -1093,6 +1099,9 @@ export function GameLobbyScreen() {
 
 type TableCardProps = {
   canReorder?: boolean;
+  /** First and last row of the box get its rounded corners. */
+  first?: boolean;
+  last?: boolean;
   isDraggingAny: boolean;
   isReordering: boolean;
   table: TablePreview;
@@ -1106,6 +1115,8 @@ type TableCardProps = {
 
 const TableCard = memo(function TableCard({
   canReorder = true,
+  first = true,
+  last = true,
   isDraggingAny,
   isReordering,
   table,
@@ -1226,11 +1237,18 @@ const TableCard = memo(function TableCard({
               </Pressable>
             </View>
           )}
-          containerStyle={styles.swipeContainer}
+          containerStyle={[
+            styles.swipeContainer,
+            first && styles.rowFirst,
+            last && styles.rowLast,
+          ]}
         >
           <View
             style={[
               styles.tableCard,
+              !first && styles.tableRowLine,
+              first && styles.rowFirst,
+              last && styles.rowLast,
               table.isCurrent && styles.tableCardCurrent,
               table.isFavorite && styles.tableCardFavorite,
               isReordering && styles.tableCardDragging,
@@ -1282,7 +1300,7 @@ const TableCard = memo(function TableCard({
                 <Text numberOfLines={1} style={styles.tablePlayers}>
                   {table.detail}
                 </Text>
-                {table.statusLabel ? (
+                {table.status === 'open' && table.statusLabel ? (
                   <View
                     style={[
                       styles.statusBadge,
@@ -1551,13 +1569,15 @@ function LeaveTableSheet({
 
 const styles = StyleSheet.create({
   content: {
-    paddingBottom: 128,
+    // The last row stays clear of the plus and the tab bar.
+    paddingBottom: 216,
     paddingHorizontal: authSpacing.xl,
   },
   scroller: {
     flex: 1,
   },
-  settingsButton: {
+  headerActions: { flexDirection: 'row', gap: authSpacing.sm },
+  roundButton: {
     alignItems: 'center',
     backgroundColor: 'rgba(26, 45, 36, 0.72)',
     borderColor: screenColors.border,
@@ -1591,36 +1611,48 @@ const styles = StyleSheet.create({
     top: -88,
     transform: [{ rotate: '12deg' }],
   },
-  groupTitle: {
-    color: authColors.textMutedGreen,
-    fontSize: authTypography.caption,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    marginBottom: authSpacing.sm,
-    marginLeft: authSpacing.xs,
-    marginTop: authSpacing.md,
-    textTransform: 'uppercase',
+  roundBadge: {
+    backgroundColor: screenColors.gold,
+    borderRadius: authRadius.pill,
+    minWidth: 18,
+    paddingHorizontal: 4,
+    position: 'absolute',
+    right: -4,
+    top: -4,
   },
-  tableListItem: {
-    marginTop: authSpacing.md,
-  },
-  shortcutRow: {
-    flexDirection: 'row',
-    gap: authSpacing.sm,
-    marginTop: authSpacing.lg,
-  },
-  shortcutCard: {
-    alignItems: 'center',
-    backgroundColor: authColors.tableCard,
-    borderColor: 'rgba(245,245,245,0.09)',
-    borderRadius: 14,
+  tabs: {
+    backgroundColor: authColors.surfaceElevated,
+    borderColor: authColors.borderSoft,
+    borderRadius: authRadius.pill,
     borderWidth: 1,
-    flex: 1,
     flexDirection: 'row',
-    gap: authSpacing.sm,
-    minHeight: authControlSizes.touch + 4,
-    paddingHorizontal: authSpacing.md,
+    gap: 4,
+    marginBottom: authSpacing.md,
+    marginTop: authSpacing.lg,
+    padding: 4,
   },
+  tab: {
+    alignItems: 'center',
+    borderRadius: authRadius.pill,
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: 40,
+    paddingHorizontal: authSpacing.sm,
+  },
+  tabSelected: { backgroundColor: authColors.gold },
+  tabText: {
+    color: authColors.textSecondary,
+    fontSize: authTypography.label,
+    fontWeight: '700',
+  },
+  tabTextSelected: { color: authColors.onGold },
+  groupEmpty: {
+    color: authColors.textSecondary,
+    fontSize: authTypography.label,
+    marginTop: authSpacing.lg,
+    textAlign: 'center',
+  },
+  tableBox: { marginTop: 0 },
   shortcutBadge: {
     backgroundColor: screenColors.gold,
     borderRadius: authRadius.pill,
@@ -1691,7 +1723,21 @@ const styles = StyleSheet.create({
     transform: [{ scale: 1.02 }],
     zIndex: 50,
   },
-  swipeContainer: { borderRadius: 22, overflow: 'hidden' },
+  swipeContainer: { overflow: 'hidden' },
+  rowFirst: {
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    borderTopWidth: 1,
+  },
+  rowLast: {
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
+    borderBottomWidth: 1,
+  },
+  tableRowLine: {
+    borderTopColor: 'rgba(245,245,245,0.07)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   swipeActions: {
     alignItems: 'stretch',
     flexDirection: 'row',
@@ -1740,12 +1786,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: authColors.tableCard,
     borderColor: 'rgba(245,245,245,0.09)',
-    borderRadius: 22,
-    borderWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
     flexDirection: 'row',
     gap: 8,
-    minHeight: 84,
-    paddingVertical: authSpacing.md,
+    minHeight: 64,
+    paddingVertical: authSpacing.sm,
     paddingLeft: 14,
     paddingRight: authSpacing.sm,
   },
@@ -1779,11 +1825,11 @@ const styles = StyleSheet.create({
   },
   tableSymbol: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
-    height: 40,
+    height: 34,
     justifyContent: 'center',
-    width: 40,
+    width: 34,
   },
   tableBody: {
     alignItems: 'flex-start',

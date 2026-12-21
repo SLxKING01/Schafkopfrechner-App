@@ -14,6 +14,7 @@ import {
   LogOut,
   Pencil,
   ShieldCheck,
+  SlidersHorizontal,
   Users,
 } from 'lucide-react-native';
 import { type ComponentRef, useCallback, useRef, useState } from 'react';
@@ -44,6 +45,7 @@ import {
 } from '../../services/auth/signOutAccount';
 import { useAuthStore } from '../../store/authStore';
 import { useFriendsStore } from '../../store/friendsStore';
+import { useGameModeStore } from '../../store/gameModeStore';
 import { refreshOwnProfile } from '../../store/profileStore';
 import { authColors } from '../../theme/colors';
 import { authRadius, authSpacing } from '../../theme/spacing';
@@ -73,6 +75,7 @@ export function ProfileScreen() {
   const accentColor = PROFILE_ACCENTS[profile?.accentId ?? 'forestGreen'];
   const email = user?.email ?? 'Nicht gesetzt';
   const userId = user?.id;
+  const game = useGameModeStore((state) => state.game);
   const [deleting, setDeleting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const openProfileEditor = () => navigation.navigate('EditProfile');
@@ -131,7 +134,16 @@ export function ProfileScreen() {
     },
   ];
 
+  // Defaults for new tables of the game chosen on the start screen.
+  const rulesRow: SettingRow = {
+    icon: SlidersHorizontal,
+    title: 'Standard-Regeln',
+    subtitle: game === 'watten' ? 'Watten' : 'Schafkopf',
+    onPress: () => navigation.navigate('TableDefaults', { game }),
+  };
+
   const gameRows: SettingRow[] = [
+    rulesRow,
     {
       icon: CreditCard,
       title: 'PayPal.Me-Link',
@@ -298,7 +310,9 @@ export function ProfileScreen() {
             <SettingsSection title="Spiel & Abrechnung" rows={gameRows} />
             <SettingsSection title="Konto & Sicherheit" rows={securityRows} />
           </>
-        ) : null}
+        ) : (
+          <SettingsSection title="Spiel" rows={[rulesRow]} />
+        )}
         <SettingsSection title="Hilfe & Rechtliches" rows={helpRows} />
         {userId ? (
           <>
