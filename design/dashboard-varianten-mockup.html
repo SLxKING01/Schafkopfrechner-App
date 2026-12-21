@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf: Dashboard-Varianten</title>
+<style>
+  :root {
+    --bg: #07110B; --surface: rgba(13,27,19,.7); --card: #1A2D24; --card2: #20372D; --gold: #D4AF37;
+    --gold-hi: #F2C94C; --text: #F5F5F5; --text2: #A1A1A1; --muted: #A8B9AD; --green: #6BA36E;
+    --border: rgba(245,245,245,.08); --ctrl-border: rgba(107,163,110,.2); --on-gold: #17150B;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #030805; color: var(--text); font: 15px/1.35 -apple-system, "Segoe UI", Roboto, sans-serif; padding: 28px 16px 48px; }
+  h1 { font-size: 20px; text-align: center; margin-bottom: 6px; }
+  .lead { color: var(--text2); text-align: center; max-width: 720px; margin: 0 auto 24px; }
+  .phones { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .col h2 { font-size: 15px; color: var(--gold); }
+  .col p.note { color: var(--text2); font-size: 13px; max-width: 320px; text-align: center; min-height: 72px; }
+  .phone { width: 340px; height: 720px; border-radius: 44px; border: 8px solid #1b1f1c; background: radial-gradient(120% 60% at 50% 0%, #10241C, var(--bg)); overflow: hidden; position: relative; }
+  .screen { padding: 22px 18px 110px; height: 100%; overflow: hidden; }
+  .mode { display: inline-flex; gap: 6px; align-items: center; font-size: 11px; font-weight: 700; color: var(--muted); padding: 5px 10px; border-radius: 999px; background: rgba(22,51,40,.8); border: 1px solid var(--ctrl-border); }
+  .top { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 16px; }
+  .top h3 { font-size: 24px; font-weight: 800; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--gold); background: linear-gradient(135deg,#3a4a3f,#7a6a3a); }
+  .label { font-size: 12px; font-weight: 700; color: var(--muted); margin: 14px 0 6px; }
+  .big { font-size: 40px; font-weight: 800; text-align: center; }
+  .center { text-align: center; }
+  .sm { color: var(--text2); font-size: 12px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; margin: 12px 0; }
+  .stats div { text-align: center; }
+  .stats b { display: block; font-size: 18px; }
+  .gold-btn { display: flex; justify-content: center; align-items: center; gap: 8px; background: linear-gradient(90deg, var(--gold-hi), var(--gold)); color: var(--on-gold); font-weight: 800; border-radius: 999px; padding: 13px; margin-top: 10px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .row .copy { flex: 1; }
+  .row .t { font-weight: 700; font-size: 14px; }
+  .chev { color: var(--muted); font-size: 20px; }
+  .ic { color: var(--gold-hi); width: 20px; text-align: center; }
+  .cardbox { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 14px; margin-top: 10px; }
+  .hero { background: linear-gradient(160deg, rgba(242,201,76,.22), rgba(26,45,36,.9) 60%); border: 1px solid rgba(212,175,55,.45); border-radius: 22px; padding: 16px; }
+  .badge { font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
+  .b-live { background: rgba(107,163,110,.2); color: var(--green); }
+  .b-pay { background: rgba(242,201,76,.18); color: var(--gold-hi); }
+  .b-done { background: rgba(245,245,245,.08); color: var(--text2); }
+  .bar { display: flex; gap: 4px; margin-top: 5px; }
+  .bar i { flex: 1; height: 3px; border-radius: 2px; background: #2a3a31; }
+  .bar i.on { background: var(--green); }
+  .fab { position: absolute; right: 20px; bottom: 100px; height: 54px; padding: 0 20px; border-radius: 27px; background: var(--gold-hi); color: var(--on-gold); font-weight: 800; display: flex; align-items: center; gap: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+  .tabbar { position: absolute; left: 14px; right: 14px; bottom: 18px; height: 62px; border-radius: 31px; background: rgba(13,27,19,.94); border: 1px solid rgba(212,175,55,.2); display: grid; grid-template-columns: repeat(4,1fr); align-items: center; padding: 6px; font-size: 11px; color: var(--muted); text-align: center; }
+  .tabbar .on { background: rgba(212,175,55,.22); color: var(--gold-hi); border-radius: 26px; padding: 14px 0; font-weight: 700; }
+  .fade { position: absolute; left: 0; right: 0; bottom: 80px; height: 60px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+  .specs { max-width: 900px; margin: 30px auto 0; background: #0D1B13; border: 1px solid var(--ctrl-border); border-radius: 16px; padding: 16px 20px; color: var(--text2); font-size: 14px; }
+  .specs b { color: var(--text); }
+  .specs li { margin: 6px 0 0 18px; }
+</style>
+</head>
+<body>
+  <h1>Dashboard: vier Varianten</h1>
+  <p class="lead">Alle mit deinen echten Daten von heute: 0,00 € Bilanz, fünf laufende Tische, eine offene Abrechnung (20.11.), ein letzter Tisch. Du kannst auch Teile kombinieren.</p>
+
+  <div class="phones">
+
+    <!-- A: Heute -->
+    <div class="col">
+      <h2>A · Heute</h2>
+      <p class="note">Bilanz groß oben, darunter „Läuft gerade“ mit „Weiterspielen“ und alle weiteren laufenden Tische einzeln. Abrechnungen und letzte Tische erst weit unten.</p>
+      <div class="phone"><div class="screen">
+        <span class="mode">♠ Schafkopf ⇆</span>
+        <div class="top"><h3>Servus, SLX01</h3><div class="avatar"></div></div>
+        <div class="center sm" style="font-size:14px">Gesamtbilanz</div>
+        <div class="big">0,00 €</div>
+        <div class="center sm">Deine Bilanz beginnt mit dem ersten Spiel</div>
+        <div class="stats"><div><b>0</b><span class="sm">Spiele gesamt</span></div><div><b>–</b><span class="sm">Gewinnquote</span></div></div>
+        <div class="label">Läuft gerade</div>
+        <div class="t" style="font-weight:800;font-size:17px">Tisch vom 05.12.2026</div>
+        <div class="sm">0 Spiele · 2 Spieler</div>
+        <div class="gold-btn">Weiterspielen</div>
+        <div class="row"><span class="ic">♠</span><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">0 Spiele · 2 Spieler</div></div><span class="chev">›</span></div>
+        <div class="row"><span class="ic">♠</span><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">0 Spiele · 2 Spieler</div></div><span class="chev">›</span></div>
+        <div class="row"><span class="ic">♠</span><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">0 Spiele · 2 Spieler</div></div><span class="chev">›</span></div>
+        <div class="row"><span class="ic">♠</span><div class="copy"><div class="t">Tisch vom 21.11.2026</div><div class="sm">0 Spiele · 2 Spieler</div></div><span class="chev">›</span></div>
+      </div>
+        <div class="fade"></div>
+        <div class="tabbar"><div class="on">Dashboard</div><div>Statistik</div><div>Tische</div><div>Profil</div></div>
+      </div>
+    </div>
+
+    <!-- B: Weiterspielen zuerst -->
+    <div class="col">
+      <h2>B · Weiterspielen zuerst</h2>
+      <p class="note">Der laufende Tisch kommt als goldene Karte ganz nach oben. Weitere laufende Tische werden zu einer Zeile zusammengefasst, die Bilanz schrumpft auf eine Zeile.</p>
+      <div class="phone"><div class="screen">
+        <span class="mode">♠ Schafkopf ⇆</span>
+        <div class="top"><h3>Servus, SLX01</h3><div class="avatar"></div></div>
+        <div class="hero">
+          <span class="badge b-live">LÄUFT GERADE</span>
+          <div style="font-weight:800;font-size:19px;margin-top:8px">Tisch vom 05.12.2026</div>
+          <div class="sm">0 Spiele · 2 Spieler</div>
+          <div class="gold-btn">Weiterspielen</div>
+        </div>
+        <div class="cardbox" style="padding:4px 14px">
+          <div class="row" style="border:0"><span class="ic">♠</span><div class="copy"><div class="t">4 weitere laufende Tische</div><div class="sm">Zuletzt: 05.12. · 21.11.</div></div><span class="chev">›</span></div>
+        </div>
+        <div class="label">Abrechnungen</div>
+        <div class="row"><span class="ic">🧾</span><div class="copy"><div class="t">Tisch vom 20.11.2026</div><div class="sm">2 von 3 Zahlungen offen</div><div class="bar"><i class="on"></i><i></i><i></i></div></div><span class="chev">›</span></div>
+        <div class="label">Deine Bilanz</div>
+        <div class="row" style="border:0"><div class="copy"><div class="t" style="font-size:20px">0,00 €</div><div class="sm">0 Spiele · Gewinnquote –</div></div><span class="chev">›</span></div>
+        <div class="row" style="border:0;color:var(--muted)"><div class="copy">Alle Tische ansehen</div><span class="chev">›</span></div>
+      </div>
+        <div class="tabbar"><div class="on">Dashboard</div><div>Statistik</div><div>Tische</div><div>Profil</div></div>
+      </div>
+    </div>
+
+    <!-- C: Bilanz-Karte -->
+    <div class="col">
+      <h2>C · Bilanz-Karte + „Neuer Tisch“</h2>
+      <p class="note">Bilanz und Zahlen in einer kompakten Karte. Danach zwei gleichwertige Aktionen: weiterspielen am laufenden Tisch oder goldener „Neuer Tisch“.</p>
+      <div class="phone"><div class="screen">
+        <span class="mode">♠ Schafkopf ⇆</span>
+        <div class="top"><h3>Servus, SLX01</h3><div class="avatar"></div></div>
+        <div class="cardbox" style="display:flex;align-items:center;gap:12px">
+          <div style="flex:1"><div class="sm">Gesamtbilanz</div><div style="font-size:28px;font-weight:800">0,00 €</div></div>
+          <div class="center" style="padding:0 8px;border-left:1px solid var(--border)"><b>0</b><div class="sm">Spiele</div></div>
+          <div class="center" style="padding:0 8px;border-left:1px solid var(--border)"><b>–</b><div class="sm">Quote</div></div>
+        </div>
+        <div class="label">Laufende Tische · 5</div>
+        <div class="cardbox" style="padding:4px 14px">
+          <div class="row"><span class="ic">♠</span><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">0 Spiele · 2 Spieler</div></div><span style="color:var(--gold-hi);font-weight:800;font-size:13px">Weiter ›</span></div>
+          <div class="row"><span class="ic">♠</span><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">0 Spiele · 2 Spieler</div></div><span class="chev">›</span></div>
+          <div class="row" style="border:0;color:var(--muted)"><div class="copy" style="font-size:13px">3 weitere anzeigen</div><span class="chev">›</span></div>
+        </div>
+        <div class="gold-btn" style="margin-top:14px">＋ Neuer Tisch</div>
+        <div class="label">Abrechnungen</div>
+        <div class="row"><span class="ic">🧾</span><div class="copy"><div class="t">Tisch vom 20.11.2026</div><div class="sm">2 von 3 Zahlungen offen</div><div class="bar"><i class="on"></i><i></i><i></i></div></div><span class="chev">›</span></div>
+      </div>
+        <div class="fade"></div>
+        <div class="tabbar"><div class="on">Dashboard</div><div>Statistik</div><div>Tische</div><div>Profil</div></div>
+      </div>
+    </div>
+
+    <!-- D: Kompakt-Liste -->
+    <div class="col">
+      <h2>D · Kompakt-Liste</h2>
+      <p class="note">Bilanz klein in der Kopfzeile. Darunter eine einzige Liste aller Tische mit Status-Etikett (läuft, offen, fertig). „Neuer Tisch“ schwebt unten rechts.</p>
+      <div class="phone"><div class="screen">
+        <span class="mode">♠ Schafkopf ⇆</span>
+        <div class="top"><div><h3>Servus, SLX01</h3><div class="sm">Bilanz 0,00 € · 0 Spiele</div></div><div class="avatar"></div></div>
+        <div class="label">Deine Tische</div>
+        <div class="row"><span class="ic">♠</span><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">0 Spiele · 2 Spieler</div></div><span class="badge b-live">läuft</span><span class="chev">›</span></div>
+        <div class="row"><span class="ic">♠</span><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">0 Spiele · 2 Spieler</div></div><span class="badge b-live">läuft</span><span class="chev">›</span></div>
+        <div class="row"><span class="ic">♠</span><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">0 Spiele · 2 Spieler</div></div><span class="badge b-live">läuft</span><span class="chev">›</span></div>
+        <div class="row"><span class="ic">♠</span><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">0 Spiele · 2 Spieler</div></div><span class="badge b-live">läuft</span><span class="chev">›</span></div>
+        <div class="row"><span class="ic">♠</span><div class="copy"><div class="t">Tisch vom 21.11.2026</div><div class="sm">0 Spiele · 2 Spieler</div></div><span class="badge b-live">läuft</span><span class="chev">›</span></div>
+        <div class="row"><span class="ic">🧾</span><div class="copy"><div class="t">Tisch vom 20.11.2026</div><div class="sm">2 von 3 Zahlungen offen</div></div><span class="badge b-pay">offen</span><span class="chev">›</span></div>
+        <div class="row" style="border:0;color:var(--muted)"><div class="copy">Alle Tische ansehen</div><span class="chev">›</span></div>
+      </div>
+        <div class="fab">＋ Neuer Tisch</div>
+        <div class="tabbar"><div class="on">Dashboard</div><div>Statistik</div><div>Tische</div><div>Profil</div></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="specs">
+    <b>Unabhängig von der Variante</b>
+    <ul>
+      <li>Fünf laufende Tische auf einmal: Wenn das nicht so gewollt ist, muss die Sperre gegen mehrere laufende Tische geprüft werden. Dann wären B und C viel kürzer.</li>
+      <li>Das Überlappen beim Einblenden bzw. Scrollen wird in jedem Fall behoben.</li>
+      <li>„Letzte Tische“ darf nie nur als leere Überschrift stehen bleiben.</li>
+    </ul>
+  </div>
+</body>
+</html>

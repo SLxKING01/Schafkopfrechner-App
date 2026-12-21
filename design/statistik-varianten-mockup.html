@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf: Statistik, Varianten</title>
+<style>
+  :root { --gold:#D4AF37; --gold-hi:#F2C94C; --text:#F5F5F5; --text2:#A1A1A1; --muted:#A8B9AD; --green:#6BA36E; --red:#F87171; --border:rgba(245,245,245,.08); }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#030805; color:var(--text); font:15px/1.35 -apple-system,"Segoe UI",Roboto,sans-serif; padding:28px 16px 48px; }
+  h1 { font-size:20px; text-align:center; margin-bottom:24px; }
+  .phones { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .col h2 { font-size:15px; color:var(--gold); }
+  .col p { color:var(--text2); font-size:13px; max-width:320px; text-align:center; min-height:54px; }
+  .phone { width:340px; height:720px; border-radius:44px; border:8px solid #1b1f1c; background:linear-gradient(180deg,#163328,#0B1D16); overflow:hidden; position:relative; }
+  .scr { padding:20px 16px 0; }
+  h3 { font-size:24px; font-weight:900; margin-bottom:10px; }
+  .chips { display:flex; gap:8px; margin-bottom:12px; }
+  .chip { border:1px solid rgba(212,175,55,.45); border-radius:999px; padding:6px 12px; font-size:13px; font-weight:800; }
+  .seg { display:grid; grid-template-columns:repeat(4,1fr); border:1px solid var(--border); border-radius:12px; padding:3px; margin-bottom:12px; font-size:12px; font-weight:800; text-align:center; }
+  .seg div { padding:6px 0; border-radius:9px; color:var(--muted); } .seg .on { background:rgba(212,175,55,.18); color:var(--gold-hi); }
+  .top { display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:8px; }
+  .big { font-size:36px; font-weight:900; color:var(--gold-hi); }
+  .top small { text-align:right; font-size:12px; color:var(--muted); } .top small b { display:block; color:var(--text); font-size:14px; }
+  svg { display:block; width:100%; }
+  .ax { font:11px -apple-system,"Segoe UI",Roboto,sans-serif; fill:var(--muted); }
+  .serif { font-family:Georgia,serif; }
+  .kpis { display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:10px 0; margin:10px 0 12px; }
+  .kpis b { display:block; color:var(--green); font-size:16px; } .kpis span { font-size:11.5px; color:var(--muted); }
+  .kpis .neg { color:var(--red); }
+  .lab { font-weight:800; font-size:14px; margin:4px 2px 8px; }
+  .list { border:1px solid var(--border); border-radius:14px; background:rgba(13,27,19,.6); margin-bottom:12px; }
+  .r { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--border); font-size:14px; font-weight:800; }
+  .r:last-child { border:0; }
+  .r small { color:var(--muted); font-weight:500; font-size:12px; }
+  .r .p { margin-left:auto; color:var(--muted); font-size:12px; font-weight:500; }
+  .r .a { width:62px; text-align:right; } .pos { color:var(--green); } .neg { color:var(--red); }
+  .r .ch { color:var(--gold-hi); }
+  .barrow { padding:9px 12px; border-bottom:1px solid var(--border); font-size:13.5px; font-weight:800; }
+  .barrow:last-child { border:0; }
+  .barrow .h { display:flex; justify-content:space-between; margin-bottom:5px; }
+  .track { height:6px; border-radius:3px; background:#24352c; position:relative; }
+  .track i { position:absolute; top:0; bottom:0; border-radius:3px; }
+  .mark { outline:2px dashed var(--red); outline-offset:2px; }
+  .empty { border:1px dashed rgba(168,185,173,.35); border-radius:14px; padding:16px; text-align:center; color:var(--muted); font-size:13px; margin-bottom:10px; }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .tile { border:1px solid var(--border); border-radius:14px; background:rgba(26,45,36,.8); padding:12px; }
+  .tile span { font-size:11.5px; color:var(--muted); } .tile b { display:block; font-size:20px; margin-top:2px; }
+  .spec { max-width:900px; margin:28px auto 0; background:#0D1B13; border:1px solid rgba(107,163,110,.2); border-radius:16px; padding:14px 20px; color:var(--text2); font-size:14px; }
+  .spec li { margin:5px 0 0 18px; }
+</style>
+</head>
+<body>
+<h1>Statistik: vier Varianten</h1>
+<div class="phones">
+
+  <!-- A -->
+  <div class="col">
+    <h2>A · Heute</h2>
+    <p>Kurve mit nur einem Tag, Bester = Schlechtester Tag (grün), Serifenschrift im Diagramm, Erklärsatz.</p>
+    <div class="phone"><div class="scr">
+      <h3>Statistik</h3>
+      <div class="chips"><span class="chip">Mein Spiel ⌄</span><span class="chip">30 Tage ⌄</span></div>
+      <div class="top"><span class="big">+2,20 €</span><small>12 Spiele<b>41,7 % gewonnen</b></small></div>
+      <svg viewBox="0 0 300 90" class="mark"><line x1="40" y1="70" x2="290" y2="70" stroke="#3a4a40" stroke-dasharray="3 3"/><polyline points="40,70 290,10" fill="none" stroke="#D4AF37" stroke-width="2"/><circle cx="290" cy="10" r="4" fill="#F2C94C"/><text x="2" y="14" class="ax serif">+2,20 €</text><text x="14" y="73" class="ax serif">0 €</text><text x="250" y="86" class="ax serif">10. Dez.</text></svg>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px">Letzter Spieltag +2,20 €<span class="mark">Ohne Stock und Zahlungen</span></div>
+      <div class="kpis"><div><b>+0,18 €</b><span>Ø je Spiel</span></div><div class="mark"><b>+2,20 €</b><span>Bester Tag</span></div><div class="mark"><b>+2,20 €</b><span>Schlechtester Tag</span></div></div>
+      <div class="lab">Spielarten</div>
+      <div class="list">
+        <div class="r">Rufspiel <small>7</small><span class="p">14,3 %</span><span class="a neg">−1,80 €</span><span class="ch">›</span></div>
+        <div class="r">Farbwenz <small>2</small><span class="p">100 %</span><span class="a pos">+5,40 €</span><span class="ch">›</span></div>
+        <div class="r">Ramsch <small>2</small><span class="p">100 %</span><span class="a pos">+0,80 €</span><span class="ch">›</span></div>
+        <div class="r">Solo <small>1</small><span class="p">0 %</span><span class="a neg">−2,20 €</span><span class="ch">›</span></div>
+      </div>
+      <div class="list"><div class="r">Nach Spielposition<span class="p"></span><span class="ch">›</span></div></div>
+    </div></div>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <h2>B · Aufgeräumt</h2>
+    <p>Gleicher Aufbau. Kurve erst ab zwei Spieltagen, sonst nur der Stand. Bester/Schlechtester Tag erst ab zwei Tagen. Schrift im Diagramm wie überall.</p>
+    <div class="phone"><div class="scr">
+      <h3>Statistik</h3>
+      <div class="chips"><span class="chip">Mein Spiel ⌄</span><span class="chip">30 Tage ⌄</span></div>
+      <div class="top"><span class="big">+2,20 €</span><small>12 Spiele<b>41,7 % gewonnen</b></small></div>
+      <div class="empty">Kurve ab dem 2. Spieltag</div>
+      <div class="kpis" style="grid-template-columns:1fr 1fr"><div><b>+0,18 €</b><span>Ø je Spiel</span></div><div><b>+2,20 €</b><span>Letzter Spieltag</span></div></div>
+      <div class="lab">Spielarten</div>
+      <div class="list">
+        <div class="r">Rufspiel <small>7</small><span class="p">14,3 %</span><span class="a neg">−1,80 €</span><span class="ch">›</span></div>
+        <div class="r">Farbwenz <small>2</small><span class="p">100 %</span><span class="a pos">+5,40 €</span><span class="ch">›</span></div>
+        <div class="r">Ramsch <small>2</small><span class="p">100 %</span><span class="a pos">+0,80 €</span><span class="ch">›</span></div>
+        <div class="r">Solo <small>1</small><span class="p">0 %</span><span class="a neg">−2,20 €</span><span class="ch">›</span></div>
+      </div>
+      <div class="list"><div class="r">Nach Spielposition<span class="p"></span><span class="ch">›</span></div></div>
+    </div></div>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <h2>C · Balken statt Zahlenkolonnen</h2>
+    <p>Spielarten als Balken: links Verlust, rechts Gewinn. Man sieht sofort, was sich lohnt. Kurve mit echten Spieltagen.</p>
+    <div class="phone"><div class="scr">
+      <h3>Statistik</h3>
+      <div class="chips"><span class="chip">Mein Spiel ⌄</span><span class="chip">30 Tage ⌄</span></div>
+      <div class="top"><span class="big">+2,20 €</span><small>12 Spiele<b>41,7 % gewonnen</b></small></div>
+      <svg viewBox="0 0 300 80"><line x1="0" y1="62" x2="300" y2="62" stroke="#3a4a40" stroke-dasharray="3 3"/><polyline points="10,62 80,50 150,66 220,30 290,14" fill="none" stroke="#D4AF37" stroke-width="2"/><circle cx="290" cy="14" r="4" fill="#F2C94C"/><text x="0" y="78" class="ax">3. Nov.</text><text x="250" y="78" class="ax">10. Dez.</text></svg>
+      <div class="kpis"><div><b>+0,18 €</b><span>Ø je Spiel</span></div><div><b>+2,20 €</b><span>Bester Tag</span></div><div><b class="neg">−0,90 €</b><span>Schlechtester</span></div></div>
+      <div class="list">
+        <div class="barrow"><div class="h">Farbwenz · 2<span class="pos">+5,40 €</span></div><div class="track"><i style="left:50%;width:48%;background:var(--green)"></i></div></div>
+        <div class="barrow"><div class="h">Ramsch · 2<span class="pos">+0,80 €</span></div><div class="track"><i style="left:50%;width:8%;background:var(--green)"></i></div></div>
+        <div class="barrow"><div class="h">Rufspiel · 7<span class="neg">−1,80 €</span></div><div class="track"><i style="right:50%;width:16%;background:var(--red)"></i></div></div>
+        <div class="barrow"><div class="h">Solo · 1<span class="neg">−2,20 €</span></div><div class="track"><i style="right:50%;width:20%;background:var(--red)"></i></div></div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- D -->
+  <div class="col">
+    <h2>D · Kacheln</h2>
+    <p>Vier Kacheln mit den wichtigsten Zahlen, darunter die Spielarten. Keine Kurve, dafür auf einen Blick.</p>
+    <div class="phone"><div class="scr">
+      <h3>Statistik</h3>
+      <div class="chips"><span class="chip">Mein Spiel ⌄</span><span class="chip">30 Tage ⌄</span></div>
+      <div class="tiles">
+        <div class="tile"><span>Bilanz</span><b style="color:var(--gold-hi)">+2,20 €</b></div>
+        <div class="tile"><span>Gewonnen</span><b>41,7 %</b></div>
+        <div class="tile"><span>Spiele</span><b>12</b></div>
+        <div class="tile"><span>Ø je Spiel</span><b class="pos">+0,18 €</b></div>
+      </div>
+      <div class="lab">Spielarten</div>
+      <div class="list">
+        <div class="r">Rufspiel <small>7</small><span class="p">14,3 %</span><span class="a neg">−1,80 €</span><span class="ch">›</span></div>
+        <div class="r">Farbwenz <small>2</small><span class="p">100 %</span><span class="a pos">+5,40 €</span><span class="ch">›</span></div>
+        <div class="r">Ramsch <small>2</small><span class="p">100 %</span><span class="a pos">+0,80 €</span><span class="ch">›</span></div>
+        <div class="r">Solo <small>1</small><span class="p">0 %</span><span class="a neg">−2,20 €</span><span class="ch">›</span></div>
+      </div>
+      <div class="list"><div class="r">Nach Spielposition<span class="p"></span><span class="ch">›</span></div></div>
+    </div></div>
+  </div>
+
+</div>
+<div class="spec">
+  <b style="color:#F5F5F5">In B bis D gleich</b>
+  <ul>
+    <li>„Ohne Stock und Zahlungen“ fällt weg (steht bei Bedarf im ⓘ).</li>
+    <li>Diagramm in derselben Schrift wie die App, Minus-Werte rot.</li>
+    <li>Filter „Mein Spiel“ und „30 Tage“ bleiben.</li>
+  </ul>
+</div>
+</body>
+</html>
