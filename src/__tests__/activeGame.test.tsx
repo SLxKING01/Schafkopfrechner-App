@@ -205,10 +205,10 @@ it('keeps dragging separate from entry, knocking and player actions, preserving 
           typeof node.props.onDragBegin === 'function',
       )!;
   mockDrag.mockClear();
+  // Finishing the day lives in the table menu, not under the list.
   expect(
-    list().props.ListFooterComponent.props.children.at(-1).props
-      .accessibilityLabel,
-  ).toBe('Spieltag abschliessen');
+    list().props.ListFooterComponent.props.children.at(-1).props.issuesOnly,
+  ).toBe(true);
   const handle = ui.view.root
     .findAllByProps({ accessibilityLabel: 'Flo verschieben' })
     .find(
@@ -271,11 +271,8 @@ it('disables a still-open entry when write access is revoked and keeps the draft
     'a',
   );
   expect(useGameStore.getState().rounds).toHaveLength(0);
-  expect(
-    ui.view.root.findAllByProps({
-      accessibilityLabel: 'Spieltag abschliessen',
-    }),
-  ).toHaveLength(0);
+  await act(async () => ui.button('Tischmenü öffnen').props.onPress());
+  expect(ui.button('Spieltag abschließen').props.disabled).toBe(true);
   expect(ui.button('Sitzreihenfolge ändern').props.disabled).toBe(true);
   await act(async () => ui.view.unmount());
   useAuthStore.setState({ user: null });
@@ -527,6 +524,29 @@ it('hides routine local and cloud save information but keeps cloud errors visibl
   useGameStore.setState({ syncError: null });
 });
 
+it('shows a cloud problem as a gold dot at the title', async () => {
+  jest.spyOn(reliableStorage, 'confirmWrite').mockResolvedValue(true);
+  const previousUser = useAuthStore.getState().user;
+  useAuthStore.setState({ user: { id: 'status-user' } as never });
+  useGameStore.setState({ syncError: null });
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(<SyncStatus dot />);
+  });
+  expect(view.toJSON()).toBeNull();
+  await act(async () => useGameStore.setState({ syncError: 'Offline' }));
+  const dot = view.root.findByProps({
+    accessibilityLabel: 'Cloud-Abgleich fehlgeschlagen',
+  });
+  expect(JSON.stringify(view.toJSON())).not.toContain('Offline');
+  await act(async () => dot.props.onPress());
+  expect(getCurrentAppAlert()?.title).toBe('Cloud-Abgleich fehlgeschlagen');
+  resolveAppAlert(getCurrentAppAlert()!.id);
+  await act(async () => view.unmount());
+  useAuthStore.setState({ user: previousUser });
+  useGameStore.setState({ syncError: null });
+});
+
 it('lets all four deposit Stock and pays it to the two selected Sauspiel winners', async () => {
   const settings = structuredClone(
     useGameStore.getState().currentTable!.settings,
@@ -628,7 +648,8 @@ it.each([
             typeof node.props.onPress === 'function',
         )!
         .props.onPress();
-    await act(async () => press('Spieltag abschliessen'));
+    await act(async () => press('Tischmenü öffnen'));
+    await act(async () => press('Spieltag abschließen'));
     expect(useGameStore.getState().activeGame).toBe(true);
     // The choice is rendered in-app, so it also works on the web where
     // Alert.alert does nothing.
@@ -722,7 +743,16 @@ it('shows the exact balance gap instead of a payment plan', async () => {
   });
   await act(async () =>
     view.root
-      .findAllByProps({ accessibilityLabel: 'Spieltag abschliessen' })
+      .findAllByProps({ accessibilityLabel: 'Tischmenü öffnen' })
+      .find(
+        (node: { props: { onPress?: unknown } }) =>
+          typeof node.props.onPress === 'function',
+      )!
+      .props.onPress(),
+  );
+  await act(async () =>
+    view.root
+      .findAllByProps({ accessibilityLabel: 'Spieltag abschließen' })
       .find(
         (node: { props: { onPress?: unknown } }) =>
           typeof node.props.onPress === 'function',
@@ -880,10 +910,7 @@ it('allows one Leger per player and combines four players into a 16x factor', as
       .some((node: { props: { children: unknown } }) =>
         [node.props.children]
           .flat()
-          .some(
-            (child) =>
-              typeof child === 'string' && child.includes('Gesamtfaktor'),
-          ),
+          .some((child) => typeof child === 'string' && child === ' Leger'),
       ),
   ).toBe(true);
   await act(async () => button('Berkay gewonnen').props.onPress());
@@ -1231,8 +1258,17 @@ it('opens the exact newly closed table rather than a previously viewed archive',
       />,
     );
   });
+  await act(async () =>
+    view.root
+      .findAllByProps({ accessibilityLabel: 'Tischmenü öffnen' })
+      .find(
+        (node: { props: { onPress?: unknown } }) =>
+          typeof node.props.onPress === 'function',
+      )!
+      .props.onPress(),
+  );
   const button = view.root
-    .findAllByProps({ accessibilityLabel: 'Spieltag abschliessen' })
+    .findAllByProps({ accessibilityLabel: 'Spieltag abschließen' })
     .find(
       (node: { props: { onPress?: unknown } }) =>
         typeof node.props.onPress === 'function',

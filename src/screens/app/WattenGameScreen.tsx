@@ -123,6 +123,8 @@ export function WattenGameScreen({ navigation }: Props) {
   const markTipSeen = useWattenTipsStore(
     (state) => state.markDoubleTapExplained,
   );
+  const bigScore = useWattenTipsStore((state) => state.bigScore);
+  const setBigScore = useWattenTipsStore((state) => state.setBigScore);
 
   const settings = table?.settings.watten;
   const watten = table?.watten ?? NO_PARTIEN;
@@ -272,6 +274,23 @@ export function WattenGameScreen({ navigation }: Props) {
                       setMirrored(option.value);
                       setSelected(null);
                       setNeedTeam(false);
+                      setMenuOpen(false);
+                    }}
+                  />
+                ))
+              : null}
+            {current ? <View style={styles.menuSeparator} /> : null}
+            {current
+              ? [
+                  { value: false, label: 'Bierdeckel' },
+                  { value: true, label: 'Großer Spielstand' },
+                ].map((option) => (
+                  <MenuRow
+                    key={option.label}
+                    label={option.label}
+                    checked={bigScore === option.value}
+                    onPress={() => {
+                      setBigScore(option.value);
                       setMenuOpen(false);
                     }}
                   />
@@ -548,11 +567,11 @@ export function WattenGameScreen({ navigation }: Props) {
   const hasEntries = (team: WattenTeam) =>
     hands.some((hand) => hand.team === team) ||
     marks.some((entry) => entry.team === team);
-  const latestId = hands.at(-1)?.id;
+  const lastHand = hands.at(-1);
   const outcome = partieOutcome(current, settings);
-  // A raised amount is named where the pair looks: "Partie 4 · bis 15 · 1,00 €".
+  // A raised amount is named where the pair looks: "bis 15 · 1,00 €".
   const raised = current.stake !== undefined;
-  const info = `Partie ${current.number} · bis ${settings.targetPoints}${raised ? ` · ${formatWattenAmount(partieStake(current, settings))}` : ''}`;
+  const info = `bis ${settings.targetPoints}${raised ? ` · ${formatWattenAmount(partieStake(current, settings))}` : ''}`;
   const endInfo: PartieEndInfo | null = outcome
     ? {
         number: current.number,
@@ -570,8 +589,8 @@ export function WattenGameScreen({ navigation }: Props) {
       team={team}
       label={labels[team]}
       hands={hands.filter((hand) => hand.team === team)}
-      latestId={latestId}
       rotated={rotated}
+      blank={bigScore}
       selected={!mirrored && selected === team}
       stroke={strokes[team]}
       glow={!isManualMark(settings)}
@@ -586,6 +605,28 @@ export function WattenGameScreen({ navigation }: Props) {
       }
     />
   );
+
+  const bigBoard = bigScore ? (
+    <View testID="watten-big-score" pointerEvents="none" style={styles.big}>
+      <View style={styles.bigLabels}>
+        <AppText numberOfLines={1} style={styles.bigLabel}>
+          {labels[0]}
+        </AppText>
+        <AppText numberOfLines={1} style={styles.bigLabel}>
+          {labels[1]}
+        </AppText>
+      </View>
+      <AppText style={styles.bigScore}>
+        {score[0]} : {score[1]}
+      </AppText>
+      {lastHand ? (
+        <AppText style={styles.bigLast}>
+          Letztes Spiel: +{lastHand.points} {labels[lastHand.team]}
+        </AppText>
+      ) : null}
+      <AppText style={styles.bigGoal}>{info}</AppText>
+    </View>
+  ) : null;
 
   return (
     <View
@@ -612,10 +653,14 @@ export function WattenGameScreen({ navigation }: Props) {
             onMark={() => void mark(0)}
           />
           <View style={styles.board}>
-            <View style={styles.middleLine} />
+            {bigScore ? null : <View style={styles.middleLine} />}
             {column(0, true)}
             {column(1, false)}
-            <View style={styles.menuSlot} pointerEvents="box-none">
+            {bigBoard}
+            <View
+              style={[styles.menuSlot, bigScore && styles.menuSlotLow]}
+              pointerEvents="box-none"
+            >
               {menuButton}
             </View>
           </View>
@@ -636,7 +681,6 @@ export function WattenGameScreen({ navigation }: Props) {
       ) : (
         <>
           <View style={styles.top}>
-            <AppText style={styles.topText}>Partie {current.number}</AppText>
             <View style={styles.spacer} />
             <AppText style={styles.topText}>
               bis {settings.targetPoints} · gespannt ab {settings.tensionAt}
@@ -669,9 +713,10 @@ export function WattenGameScreen({ navigation }: Props) {
             ))}
           </View>
           <View style={styles.board}>
-            <View style={styles.middleLine} />
+            {bigScore ? null : <View style={styles.middleLine} />}
             {column(0, false)}
             {column(1, false)}
+            {bigBoard}
           </View>
           <View style={styles.controls}>
             <AppText
@@ -814,6 +859,45 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // Under the big score, so it does not cover the numbers.
+  menuSlotLow: { justifyContent: 'flex-end', paddingBottom: authSpacing.lg },
+  big: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: authSpacing.sm,
+  },
+  bigLabels: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    gap: authSpacing.xl,
+    paddingHorizontal: authSpacing.lg,
+  },
+  bigLabel: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: authTypography.caption,
+    fontWeight: '700',
+    color: authColors.textMutedGreen,
+  },
+  bigScore: {
+    fontSize: authTypography.scoreboard,
+    lineHeight: 76,
+    fontWeight: '900',
+    letterSpacing: 4,
+    color: authColors.goldHighlight,
+    fontVariant: ['tabular-nums'],
+  },
+  bigGoal: { fontSize: authTypography.tiny, color: authColors.textMutedGreen },
+  bigLast: {
+    fontSize: authTypography.tiny,
+    color: authColors.textMutedGreen,
+    borderWidth: 1,
+    borderColor: authColors.borderSoft,
+    borderRadius: authRadius.pill,
+    paddingHorizontal: authSpacing.md,
+    paddingVertical: authSpacing.xs,
   },
   // Just below the menu button in the middle, readable from the bottom end.
   notices: {
