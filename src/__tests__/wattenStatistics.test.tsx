@@ -267,8 +267,10 @@ it('keeps the Schafkopf statistics free of Watten and shows Watten in its own me
   ).toHaveLength(0);
   // Only the Schafkopf game: one Rufspiel, +0,20 €.
   expect(
-    button('Spielbilanz im Verlauf').props.accessibilityValue.text,
-  ).toContain('+0,20 €');
+    view.root.findAllByProps({
+      accessibilityLabel: 'Letzter Spieltag: +0,20 €',
+    }).length,
+  ).toBeGreaterThan(0);
   expect(text()).not.toContain('Mit Partner');
   expect(
     view.root.findAllByProps({
@@ -293,8 +295,10 @@ it('keeps the Schafkopf statistics free of Watten and shows Watten in its own me
   expect(text()).toContain('Bernd');
   expect(text()).toContain('Retourschneider');
   expect(
-    button('Spielbilanz im Verlauf').props.accessibilityValue.text,
-  ).toContain('+1,50 €');
+    view.root.findAllByProps({
+      accessibilityLabel: 'Letzter Spieltag: +1,50 €',
+    }).length,
+  ).toBeGreaterThan(0);
 
   // The Watten table shows its pairs instead of the Schafkopf sections.
   await act(async () => button('Auswertung auswählen').props.onPress());

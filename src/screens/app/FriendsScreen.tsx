@@ -588,7 +588,8 @@ export function FriendsContent({
               style={({ pressed }) => [s.flex, pressed && { opacity: 0.7 }]}
             >
               <AppText
-                numberOfLines={1}
+                // The web cannot shrink text to fit; let it wrap instead.
+                numberOfLines={Platform.OS === 'web' ? undefined : 1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.7}
                 style={s.code}
@@ -1081,10 +1082,9 @@ const s = StyleSheet.create({
     gap: sp.md,
   },
   code: {
-    fontSize: authTypography.subtitle,
+    fontSize: authTypography.body,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
-    letterSpacing: 1,
     color: c.gold,
   },
   hint: {

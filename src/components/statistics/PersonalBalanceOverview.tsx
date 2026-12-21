@@ -79,6 +79,8 @@ export function PersonalBalanceOverview({
       : dateLabel.format(point.day)
     : '';
   const changes = days.map(({ change }) => change);
+  // One day makes no curve, and would be the best and worst day at once.
+  const comparable = days.length > 1;
 
   function selectNearest(offset: number) {
     let nearest = 0;
@@ -115,7 +117,7 @@ export function PersonalBalanceOverview({
           </AppText>
         </View>
       </View>
-      {point ? (
+      {comparable && point ? (
         <View style={s.chart}>
           <Pressable
             accessibilityRole="adjustable"
@@ -244,18 +246,29 @@ export function PersonalBalanceOverview({
           value={average(summary.balance, summary.count)}
           tone={summary.balance}
         />
-        <Figure
-          label="Bester Tag"
-          value={changes.length ? money(Math.max(...changes)) : '–'}
-          tone={changes.length ? Math.max(...changes) : 0}
-          align="center"
-        />
-        <Figure
-          label="Schlechtester Tag"
-          value={changes.length ? money(Math.min(...changes)) : '–'}
-          tone={changes.length ? Math.min(...changes) : 0}
-          align="flex-end"
-        />
+        {comparable ? (
+          <>
+            <Figure
+              label="Bester Tag"
+              value={money(Math.max(...changes))}
+              tone={Math.max(...changes)}
+              align="center"
+            />
+            <Figure
+              label="Schlechtester Tag"
+              value={money(Math.min(...changes))}
+              tone={Math.min(...changes)}
+              align="flex-end"
+            />
+          </>
+        ) : last ? (
+          <Figure
+            label="Letzter Spieltag"
+            value={money(last.change)}
+            tone={last.change}
+            align="flex-end"
+          />
+        ) : null}
       </View>
     </View>
   );

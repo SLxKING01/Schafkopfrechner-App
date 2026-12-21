@@ -141,12 +141,16 @@ it('offers only personal and table scopes, then shows player statistics inside t
   expect(button('Auswertung auswählen').props.accessibilityValue.text).toBe(
     'Mein Spiel',
   );
+  // A single day shows no curve and no best or worst day.
+  expect(button('Spielbilanz im Verlauf')).toBeUndefined();
   expect(
-    button('Spielbilanz im Verlauf').props.accessibilityValue.text,
-  ).toContain('−0,20 €');
+    view.root.findAllByProps({
+      accessibilityLabel: 'Letzter Spieltag: −0,20 €',
+    }).length,
+  ).toBeGreaterThan(0);
   // Game types are a plain list; each opens its own detail page.
   expect(JSON.stringify(view.toJSON())).not.toContain('Weitere Kennzahlen');
-  expect(JSON.stringify(view.toJSON())).toContain('Schlechtester Tag');
+  expect(JSON.stringify(view.toJSON())).not.toContain('Schlechtester Tag');
   const rufspiel = view.root
     .findAllByProps({ accessibilityHint: 'Öffnet die Details dieser Spielart' })
     .find(

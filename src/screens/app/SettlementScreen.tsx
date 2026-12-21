@@ -388,7 +388,7 @@ export function SettlementScreen({ navigation, route }: SettlementScreenProps) {
       >
         <PageHeader
           onBack={goBack}
-          kicker={table.isActive ? 'Zwischenabrechnung' : 'Abrechnung'}
+          kicker={table.isActive ? 'Zwischenabrechnung' : undefined}
           title={autoDate ?? table.name}
           subtitle={`${
             !autoDate && archived?.completedAt
