@@ -144,6 +144,7 @@ it('lists payments as equals while not everyone has an account', async () => {
   // The automatic name shows only its date, once.
   expect(ui.text()).toContain('08.12.2026');
   expect(ui.text()).not.toContain('Tisch vom');
+  expect(ui.text()).not.toContain('"Abrechnung"');
   expect(ui.text()).not.toContain('zum Ausgleichen');
   expect(ui.text()).not.toContain('Du zahlst');
   expect(ui.text()).not.toContain('"Offen"');

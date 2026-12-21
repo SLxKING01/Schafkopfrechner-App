@@ -44,7 +44,7 @@ import {
   signOutAccount,
 } from '../../services/auth/signOutAccount';
 import { useAuthStore } from '../../store/authStore';
-import { useFriendsStore } from '../../store/friendsStore';
+import { refreshFriends, useFriendsStore } from '../../store/friendsStore';
 import { useGameModeStore } from '../../store/gameModeStore';
 import { refreshOwnProfile } from '../../store/profileStore';
 import { authColors } from '../../theme/colors';
@@ -85,6 +85,8 @@ export function ProfileScreen() {
     useCallback(() => {
       if (!userId) return;
       void refreshOwnProfile(userId);
+      // For the number of open requests.
+      void refreshFriends(userId);
       let active = true;
       void supabase.rpc('sk_get_paypal_me').then(({ data, error }) => {
         if (active && !error) setPaypalSet(!!data);
