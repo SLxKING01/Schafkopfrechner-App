@@ -25,3 +25,8 @@ Registrieren, Spiel eintragen (Widget), Tischeinladungen, Spieltag-Details, Rech
 
 Bekannte Abgelehnte (nicht wieder vorschlagen): Startseite bei laufendem Tisch anders, Einladungs-Hinweis auf
 Startseite, Regeln & Tarife einklappen, Verlauf in Runden, Turnier-Karte bleibt „bald verfügbar“.
+
+Abschluss-Punkte (21.12., Bilder in `design/abschluss-punkte-mockup.html`):
+- Tisch-Zählung geprüft: Schafkopf stimmt (Dashboard 3 laufend + 20.11. unter Abrechnungen = Tischliste). Watten-Dashboard zeigt den gemeinsamen Watten-Tisch vom 10.12. nicht, die Tischliste schon: Fehler, beheben.
+- Neuer Tisch: **A · beides lassen** – Dashboard goldener Knopf „Neuer Tisch“, Tische schwebendes Plus.
+- Limit laufender Tische: **C · je Spiel 5** – Schafkopf und Watten zählen getrennt (heute zusammen in `src/utils/runningTables.ts`). Tische mit nur offenen Zahlungen zählen wie im Bild weiter mit; die Sperrseite (Neuer Tisch C) zeigt nur die Tische des gewählten Spiels.
