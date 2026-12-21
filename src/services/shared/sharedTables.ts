@@ -207,6 +207,8 @@ function setBinding(remote: Remote, actor: string) {
 }
 function apply(remote: Remote, actor: string, joining = false) {
   const state = useGameStore.getState();
+  // A late answer must not bring back a table deleted in the meantime.
+  if (state.deletedTableIds.includes(remote.id)) return;
   const snapshot = {
     ...remote.payload,
     currentTable: {
@@ -386,6 +388,25 @@ export async function exitSharedTable(tableId: string, userId: string) {
   if (error) throw new Error(error.message);
   await refreshSharedTables();
 }
+
+/** Deletes a shared table for everyone at it; only its creator may. */
+export async function deleteSharedTable(tableId: string) {
+  const { error } = await supabase.rpc('sk_delete_table', {
+    p_table_id: tableId,
+  });
+  if (error && (!error.code || error.code === '20')) {
+    useSharedConnection.setState({ offline: true });
+    throw new Error(SHARED_TABLE_OFFLINE);
+  }
+  if (error)
+    throw new Error(
+      error.code === '42501'
+        ? TABLE_DELETE_ONLY_CREATOR
+        : 'Der Tisch konnte nicht gelöscht werden.',
+    );
+}
+export const TABLE_DELETE_ONLY_CREATOR =
+  'Nur wer den Tisch erstellt hat, kann ihn löschen.';
 
 export async function saveSharedTableCorrection(
   day: ArchivedGameDay,

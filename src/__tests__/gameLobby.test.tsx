@@ -179,7 +179,7 @@ it('shows an empty state instead of nonfunctional example tables', async () => {
   await act(async () => view.unmount());
 });
 
-it('keeps a completed table removed after reopening the overview', async () => {
+it('deletes a completed own table for good', async () => {
   useGameStore.getState().createTable('Entfernter Tisch', [
     { id: 'a', name: 'Anna', isLocal: true },
     { id: 'b', name: 'Max', isLocal: true },
@@ -210,7 +210,8 @@ it('keeps a completed table removed after reopening the overview', async () => {
     view = renderer.create(<GameLobbyScreen />);
   });
   expect(view.root.findByType(FlatList).props.data).toHaveLength(0);
-  expect(useGameStore.getState().archivedGameDays).toHaveLength(1);
+  expect(useGameStore.getState().archivedGameDays).toHaveLength(0);
+  expect(useGameStore.getState().deletedTableIds).toEqual([table.id]);
   await act(async () => view.unmount());
 });
 
@@ -298,7 +299,7 @@ it.each([false, true])(
 );
 
 it.each(['web', 'ios'] as const)(
-  'keeps a new empty table visible after leaving on %s',
+  'asks before deleting a running table on %s',
   async (platform) => {
     jest.replaceProperty(Platform, 'OS', platform);
     useGameStore.getState().createTable('Neuer Tisch', [
@@ -311,34 +312,29 @@ it.each(['web', 'ios'] as const)(
     });
     const table = view.root.findByType(FlatList).props.data[0];
     expect(table.name).toBe('Neuer Tisch');
-    expect(useGameStore.getState().rounds).toHaveLength(0);
     const card = view.root.findAll(
       (node: { props: { table?: { id: string }; onLeave?: unknown } }) =>
         node.props.table?.id === table.id &&
         typeof node.props.onLeave === 'function',
     )[0];
     await act(async () => card.props.onLeave(table));
-    // A running table cannot be left: the user gets an explanation instead
-    // of a confirmation that would do nothing.
-    expect(
-      view.root.findAll(
-        (node: { props: { visible?: boolean; onConfirm?: unknown } }) =>
-          node.props.visible === true &&
-          typeof node.props.onConfirm === 'function',
-      ),
-    ).toHaveLength(0);
-    expect(
-      view.root
-        .findByType(FlatList)
-        .props.data.map((item: { id: string }) => item.id),
-    ).toContain(table.id);
-    expect(useGameStore.getState().activeGame).toBe(true);
-    await act(async () =>
-      view.root
-        .findByProps({ accessibilityLabel: 'Neuer Tisch öffnen' })
-        .props.onPress(),
+    const dialogs = view.root.findAll(
+      (node: {
+        props: { visible?: boolean; onConfirm?: unknown; deleting?: boolean };
+      }) =>
+        node.props.visible === true &&
+        node.props.deleting === true &&
+        typeof node.props.onConfirm === 'function',
     );
-    expect(mockNavigate).toHaveBeenCalledWith('ActiveGame');
+    expect(dialogs).toHaveLength(1);
+    // Nothing is gone before the confirmation.
+    expect(useGameStore.getState().activeGame).toBe(true);
+    await act(async () => {
+      await dialogs[0].props.onConfirm();
+    });
+    expect(useGameStore.getState().currentTable).toBeNull();
+    expect(useGameStore.getState().activeGame).toBe(false);
+    expect(view.root.findByType(FlatList).props.data).toHaveLength(0);
     await act(async () => view.unmount());
   },
 );

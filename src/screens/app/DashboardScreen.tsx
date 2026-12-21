@@ -25,6 +25,7 @@ import { useOwnProfile } from '../../hooks/useOwnProfile';
 import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
 import { useTabBarScroll } from '../../navigation/tabBarScroll';
 import type { AuthStackParamList } from '../../navigation/types';
+import { useSharedTableStatus } from '../../services/shared/sharedTables';
 import { useAuthStore } from '../../store/authStore';
 import { useGameModeStore } from '../../store/gameModeStore';
 import { useGameStore } from '../../store/gameStore';
@@ -38,7 +39,11 @@ import {
 import { createListStagger } from '../../theme/motion';
 import { dashboardPersonal } from '../../utils/dashboardPersonal';
 import { formatOverviewMoney } from '../../utils/gameOverview';
-import { MAX_RUNNING_TABLES } from '../../utils/runningTables';
+import {
+  limitedTableIds,
+  MAX_RUNNING_TABLES,
+  tableGame,
+} from '../../utils/runningTables';
 import { isWattenTable } from '../../utils/tableMode';
 
 const RECENT_TABLES = 3;
@@ -62,8 +67,16 @@ export function DashboardScreen() {
   const watten = game === 'watten';
   const overview = useGameOverview(game);
   const players = useGameStore((s) => s.players);
+  const currentTable = useGameStore((s) => s.currentTable);
+  const activeGame = useGameStore((s) => s.activeGame);
+  const archivedGameDays = useGameStore((s) => s.archivedGameDays);
+  const settlements = useGameStore((s) => s.settlements);
+  const sharedTables = useSharedTableStatus((s) =>
+    s.tablesUserId === user?.id ? s.tables : null,
+  );
   const {
     openTarget,
+    openShared,
     openModes,
     openProfile,
     openStatistics,
@@ -87,7 +100,26 @@ export function DashboardScreen() {
   const parkedTables = overview.runningTables.filter(
     (running) => running.target.kind === 'running',
   );
-  const canStartTable = overview.allRunningTables < MAX_RUNNING_TABLES;
+  // Running shared tables of this game that are not on this device yet.
+  const remoteTables = useMemo(
+    () =>
+      (sharedTables ?? []).filter(
+        (remote) =>
+          remote.active &&
+          tableGame(remote) === game &&
+          !overview.runningTables.some(
+            (running) => running.table.id === remote.id,
+          ),
+      ),
+    [game, overview.runningTables, sharedTables],
+  );
+  // Each game has its own limit, shared tables included.
+  const canStartTable =
+    limitedTableIds(
+      { currentTable, activeGame, archivedGameDays, settlements },
+      sharedTables ?? [],
+      game,
+    ).size < MAX_RUNNING_TABLES;
   const unpaid = useMemo(() => {
     const map = new Map<
       string,
@@ -242,7 +274,7 @@ export function DashboardScreen() {
           </Animated.View>
         ) : null}
 
-        {activeTable || parkedTables.length ? (
+        {activeTable || parkedTables.length || remoteTables.length ? (
           <Animated.View entering={enter()} style={s.section}>
             <AppText accessibilityRole="header" style={s.sectionLabel}>
               Läuft gerade
@@ -284,6 +316,34 @@ export function DashboardScreen() {
                     <AppText style={s.small}>
                       {playedCount(rounds, isWattenTable(table))} ·{' '}
                       {count(seats, 'Spieler', 'Spieler')}
+                    </AppText>
+                  </View>
+                  <AppIcon
+                    icon={ChevronRight}
+                    size="lg"
+                    color={c.textMutedGreen}
+                  />
+                </Pressable>
+              </Animated.View>
+            ))}
+            {remoteTables.map((remote) => (
+              <Animated.View key={remote.id} entering={enter()}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Weiterspielen an ${remote.name}`}
+                  onPress={() => openShared(remote.id)}
+                  style={({ pressed }) => [
+                    s.row,
+                    pressed && authInteraction.pressed,
+                  ]}
+                >
+                  <AppIcon icon={Spade} size="lg" color={c.gold} />
+                  <View style={s.rowCopy}>
+                    <AppText style={s.rowTitle} numberOfLines={1}>
+                      {remote.name}
+                    </AppText>
+                    <AppText style={s.small}>
+                      {`Gemeinsamer Tisch · ${count(remote.players.length, 'Spieler', 'Spieler')}`}
                     </AppText>
                   </View>
                   <AppIcon

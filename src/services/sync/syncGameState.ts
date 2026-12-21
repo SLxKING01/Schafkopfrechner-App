@@ -24,7 +24,9 @@ import type {
 } from '../../types/game';
 import {
   archiveFinishedGameDay,
+  mergeDeletedTableIds,
   mergeGameDayArchives,
+  withoutDeletedTables,
 } from '../../utils/gameDayArchive';
 import { resetLocalGameData, RESTORE_KEY } from './resetLocalGameData';
 
@@ -42,6 +44,8 @@ export type CloudGameState = {
   savedPlayers: SavedPlayer[];
   matchDays: MatchDay[];
   activeMatchDayId: string | null;
+  /** Tables deleted on any device; left out while there are none. */
+  deletedTableIds?: string[];
 };
 
 export function captureGameState(): CloudGameState {
@@ -61,6 +65,30 @@ export function captureGameState(): CloudGameState {
     savedPlayers: usePlayerStore.getState().players,
     matchDays: days.matchDays,
     activeMatchDayId: days.activeMatchDayId,
+    ...(game.deletedTableIds.length
+      ? { deletedTableIds: game.deletedTableIds }
+      : {}),
+  };
+}
+
+/** Archives of both sides without any table deleted on either side. */
+function mergedArchives(local: CloudGameState, incoming: CloudGameState) {
+  const deletedTableIds = mergeDeletedTableIds(
+    local.deletedTableIds,
+    incoming.deletedTableIds,
+  );
+  return {
+    deletedTableIds,
+    archivedGameDays: withoutDeletedTables(
+      archiveFinishedGameDay(
+        mergeGameDayArchives(
+          local.archivedGameDays ?? [],
+          incoming.archivedGameDays ?? [],
+        ),
+        incoming,
+      ),
+      deletedTableIds,
+    ),
   };
 }
 
@@ -130,21 +158,39 @@ function applySnapshot(snapshot: CloudGameState) {
       matchDays: snapshot.matchDays,
       activeMatchDayId: snapshot.activeMatchDayId,
     });
+    const { archivedGameDays, deletedTableIds } = mergedArchives(
+      {
+        ...snapshot,
+        archivedGameDays: useGameStore.getState().archivedGameDays,
+        deletedTableIds: useGameStore.getState().deletedTableIds,
+      },
+      snapshot,
+    );
+    // A table deleted here stays deleted, even as the backup's open table.
+    const current =
+      snapshot.currentTable &&
+      deletedTableIds.includes(snapshot.currentTable.id)
+        ? {
+            currentTable: null,
+            players: [],
+            rounds: [],
+            balances: [],
+            settlements: [],
+            activeGame: false,
+          }
+        : snapshot;
     useGameStore.setState({
-      archivedGameDays: archiveFinishedGameDay(
-        mergeGameDayArchives(
-          useGameStore.getState().archivedGameDays,
-          snapshot.archivedGameDays ?? [],
-        ),
-        snapshot,
+      archivedGameDays,
+      deletedTableIds,
+      currentTable: current.currentTable,
+      players: current.players,
+      rounds: current.rounds,
+      balances: current.balances,
+      settlements: current.settlements,
+      activeGame: current.activeGame,
+      tableOrderIds: snapshot.tableOrderIds.filter(
+        (id) => !deletedTableIds.includes(id),
       ),
-      currentTable: snapshot.currentTable,
-      players: snapshot.players,
-      rounds: snapshot.rounds,
-      balances: snapshot.balances,
-      settlements: snapshot.settlements,
-      activeGame: snapshot.activeGame,
-      tableOrderIds: snapshot.tableOrderIds,
       games: snapshot.games,
     });
   } finally {
@@ -203,16 +249,7 @@ async function restoreSnapshot(
     ownerId,
     phase: 'pending',
     before,
-    after: {
-      ...snapshot,
-      archivedGameDays: archiveFinishedGameDay(
-        mergeGameDayArchives(
-          before.archivedGameDays ?? [],
-          snapshot.archivedGameDays ?? [],
-        ),
-        snapshot,
-      ),
-    },
+    after: { ...snapshot, ...mergedArchives(before, snapshot) },
     remoteVersion: version,
     remoteBaseline: fingerprint(snapshot),
     updatedAt,

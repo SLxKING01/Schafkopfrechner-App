@@ -497,7 +497,10 @@ export function validCloudSnapshot(value: unknown): boolean {
       validMatchDays(value) &&
       validLegacyGames(value.games) &&
       Array.isArray(value.tableOrderIds) &&
-      value.tableOrderIds.every(text)
+      value.tableOrderIds.every(text) &&
+      (value.deletedTableIds === undefined ||
+        (Array.isArray(value.deletedTableIds) &&
+          value.deletedTableIds.every(text)))
     )
   )
     return false;

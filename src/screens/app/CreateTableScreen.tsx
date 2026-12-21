@@ -56,9 +56,9 @@ import type {
 import type { AnimalAvatarId, FriendProfile } from '../../types/profile';
 import {
   canStartAnotherTable,
+  limitedTableIds,
   MAX_RUNNING_TABLES,
-  RUNNING_TABLE_LIMIT_MESSAGE,
-  runningTableIds,
+  runningTableLimitMessage,
 } from '../../utils/runningTables';
 import { WATTEN_PLAYER_COUNT } from '../../utils/watten';
 
@@ -134,15 +134,6 @@ export function CreateTableScreen({
   const sharedTables = useSharedTableStatus((state) =>
     state.tablesUserId === user?.id ? state.tables : null,
   );
-  const runningCount = useMemo(
-    () =>
-      runningTableIds(
-        { currentTable, activeGame, archivedGameDays },
-        sharedTables ?? [],
-      ).size,
-    [activeGame, archivedGameDays, currentTable, sharedTables],
-  );
-  const limitReached = runningCount >= MAX_RUNNING_TABLES;
   const { profile, displayName } = useOwnProfile();
   const { accounts, error: friendsError } = useFriendProfiles();
   const userId = user?.id;
@@ -172,6 +163,26 @@ export function CreateTableScreen({
     wattenOnly ? 'watten' : 'schafkopf',
   );
   const watten = gameMode === 'watten';
+  const settlements = useGameStore((state) => state.settlements);
+  // Each game has its own limit.
+  const runningCount = useMemo(
+    () =>
+      limitedTableIds(
+        { currentTable, activeGame, archivedGameDays, settlements },
+        sharedTables ?? [],
+        gameMode,
+      ).size,
+    [
+      activeGame,
+      archivedGameDays,
+      currentTable,
+      gameMode,
+      settlements,
+      sharedTables,
+    ],
+  );
+  const limitReached = runningCount >= MAX_RUNNING_TABLES;
+  const limitMessage = runningTableLimitMessage(gameMode);
   const maxPlayers = watten ? WATTEN_PLAYER_COUNT : maxSchafkopfPlayers;
   const [tableName, setTableName] = useState(todayName);
   const [playerName, setPlayerName] = useState('');
@@ -303,8 +314,12 @@ export function CreateTableScreen({
     );
     if (!didCreate) {
       setError(
-        !canStartAnotherTable(useGameStore.getState(), sharedTables ?? [])
-          ? RUNNING_TABLE_LIMIT_MESSAGE
+        !canStartAnotherTable(
+          useGameStore.getState(),
+          sharedTables ?? [],
+          gameMode,
+        )
+          ? limitMessage
           : watten
             ? 'Bitte gib einen Tischnamen ein und setze genau vier Spieler an den Tisch.'
             : 'Bitte gib einen Tischnamen ein und setze mindestens zwei Spieler an den Tisch.',
@@ -585,8 +600,8 @@ export function CreateTableScreen({
           {!limitReached ? (
             <AppText style={styles.hint}>
               {activeGame
-                ? `Der laufende Tisch bleibt unter „Tische“ erhalten. Bis zu ${MAX_RUNNING_TABLES} Tische können gleichzeitig laufen.`
-                : `Bis zu ${MAX_RUNNING_TABLES} Tische können gleichzeitig laufen.`}
+                ? `Der laufende Tisch bleibt unter „Tische“ erhalten. Bis zu ${MAX_RUNNING_TABLES} Tische je Spiel können gleichzeitig laufen.`
+                : `Bis zu ${MAX_RUNNING_TABLES} Tische je Spiel können gleichzeitig laufen.`}
             </AppText>
           ) : null}
         </ScrollView>
@@ -600,7 +615,7 @@ export function CreateTableScreen({
           {/* The reason the start button is locked sits right above it. */}
           {limitReached ? (
             <AppText accessibilityRole="alert" style={styles.blockedReason}>
-              {RUNNING_TABLE_LIMIT_MESSAGE}
+              {limitMessage}
             </AppText>
           ) : null}
           <View style={styles.bottomButtons}>
