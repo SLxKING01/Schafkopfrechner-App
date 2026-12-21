@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { appAlert } from '../../lib/appAlert';
 import {
   captureGameState,
   type CloudGameState,
@@ -22,7 +23,11 @@ import { formatOverviewMoney } from '../../utils/gameOverview';
 import { GoldButton } from '../auth/GoldButton';
 import { AppText } from '../ui/AppText';
 
-export function SyncStatus() {
+/**
+ * Device and cloud save problems. As `dot` it is only a gold dot (next to
+ * the table title); tapping it explains the problem or opens the comparison.
+ */
+export function SyncStatus({ dot = false }: { dot?: boolean } = {}) {
   const conflict = useSyncExternalStore(
     subscribeSyncConflict,
     getSyncConflict,
@@ -116,9 +121,41 @@ export function SyncStatus() {
       </View>
     );
   }
+  const problem = !!(deviceNotSaved || ownConflict || (userId && syncError));
+  const pressDot = () => {
+    if (ownConflict) {
+      setError('');
+      setOpen(true);
+    } else if (userId && syncError)
+      appAlert('Cloud-Abgleich fehlgeschlagen', undefined, [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: 'Erneut versuchen',
+          onPress: () => void useGameStore.getState().syncNow(),
+        },
+      ]);
+    else appAlert('Auf Gerät noch nicht gesichert');
+  };
   return (
     <>
-      {deviceNotSaved || ownConflict || (userId && syncError) ? (
+      {dot && problem ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            ownConflict
+              ? 'Cloud-Konflikt: Sicherungsfassungen vergleichen'
+              : userId && syncError
+                ? 'Cloud-Abgleich fehlgeschlagen'
+                : 'Auf Gerät noch nicht gesichert'
+          }
+          hitSlop={14}
+          onPress={pressDot}
+          style={styles.dotButton}
+        >
+          <View style={styles.dot} />
+        </Pressable>
+      ) : null}
+      {!dot && problem ? (
         <View accessibilityLiveRegion="polite" style={styles.status}>
           {deviceNotSaved ? (
             <AppText style={styles.caption}>
@@ -216,6 +253,13 @@ export function SyncStatus() {
 }
 const styles = StyleSheet.create({
   status: { gap: 2, paddingVertical: 4 },
+  dotButton: { padding: 4 },
+  dot: {
+    backgroundColor: authColors.goldHighlight,
+    borderRadius: 5,
+    height: 10,
+    width: 10,
+  },
   caption: {
     color: authColors.textMutedGreen,
     fontSize: authTypography.control,

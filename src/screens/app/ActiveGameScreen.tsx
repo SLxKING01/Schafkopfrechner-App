@@ -52,7 +52,6 @@ import { AuthBackground } from '../../components/auth/AuthBackground';
 import { GoldButton } from '../../components/auth/GoldButton';
 import { EmptyGameState } from '../../components/game/EmptyGameState';
 import { EuroStyleCoin } from '../../components/game/EuroStyleCoin';
-import { GameActionButton } from '../../components/game/GameActionButton';
 import {
   historyColumnWidths,
   MatchHistoryCard,
@@ -698,7 +697,11 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
 
       <Animated.View style={styles.tableHeader}>
         <View style={styles.tableTitleBlock}>
-          <Text style={styles.title}>{currentTable.name}</Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>{currentTable.name}</Text>
+            {/* Save problems show only as a gold dot next to the title. */}
+            <SyncStatus dot />
+          </View>
           <View style={styles.statusRow}>
             <View style={styles.statusDot} />
             <AppText style={styles.statusText}>
@@ -748,17 +751,6 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
     </>
   );
 
-  const finishDayButton = canManage ? (
-    <GameActionButton
-      accessibilityHint="Schliesst den Spieltag ab und zeigt die Abrechnung"
-      accessibilityLabel="Spieltag abschliessen"
-      hitSlop={touchHitSlop}
-      onPress={() => finishDay()}
-      style={styles.finishButton}
-      title="Spieltag abschließen"
-    />
-  ) : null;
-
   return (
     <AuthBackground>
       <LinearGradient
@@ -799,12 +791,7 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
               message="Wechsle zu Spieler und tippe auf den Ansager, um das erste Spiel zu erfassen."
             />
           }
-          ListFooterComponent={
-            <View>
-              <SharedTablePanel issuesOnly />
-              <SyncStatus />
-            </View>
-          }
+          ListFooterComponent={<SharedTablePanel issuesOnly />}
           ListHeaderComponent={
             <>
               {tableOverviewHeader}
@@ -980,6 +967,10 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                       Tippe auf den Spieler, der angesagt hat.
                     </AppText>
                   </View>
+                ) : canWrite ? (
+                  <AppText style={styles.listStatus}>
+                    Spieler antippen = Spiel eintragen
+                  </AppText>
                 ) : null}
                 {rounds.length > 0 &&
                 outstandingBalances(
@@ -1029,8 +1020,7 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
                   color={screenColors.muted}
                 />
               </Pressable>
-              <SharedTablePanel />
-              {finishDayButton}
+              <SharedTablePanel issuesOnly />
             </View>
           }
         />
@@ -1045,7 +1035,6 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
             { paddingBottom: Math.max(8, insets.bottom > 0 ? 4 : 12) },
           ]}
         >
-          {activeTab !== 'history' ? <SyncStatus /> : null}
           {activeTab !== 'history' ? (
             <View
               style={styles.multiplierKpi}
@@ -1053,7 +1042,7 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
               accessibilityLiveRegion="polite"
             >
               <AppText style={styles.multiplierKpiLabel}>
-                Gesamtfaktor · {placedCoinCount} Leger
+                {placedCoinCount} Leger
               </AppText>
               <View style={styles.turboToggle}>
                 <AppText
@@ -1168,6 +1157,7 @@ export function ActiveGameScreen({ navigation, route }: ActiveGameScreenProps) {
           />
           <View style={styles.menuCard}>
             <AppText style={styles.menuTitle}>Tisch verwalten</AppText>
+            {currentTable?.shared ? <SharedTablePanel /> : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Tischstatistik öffnen"
@@ -2563,7 +2553,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontVariant: ['tabular-nums'],
   },
+  titleRow: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   title: {
+    flexShrink: 1,
     color: screenColors.text,
     fontSize: authTypography.metric,
     lineHeight: 32,
@@ -2725,10 +2717,6 @@ const styles = StyleSheet.create({
   },
   amountNeutral: {
     color: screenColors.muted,
-  },
-  finishButton: {
-    marginTop: 20,
-    marginBottom: 8,
   },
   pressed: {
     opacity: 0.78,

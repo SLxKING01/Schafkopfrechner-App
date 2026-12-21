@@ -55,8 +55,6 @@ type ColumnProps = {
   team: WattenTeam;
   label: string;
   hands: WattenHand[];
-  /** Id of the latest counted hand of the whole Partie. */
-  latestId?: string;
   rotated?: boolean;
   selected?: boolean;
   /** The Gespannt-Strich runs through the pair's points. */
@@ -65,6 +63,8 @@ type ColumnProps = {
   glow?: boolean;
   onDoubleTap?: () => void;
   onPress?: () => void;
+  /** Tap area only: the big score is shown elsewhere. */
+  blank?: boolean;
 };
 
 /** The vertical Gespannt-Strich through a pair's points, as on a beer mat. */
@@ -89,24 +89,32 @@ function TensionStroke({ glow }: { glow?: boolean }) {
 }
 
 /**
- * One side of the middle line: the pair's hands, oldest first, spread over
- * the height. When they no longer fit, the oldest drop out at the start.
+ * One side of the middle line, like a beer mat: the pair's score after each
+ * of its games, oldest first from the far end. The current score is gold.
+ * When they no longer fit, the oldest drop out at the start.
  */
 export function WattenColumn({
   team,
   label,
   hands,
-  latestId,
   rotated,
   selected,
   stroke,
   glow,
   onDoubleTap,
   onPress,
+  blank,
 }: ColumnProps) {
   const [height, setHeight] = useState(0);
   const max = Math.max(1, Math.floor(height / ROW_MIN));
-  const shown = height ? hands.slice(-max) : hands;
+  const totals = hands.map((hand, index) => ({
+    id: hand.id,
+    total: hands
+      .slice(0, index + 1)
+      .reduce((total, entry) => total + entry.points, 0),
+  }));
+  const shown = blank ? [] : height ? totals.slice(-max) : totals;
+  const lastId = hands.at(-1)?.id;
   const rowHeight = Math.min(
     ROW_MAX,
     Math.max(ROW_MIN, height / Math.max(1, shown.length)),
@@ -119,7 +127,7 @@ export function WattenColumn({
     <Pressable
       testID={`watten-column-${team}`}
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${hands.map((h) => h.points).join(', ') || 'noch keine Spiele'}`}
+      accessibilityLabel={`${label}: ${totals.map((t) => t.total).join(', ') || 'noch keine Spiele'}`}
       accessibilityHint="Doppelt tippen bucht 2 Punkte"
       onPress={tap}
       onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
@@ -130,19 +138,21 @@ export function WattenColumn({
       ]}
     >
       <View style={styles.points}>
-        {shown.map((hand) => (
+        {shown.map((entry) => (
           <AppText
-            key={hand.id}
+            key={entry.id}
             style={[
               styles.point,
               { lineHeight: rowHeight },
-              hand.id === latestId && styles.pointLatest,
+              entry.id === lastId && styles.pointCurrent,
             ]}
           >
-            {hand.points}
+            {entry.total}
           </AppText>
         ))}
-        {stroke ? <TensionStroke glow={glow && strokeWasOff} /> : null}
+        {stroke && !blank ? (
+          <TensionStroke glow={glow && strokeWasOff} />
+        ) : null}
       </View>
     </Pressable>
   );
@@ -527,23 +537,27 @@ export function WattenDoubleTapTip({
   return (
     <View testID="watten-tip" style={styles.tipBackdrop}>
       <View style={styles.tipCard}>
-        <AppText style={styles.tipTitle}>Doppelt tippen = 2 Punkte</AppText>
-        <AppText style={styles.tipText}>
-          {mirrored
-            ? 'Tippt zweimal schnell auf eure Seite des goldenen Strichs, dann bekommt euer Paar 2 Punkte. Die Tasten an eurem Ende gehen genauso.'
-            : 'Tippt zweimal schnell auf die Spalte eines Paars, dann bekommt dieses Paar 2 Punkte. Die Tasten unten gehen genauso.'}
+        <AppText
+          style={styles.tipTitle}
+          accessibilityHint={
+            mirrored
+              ? 'Zweimal schnell auf eure Seite tippen gibt eurem Paar 2 Punkte.'
+              : 'Zweimal schnell auf die Spalte eines Paars tippen gibt ihm 2 Punkte.'
+          }
+        >
+          2× tippen = 2 Punkte
         </AppText>
         <Pressable
           testID="watten-tip-done"
           accessibilityRole="button"
-          accessibilityLabel="Verstanden"
+          accessibilityLabel="OK"
           onPress={onDone}
           style={({ pressed }) => [
             styles.primaryButton,
             pressed && authInteraction.pressed,
           ]}
         >
-          <AppText style={styles.primaryText}>Verstanden</AppText>
+          <AppText style={styles.primaryText}>OK</AppText>
         </Pressable>
       </View>
     </View>
@@ -807,10 +821,10 @@ const styles = StyleSheet.create({
   point: {
     fontSize: authTypography.tally,
     fontWeight: '500',
-    color: authColors.textMuted,
+    color: authColors.textFaint,
     fontVariant: ['tabular-nums'],
   },
-  pointLatest: { color: authColors.goldHighlight, fontWeight: '700' },
+  pointCurrent: { color: authColors.goldHighlight, fontWeight: '700' },
   points: { alignItems: 'center' },
   stroke: {
     position: 'absolute',
@@ -904,12 +918,14 @@ const styles = StyleSheet.create({
   },
   bar: { flexDirection: 'row', alignItems: 'center', gap: authSpacing.sm },
   barName: {
-    fontSize: authTypography.caption,
-    fontWeight: '600',
-    flexShrink: 0,
+    fontSize: authTypography.body,
+    fontWeight: '700',
+    flexShrink: 1,
   },
   barScore: {
-    fontSize: authTypography.caption,
+    fontSize: authTypography.subtitle,
+    fontWeight: '900',
+    color: authColors.goldHighlight,
     fontVariant: ['tabular-nums'],
   },
   barInfo: {
@@ -957,11 +973,6 @@ const styles = StyleSheet.create({
     fontSize: authTypography.subtitle,
     fontWeight: '600',
     color: authColors.goldHighlight,
-    textAlign: 'center',
-  },
-  tipText: {
-    fontSize: authTypography.body,
-    color: authColors.textSecondary,
     textAlign: 'center',
   },
   overlayLine: {

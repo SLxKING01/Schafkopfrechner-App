@@ -338,6 +338,33 @@ describe('Doppeltipp', () => {
     expect(wattenScore(store().currentTable!.watten!.current!)).toEqual([0, 2]);
     view.unmount();
   });
+
+  it('shows each pair its running score and the big score from the menu', async () => {
+    useWattenTipsStore.setState({ doubleTapExplained: true, bigScore: false });
+    store().addWattenHand(1, 2);
+    store().addWattenHand(1, 3);
+    store().addWattenHand(0, 4);
+    const view = await renderScreen();
+    expect(byId(view.root, 'watten-column-1').props.accessibilityLabel).toBe(
+      'Carlo · Dora: 2, 5',
+    );
+    expect(
+      view.root.findAll((n) => n.props.testID === 'watten-big-score'),
+    ).toHaveLength(0);
+
+    await press(byId(view.root, 'watten-menu'));
+    await press(byLabel(view.root, 'Großer Spielstand'));
+    const big = within(view.root, 'watten-big-score');
+    const text = big
+      .findAll((n) => typeof n.props.children !== 'undefined')
+      .flatMap((n) => [n.props.children].flat())
+      .filter((child) => typeof child === 'string' || typeof child === 'number')
+      .join('');
+    expect(text).toContain('4 : 5');
+    expect(text).toContain('Letztes Spiel: +4 Anna · Bernd');
+    expect(useWattenTipsStore.getState().bigScore).toBe(true);
+    view.unmount();
+  });
 });
 
 describe('Gemeinsamer Watten-Tisch in der Zählansicht', () => {
