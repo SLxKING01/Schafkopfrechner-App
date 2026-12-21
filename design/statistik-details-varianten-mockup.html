@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf: Statistik-Details, Varianten</title>
+<style>
+  :root { --gold:#D4AF37; --gold-hi:#F2C94C; --text:#F5F5F5; --text2:#A1A1A1; --muted:#A8B9AD; --green:#6BA36E; --red:#F87171; --border:rgba(245,245,245,.08); }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#030805; color:var(--text); font:15px/1.35 -apple-system,"Segoe UI",Roboto,sans-serif; padding:28px 16px 48px; }
+  h1 { font-size:20px; text-align:center; margin-bottom:24px; }
+  .phones { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .col h2 { font-size:15px; color:var(--gold); }
+  .col p { color:var(--text2); font-size:13px; max-width:320px; text-align:center; min-height:54px; }
+  .phone { width:340px; height:740px; border-radius:44px; border:8px solid #1b1f1c; background:linear-gradient(180deg,#163328,#0B1D16); overflow:hidden; position:relative; }
+  .scr { padding:20px 16px 0; }
+  .head { display:flex; gap:10px; align-items:center; margin-bottom:10px; }
+  .back { width:34px; height:34px; border-radius:50%; border:1px solid rgba(212,175,55,.42); display:grid; place-items:center; color:var(--gold-hi); flex:none; }
+  .kick { font-size:10.5px; font-weight:800; color:var(--gold-hi); letter-spacing:.05em; }
+  .head h3 { font-size:22px; font-weight:900; }
+  .head small { display:block; font-size:12px; color:var(--muted); }
+  .top { display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:10px; }
+  .big { font-size:34px; font-weight:900; }
+  .top small { text-align:right; font-size:12px; color:var(--muted); } .top small b { display:block; color:var(--text); font-size:14px; }
+  .lab { font-size:11px; font-weight:800; color:var(--muted); margin:10px 2px 6px; letter-spacing:.05em; display:flex; justify-content:space-between; }
+  .lab span { font-weight:600; letter-spacing:0; }
+  .list { border:1px solid var(--border); border-radius:14px; background:rgba(13,27,19,.6); }
+  .r { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--border); font-size:14px; font-weight:700; }
+  .r:last-child { border:0; }
+  .r .p { margin-left:auto; color:var(--muted); font-size:12px; font-weight:500; }
+  .r .n { width:28px; text-align:right; color:var(--text); font-weight:700; }
+  .r .q { width:44px; text-align:right; color:var(--muted); font-size:12px; }
+  .r .a { width:62px; text-align:right; font-weight:900; }
+  .r .ch { color:var(--gold-hi); }
+  .r small { display:block; font-size:11.5px; color:var(--muted); font-weight:500; }
+  .pos { color:var(--green); } .neg { color:var(--red); }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .tile { border:1px solid var(--border); border-radius:12px; padding:8px; font-size:11.5px; color:var(--muted); }
+  .tile b { display:block; font-size:15px; color:var(--text); }
+  .mark { outline:2px dashed var(--red); outline-offset:2px; }
+  .barrow { padding:8px 12px; border-bottom:1px solid var(--border); font-size:13.5px; font-weight:800; }
+  .barrow:last-child { border:0; }
+  .barrow .h { display:flex; justify-content:space-between; margin-bottom:5px; }
+  .barrow .h small { color:var(--muted); font-weight:500; font-size:12px; margin-left:6px; }
+  .track { height:6px; border-radius:3px; background:#24352c; position:relative; }
+  .track i { position:absolute; top:0; bottom:0; border-radius:3px; }
+  .track::after { content:""; position:absolute; left:50%; top:-2px; bottom:-2px; width:1px; background:#4a5a50; }
+  .more { border:1px solid rgba(212,175,55,.4); border-radius:12px; padding:8px 12px; font-size:12.5px; font-weight:800; color:var(--gold-hi); margin-top:8px; }
+  .seg { display:grid; grid-template-columns:repeat(3,1fr); border:1px solid var(--border); border-radius:12px; padding:3px; margin:4px 0 10px; font-size:12px; font-weight:800; text-align:center; }
+  .seg div { padding:6px 0; border-radius:9px; color:var(--muted); } .seg .on { background:rgba(212,175,55,.18); color:var(--gold-hi); }
+  .spec { max-width:900px; margin:28px auto 0; background:#0D1B13; border:1px solid rgba(107,163,110,.2); border-radius:16px; padding:14px 20px; color:var(--text2); font-size:14px; }
+  .spec li { margin:5px 0 0 18px; }
+</style>
+</head>
+<body>
+<h1>Statistik-Details: vier Varianten</h1>
+<div class="phones">
+
+  <!-- A -->
+  <div class="col">
+    <h2>A · Heute</h2>
+    <p>„2 · 50 %“ klein und grau, „Davon Re“ unklar, Minus mit Lücke.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><div><div class="kick">LETZTE 30 TAGE</div><h3>Rufspiel</h3></div></div>
+      <div class="top"><span class="big neg mark">- 1,80 €</span><small>7 Spiele<b>14,3 % gewonnen</b></small></div>
+      <div class="lab">ROLLE</div>
+      <div class="list">
+        <div class="r">Selbst angesagt<span class="p mark">2 · 50 %</span><span class="a pos">+0,20 €</span></div>
+        <div class="r">Als Gegenpartei<span class="p">5 · 0 %</span><span class="a neg">-2,00 €</span></div>
+      </div>
+      <div class="lab">FARBEN</div>
+      <div class="list">
+        <div class="r">Eichel<span class="p">4 · 0 %</span><span class="a neg">-1,00 €</span></div>
+        <div class="r">Schellen<span class="p">2 · 0 %</span><span class="a neg">-1,20 €</span></div>
+        <div class="r">Gras<span class="p">1 · 100 %</span><span class="a pos">+0,40 €</span></div>
+      </div>
+      <div class="lab">LEGER UND KONTRA</div>
+      <div class="tiles"><div class="tile"><b>3 von 7</b>Mit Leger</div><div class="tile"><b>1 von 7</b>Mit Kontra</div><div class="tile mark"><b>0 von 1</b>Davon Re</div></div>
+      <div class="lab">EINZELSPIELE</div>
+      <div class="list">
+        <div class="r"><span>Eichelrufspiel<small>10. Dez., 12:37</small></span><span class="a neg" style="margin-left:auto">-0,40 €</span><span class="ch">›</span></div>
+        <div class="r"><span>Eichelrufspiel<small>10. Dez., 12:34</small></span><span class="a neg" style="margin-left:auto">-0,20 €</span><span class="ch">›</span></div>
+      </div>
+      <div class="more">Alle 7 anzeigen</div>
+    </div></div>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <h2>B · Spalten mit Kopf</h2>
+    <p>Gleicher Aufbau. Spielzahl, Quote und Betrag in festen Spalten mit kleiner Überschrift.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><div><h3>Rufspiel</h3><small>Letzte 30 Tage</small></div></div>
+      <div class="top"><span class="big neg">−1,80 €</span><small>7 Spiele<b>14,3 % gewonnen</b></small></div>
+      <div class="lab">ROLLE<span>Spiele · Quote · Betrag</span></div>
+      <div class="list">
+        <div class="r">Selbst angesagt<span class="n" style="margin-left:auto">2</span><span class="q">50 %</span><span class="a pos">+0,20 €</span></div>
+        <div class="r">Als Gegenpartei<span class="n" style="margin-left:auto">5</span><span class="q">0 %</span><span class="a neg">−2,00 €</span></div>
+      </div>
+      <div class="lab">FARBEN</div>
+      <div class="list">
+        <div class="r">Eichel<span class="n" style="margin-left:auto">4</span><span class="q">0 %</span><span class="a neg">−1,00 €</span></div>
+        <div class="r">Schellen<span class="n" style="margin-left:auto">2</span><span class="q">0 %</span><span class="a neg">−1,20 €</span></div>
+        <div class="r">Gras<span class="n" style="margin-left:auto">1</span><span class="q">100 %</span><span class="a pos">+0,40 €</span></div>
+      </div>
+      <div class="lab">LEGER UND KONTRA</div>
+      <div class="tiles"><div class="tile"><b>3 von 7</b>Leger</div><div class="tile"><b>1 von 7</b>Kontra</div><div class="tile"><b>0 von 1</b>Re auf Kontra</div></div>
+      <div class="lab">EINZELSPIELE</div>
+      <div class="list">
+        <div class="r"><span>Eichelrufspiel<small>10. Dez., 12:37</small></span><span class="a neg" style="margin-left:auto">−0,40 €</span><span class="ch">›</span></div>
+        <div class="r"><span>Eichelrufspiel<small>10. Dez., 12:34</small></span><span class="a neg" style="margin-left:auto">−0,20 €</span><span class="ch">›</span></div>
+      </div>
+      <div class="more">Alle 7 anzeigen</div>
+    </div></div>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <h2>C · Balken wie Statistik C</h2>
+    <p>Rolle und Farben als Balken, passend zur gewählten Statistik-Seite.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><div><h3>Rufspiel</h3><small>Letzte 30 Tage</small></div></div>
+      <div class="top"><span class="big neg">−1,80 €</span><small>7 Spiele<b>14,3 % gewonnen</b></small></div>
+      <div class="lab">ROLLE</div>
+      <div class="list">
+        <div class="barrow"><div class="h"><span>Selbst angesagt<small>2 · 50 %</small></span><span class="pos">+0,20 €</span></div><div class="track"><i style="left:50%;width:5%;background:var(--green)"></i></div></div>
+        <div class="barrow"><div class="h"><span>Als Gegenpartei<small>5 · 0 %</small></span><span class="neg">−2,00 €</span></div><div class="track"><i style="right:50%;width:45%;background:var(--red)"></i></div></div>
+      </div>
+      <div class="lab">FARBEN</div>
+      <div class="list">
+        <div class="barrow"><div class="h"><span>Eichel<small>4 · 0 %</small></span><span class="neg">−1,00 €</span></div><div class="track"><i style="right:50%;width:22%;background:var(--red)"></i></div></div>
+        <div class="barrow"><div class="h"><span>Schellen<small>2 · 0 %</small></span><span class="neg">−1,20 €</span></div><div class="track"><i style="right:50%;width:27%;background:var(--red)"></i></div></div>
+        <div class="barrow"><div class="h"><span>Gras<small>1 · 100 %</small></span><span class="pos">+0,40 €</span></div><div class="track"><i style="left:50%;width:9%;background:var(--green)"></i></div></div>
+      </div>
+      <div class="lab">LEGER UND KONTRA</div>
+      <div class="tiles"><div class="tile"><b>3 von 7</b>Leger</div><div class="tile"><b>1 von 7</b>Kontra</div><div class="tile"><b>0 von 1</b>Re auf Kontra</div></div>
+      <div class="lab">EINZELSPIELE</div>
+      <div class="list">
+        <div class="r"><span>Eichelrufspiel<small>10. Dez., 12:37</small></span><span class="a neg" style="margin-left:auto">−0,40 €</span><span class="ch">›</span></div>
+      </div>
+      <div class="more">Alle 7 anzeigen</div>
+    </div></div>
+  </div>
+
+  <!-- D -->
+  <div class="col">
+    <h2>D · Umschalter</h2>
+    <p>Oben ein Umschalter Rolle / Farben / Spiele. Immer nur ein Teil sichtbar, kein Scrollen.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><div><h3>Rufspiel</h3><small>Letzte 30 Tage</small></div></div>
+      <div class="top"><span class="big neg">−1,80 €</span><small>7 Spiele<b>14,3 % gewonnen</b></small></div>
+      <div class="tiles" style="margin-bottom:10px"><div class="tile"><b>3 von 7</b>Leger</div><div class="tile"><b>1 von 7</b>Kontra</div><div class="tile"><b>0 von 1</b>Re auf Kontra</div></div>
+      <div class="seg"><div class="on">Rolle</div><div>Farben</div><div>Spiele</div></div>
+      <div class="list">
+        <div class="barrow"><div class="h"><span>Selbst angesagt<small>2 · 50 %</small></span><span class="pos">+0,20 €</span></div><div class="track"><i style="left:50%;width:5%;background:var(--green)"></i></div></div>
+        <div class="barrow"><div class="h"><span>Als Gegenpartei<small>5 · 0 %</small></span><span class="neg">−2,00 €</span></div><div class="track"><i style="right:50%;width:45%;background:var(--red)"></i></div></div>
+      </div>
+    </div></div>
+  </div>
+
+</div>
+<div class="spec">
+  <b style="color:#F5F5F5">In B bis D gleich</b>
+  <ul>
+    <li>„Letzte 30 Tage“ unter dem Titel statt als goldene Vorzeile.</li>
+    <li>Minus ohne Lücke: „−1,80 €“.</li>
+    <li>„Davon Re“ heißt „Re auf Kontra“.</li>
+    <li>Keine weiße Scrollleiste im Web.</li>
+  </ul>
+</div>
+</body>
+</html>

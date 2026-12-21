@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf: Neuer Tisch, Varianten</title>
+<style>
+  :root {
+    --bg: #07110B; --surface: rgba(13,27,19,.7); --card: #1A2D24; --gold: #D4AF37;
+    --gold-hi: #F2C94C; --text: #F5F5F5; --text2: #A1A1A1; --muted: #A8B9AD; --green: #6BA36E; --red: #E0635C; --acorn: #C8944D;
+    --border: rgba(245,245,245,.08); --ctrl-border: rgba(107,163,110,.2); --on-gold: #17150B; --disabled: #34443A;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #030805; color: var(--text); font: 15px/1.35 -apple-system, "Segoe UI", Roboto, sans-serif; padding: 28px 16px 48px; }
+  h1 { font-size: 20px; text-align: center; margin-bottom: 6px; }
+  .lead { color: var(--text2); text-align: center; max-width: 760px; margin: 0 auto 24px; }
+  .phones { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .col h2 { font-size: 15px; color: var(--gold); }
+  .col p.note { color: var(--text2); font-size: 13px; max-width: 320px; text-align: center; min-height: 90px; }
+  .phone { width: 340px; height: 720px; border-radius: 44px; border: 8px solid #1b1f1c; background: radial-gradient(120% 60% at 50% 0%, #10241C, var(--bg)); overflow: hidden; position: relative; }
+  .screen { padding: 26px 16px 130px; }
+  .top { display: flex; align-items: center; margin-bottom: 12px; gap: 8px; }
+  .top h3 { font-size: 24px; font-weight: 800; flex: 1; }
+  .round { width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(212,175,55,.42); display: grid; place-items: center; color: var(--gold-hi); }
+  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 12px; margin-bottom: 10px; }
+  .lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); margin: 0 0 6px; }
+  .seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .seg2 div { text-align: center; padding: 8px; border-radius: 999px; border: 1px solid var(--border); font-size: 13.5px; font-weight: 700; color: var(--muted); }
+  .seg2 .on { border-color: var(--gold); background: rgba(212,175,55,.18); color: var(--gold-hi); }
+  .input { border: 1px solid #536D57; border-radius: 12px; padding: 9px 11px; font-size: 13.5px; font-weight: 700; margin-bottom: 10px; }
+  .input.ph { color: var(--text2); font-weight: 400; }
+  .h { font-weight: 800; font-size: 16px; display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .h small { color: var(--text2); font-size: 12px; font-weight: 600; }
+  .inrow { display: flex; gap: 6px; }
+  .inrow .input { flex: 1; margin: 0; }
+  .ghost { border: 1px solid var(--border); border-radius: 12px; padding: 9px 10px; font-size: 13px; color: var(--gold); font-weight: 700; }
+  .friends { color: var(--gold-hi); font-size: 13.5px; font-weight: 700; margin: 10px 0; }
+  .pill { display: inline-flex; gap: 6px; align-items: center; padding: 5px 10px 5px 5px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); font-size: 12.5px; font-weight: 700; }
+  .pill i { width: 22px; height: 22px; border-radius: 50%; background: #8a5a3a; display: inline-block; }
+  .sm { color: var(--text2); font-size: 12px; }
+  .rule { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid var(--border); font-size: 13.5px; font-weight: 700; }
+  .rule:last-child { border: 0; }
+  .sw { width: 32px; height: 18px; border-radius: 9px; background: var(--gold); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+  .rule .n { margin-left: auto; border: 1px solid var(--border); border-radius: 10px; padding: 4px 8px; font-size: 12.5px; }
+  .foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px 22px; background: rgba(7,17,11,.96); border-top: 1px solid var(--border); }
+  .foot .msg { text-align: center; color: var(--text2); font-size: 11.5px; margin-bottom: 8px; }
+  .btns { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; }
+  .btn { text-align: center; padding: 13px; border-radius: 999px; font-weight: 800; font-size: 14px; }
+  .btn.sec { border: 1px solid var(--ctrl-border); background: rgba(22,51,40,.8); }
+  .btn.gold { background: linear-gradient(90deg, var(--gold-hi), var(--gold)); color: var(--on-gold); }
+  .btn.off { background: var(--disabled); color: #7d8c82; }
+  .warn { display: flex; gap: 10px; padding: 11px 12px; border-radius: 14px; background: rgba(242,201,76,.12); border: 1px solid rgba(212,175,55,.45); margin-bottom: 10px; font-size: 12.5px; }
+  .warn b { display: block; font-size: 13.5px; margin-bottom: 2px; }
+  .warn a { color: var(--gold-hi); font-weight: 800; text-decoration: none; display: inline-block; margin-top: 4px; }
+  .full { text-align: center; padding: 26px 10px 8px; }
+  .full .big { font-size: 40px; }
+  .full .t { font-weight: 900; font-size: 18px; margin: 8px 0 4px; }
+  .lrow { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .lrow:last-child { border: 0; }
+  .lrow .copy { flex: 1; }
+  .lrow .t { font-weight: 800; font-size: 13.5px; }
+  .act { font-size: 12px; font-weight: 800; color: var(--gold-hi); border: 1px solid rgba(212,175,55,.45); padding: 5px 9px; border-radius: 999px; }
+  .steps { display: flex; gap: 6px; margin-bottom: 12px; }
+  .steps div { flex: 1; height: 4px; border-radius: 2px; background: #2a3a31; }
+  .steps .on { background: var(--gold-hi); }
+  .mark { outline: 2px dashed #F87171; outline-offset: 2px; }
+  .specs { max-width: 900px; margin: 30px auto 0; background: #0D1B13; border: 1px solid var(--ctrl-border); border-radius: 16px; padding: 16px 20px; color: var(--text2); font-size: 14px; }
+  .specs b { color: var(--text); }
+  .specs li { margin: 6px 0 0 18px; }
+</style>
+</head>
+<body>
+  <h1>Neuer Tisch: vier Varianten</h1>
+  <p class="lead">A bis C zeigen deinen heutigen Fall (5 Tische laufen schon), D zeigt den normalen Fall. „Regeln &amp; Tarife“ bleibt in allen Varianten offen und mit den goldenen Schaltern wie heute.</p>
+
+  <div class="phones">
+
+    <!-- A -->
+    <div class="col">
+      <h2>A · Heute</h2>
+      <p class="note">Die Sperre steht klein über den Buttons. „Tisch starten“ ist gesperrt, sieht aber golden und aktiv aus. Man kann das ganze Formular ausfüllen und merkt es erst am Ende.</p>
+      <div class="phone"><div class="screen">
+        <div class="top"><h3>Neuer Tisch</h3><div class="round">✕</div></div>
+        <div class="box">
+          <div class="lbl">Spiel</div>
+          <div class="seg2"><div class="on">Schafkopf</div><div>Watten</div></div>
+          <div class="lbl">Tischname</div>
+          <div class="input">Tisch vom 21.12.2026</div>
+          <div class="h">Spieler <small>1 / 5</small></div>
+          <div class="inrow"><div class="input ph">Spielername</div><div class="ghost">＋ Hinzufügen</div></div>
+          <div class="friends">👤 Freunde hinzufügen</div>
+          <span class="pill"><i></i>SLX01 (du)</span>
+          <div class="sm" style="margin-top:8px">Ab zwei Spielern kann es losgehen.</div>
+        </div>
+        <div class="box">
+          <div class="h">Regeln &amp; Tarife</div>
+          <div class="rule"><span class="sw"></span>Rufspiel<span class="n">0,20 €</span></div>
+          <div class="rule"><span class="sw"></span>Solo<span class="n">0,50 €</span></div>
+        </div>
+      </div>
+        <div class="foot"><div class="msg mark">Es laufen bereits 5 Tische. Schließe zuerst einen ab.</div><div class="btns"><div class="btn sec">Abbrechen</div><div class="btn gold mark">Tisch starten</div></div></div>
+      </div>
+    </div>
+
+    <!-- B -->
+    <div class="col">
+      <h2>B · Hinweis oben</h2>
+      <p class="note">Gleiches Formular, aber die Sperre steht als goldener Hinweis ganz oben, mit einem Weg zu den laufenden Tischen. „Tisch starten“ ist sichtbar ausgegraut.</p>
+      <div class="phone"><div class="screen">
+        <div class="top"><h3>Neuer Tisch</h3><div class="round">✕</div></div>
+        <div class="warn"><div>⚠</div><div><b>5 von 5 Tischen laufen</b>Schließe zuerst einen Tisch ab, dann kannst du einen neuen starten.<br><a>Laufende Tische ansehen ›</a></div></div>
+        <div class="box">
+          <div class="lbl">Spiel</div>
+          <div class="seg2"><div class="on">Schafkopf</div><div>Watten</div></div>
+          <div class="lbl">Tischname</div>
+          <div class="input">Tisch vom 21.12.2026</div>
+          <div class="h">Spieler <small>1 / 5</small></div>
+          <div class="inrow"><div class="input ph">Spielername</div><div class="ghost">＋ Hinzufügen</div></div>
+          <div class="friends">👤 Freunde hinzufügen</div>
+          <span class="pill"><i></i>SLX01 (du)</span>
+        </div>
+      </div>
+        <div class="foot"><div class="btns"><div class="btn sec">Abbrechen</div><div class="btn off">Tisch starten</div></div></div>
+      </div>
+    </div>
+
+    <!-- C -->
+    <div class="col">
+      <h2>C · Sperre statt Formular</h2>
+      <p class="note">Sind schon 5 Tische offen, erscheint gar kein Formular. Stattdessen die laufenden Tische mit „Abschließen“ direkt daneben. Danach geht es sofort ins Formular.</p>
+      <div class="phone"><div class="screen">
+        <div class="top"><h3>Neuer Tisch</h3><div class="round">✕</div></div>
+        <div class="full">
+          <div class="big">🃏</div>
+          <div class="t">Schon 5 Tische offen</div>
+          <div class="sm" style="font-size:13px">Mehr als 5 laufende Tische gehen nicht. Schließe einen ab, dann startest du gleich den neuen.</div>
+        </div>
+        <div class="box" style="margin-top:14px;padding:2px 12px">
+          <div class="lrow"><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">Gast, Fuenf · 0 Spiele</div></div><span class="act">Abschließen</span></div>
+          <div class="lrow"><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">Gast, Vier · 0 Spiele</div></div><span class="act">Abschließen</span></div>
+          <div class="lrow"><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">Gast, Drei · 0 Spiele</div></div><span class="act">Abschließen</span></div>
+          <div class="lrow"><div class="copy"><div class="t">Tisch vom 05.12.2026</div><div class="sm">Gast, Testspieler · 0 Spiele</div></div><span class="act">Abschließen</span></div>
+          <div class="lrow"><div class="copy"><div class="t">Tisch vom 21.11.2026</div><div class="sm">Gast, Anna · 0 Spiele</div></div><span class="act">Abschließen</span></div>
+        </div>
+      </div>
+        <div class="foot"><div class="btns" style="grid-template-columns:1fr"><div class="btn sec">Zurück</div></div></div>
+      </div>
+    </div>
+
+    <!-- D -->
+    <div class="col">
+      <h2>D · Zwei Schritte</h2>
+      <p class="note">Normaler Fall: Schritt 1 nur Spiel, Name und Spieler, Schritt 2 „Regeln &amp; Tarife“ voll offen wie heute. Die Sperre käme wie in B oben in Schritt 1.</p>
+      <div class="phone"><div class="screen">
+        <div class="top"><h3>Neuer Tisch</h3><div class="round">✕</div></div>
+        <div class="steps"><div class="on"></div><div></div></div>
+        <div class="sm" style="margin-bottom:10px">Schritt 1 von 2 · Spiel und Spieler</div>
+        <div class="box">
+          <div class="lbl">Spiel</div>
+          <div class="seg2"><div class="on">Schafkopf</div><div>Watten</div></div>
+          <div class="lbl">Tischname</div>
+          <div class="input">Tisch vom 21.12.2026</div>
+        </div>
+        <div class="box">
+          <div class="h">Spieler <small>3 / 5</small></div>
+          <div class="inrow"><div class="input ph">Spielername</div><div class="ghost">＋ Hinzufügen</div></div>
+          <div class="friends">👤 Freunde hinzufügen</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill"><i></i>SLX01 (du)</span><span class="pill"><i style="background:#4a6a5a"></i>Flo</span><span class="pill"><i style="background:#6a5a8a"></i>Karl</span></div>
+        </div>
+      </div>
+        <div class="foot"><div class="btns"><div class="btn sec">Abbrechen</div><div class="btn gold">Weiter zu Regeln</div></div></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="specs">
+    <b>Unabhängig von der Variante</b>
+    <ul>
+      <li>Alle Seiten zählen laufende Tische gleich. Heute zählt „Neuer Tisch“ 5, die Tische-Seite 6. Der gemeinsame Tisch vom 10.12. fehlt.</li>
+      <li>Ein gesperrter Button sieht gesperrt aus.</li>
+      <li>„Regeln &amp; Tarife“ wird nicht eingeklappt (früher abgelehnt), die goldenen Schalter bleiben.</li>
+    </ul>
+  </div>
+</body>
+</html>

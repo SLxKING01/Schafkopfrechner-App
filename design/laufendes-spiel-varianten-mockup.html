@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf: Laufendes Spiel, Varianten</title>
+<style>
+  :root { --gold:#D4AF37; --gold-hi:#F2C94C; --text:#F5F5F5; --text2:#A1A1A1; --muted:#A8B9AD; --green:#6BA36E; --red:#F87171; --border:rgba(245,245,245,.08); --ctrl:rgba(107,163,110,.2); --on-gold:#17150B; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#030805; color:var(--text); font:15px/1.35 -apple-system,"Segoe UI",Roboto,sans-serif; padding:28px 16px 48px; }
+  h1 { font-size:20px; text-align:center; margin-bottom:24px; }
+  .phones { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .col h2 { font-size:15px; color:var(--gold); }
+  .col p { color:var(--text2); font-size:13px; max-width:320px; text-align:center; min-height:54px; }
+  .phone { width:340px; height:720px; border-radius:44px; border:8px solid #1b1f1c; background:linear-gradient(180deg,#163328,#0B1D16); overflow:hidden; position:relative; }
+  .scr { padding:18px 14px 0; }
+  .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .pill { border:1px solid rgba(212,175,55,.42); border-radius:999px; padding:6px 12px; color:var(--gold-hi); font-weight:700; font-size:13.5px; }
+  .dot3 { width:34px; height:34px; border-radius:50%; border:1px solid rgba(212,175,55,.42); display:grid; place-items:center; color:var(--gold-hi); }
+  h3 { font-size:20px; font-weight:900; }
+  .meta { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin:2px 0 10px; }
+  .live { color:var(--green); }
+  .info { display:grid; grid-template-columns:repeat(3,1fr); text-align:center; border:1px solid var(--border); border-radius:14px; padding:8px; margin-bottom:10px; }
+  .info small { display:block; font-size:9.5px; font-weight:800; color:var(--muted); letter-spacing:.05em; }
+  .info b { font-size:15px; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--border); border-radius:14px; padding:3px; margin-bottom:10px; font-size:13px; font-weight:800; text-align:center; }
+  .seg div { padding:7px; border-radius:11px; color:var(--muted); }
+  .seg .on { background:rgba(26,45,36,.9); border:1px solid rgba(212,175,55,.5); color:var(--gold-hi); }
+  .list { border:1px solid var(--border); border-radius:14px; background:rgba(13,27,19,.5); }
+  .row { display:flex; align-items:center; gap:9px; padding:10px; border-bottom:1px solid var(--border); font-weight:800; font-size:14px; }
+  .row:last-child { border:0; }
+  .av { width:30px; height:30px; border-radius:50%; background:#2b4a3d; display:grid; place-items:center; font-size:12px; color:var(--gold-hi); flex:none; }
+  .tag { font-size:10px; color:var(--gold-hi); border:1px solid rgba(212,175,55,.5); border-radius:6px; padding:0 5px; margin-left:4px; }
+  .amt { margin-left:auto; font-weight:800; }
+  .neg { color:var(--red); } .pos { color:var(--gold-hi); }
+  .chip { width:26px; height:26px; border-radius:50%; border:1px solid #6c7d72; font-size:9px; display:grid; place-items:center; color:var(--muted); }
+  .grip { color:var(--muted); }
+  .x { color:var(--red); }
+  .link { font-weight:800; font-size:14px; margin:10px 2px; }
+  .box { border:1px solid var(--border); border-radius:12px; padding:8px 10px; font-size:12px; color:var(--muted); margin-bottom:10px; }
+  .goldo { border:1px solid rgba(212,175,55,.5); background:rgba(212,175,55,.12); color:var(--gold-hi); text-align:center; padding:11px; border-radius:999px; font-weight:800; font-size:14px; }
+  .gold { background:linear-gradient(90deg,var(--gold-hi),var(--gold)); color:var(--on-gold); text-align:center; padding:13px; border-radius:999px; font-weight:900; font-size:15px; }
+  .bottom { position:absolute; left:0; right:0; bottom:0; padding:10px 14px 18px; background:rgba(7,17,11,.96); border-top:1px solid var(--border); }
+  .sync { font-size:11.5px; color:var(--muted); } .sync b { color:var(--gold-hi); display:block; font-size:14px; margin:2px 0 8px; }
+  .fac { display:flex; align-items:center; gap:10px; border:1px solid var(--border); border-radius:12px; padding:8px 10px; font-size:12px; color:var(--muted); }
+  .fac .t { margin-left:auto; color:var(--gold-hi); font-weight:800; }
+  .sw { width:30px; height:17px; border-radius:9px; background:var(--green); position:relative; }
+  .sw::after { content:""; position:absolute; right:2px; top:2px; width:13px; height:13px; border-radius:50%; background:#fff; }
+  .fac .f { color:var(--gold-hi); font-weight:900; font-size:16px; }
+  .mark { outline:2px dashed var(--red); outline-offset:2px; }
+  .cloud { width:9px; height:9px; border-radius:50%; background:var(--gold-hi); display:inline-block; margin-left:6px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .card { border:1px solid var(--border); border-radius:16px; background:rgba(26,45,36,.8); padding:14px 10px; text-align:center; font-weight:800; }
+  .card .av { margin:0 auto 6px; width:42px; height:42px; font-size:15px; }
+  .card .amt { display:block; margin:4px 0 0; font-size:16px; }
+  .card.geber { border-color:rgba(212,175,55,.55); }
+  .hint { text-align:center; color:var(--muted); font-size:12px; margin:10px 0; }
+  .spec { max-width:900px; margin:28px auto 0; background:#0D1B13; border:1px solid var(--ctrl); border-radius:16px; padding:14px 20px; color:var(--text2); font-size:14px; }
+  .spec li { margin:5px 0 0 18px; }
+</style>
+</head>
+<body>
+<h1>Laufendes Spiel: vier Varianten</h1>
+<div class="phones">
+
+  <!-- A -->
+  <div class="col">
+    <h2>A · Heute</h2>
+    <p>Neues Spiel nur durch Antippen eines Spielers. Gold ist „Spieltag abschließen“. Cloud-Hinweis fest unten.</p>
+    <div class="phone"><div class="scr">
+      <div class="top"><span class="pill">← Tische</span><span class="dot3">⋯</span></div>
+      <h3>Tisch vom 10.12.2026</h3>
+      <div class="meta"><span class="live">● Runde läuft</span><span>4 Spieler</span></div>
+      <div class="info"><div><small>SPIEL NR.</small><b>13</b></div><div><small>GEBER</small><b>Ale</b></div><div><small>DANACH</small><b>Flo</b></div></div>
+      <div class="seg"><div class="on">Spieler</div><div>Verlauf</div></div>
+      <div class="list">
+        <div class="row"><span class="av">A</span>Ale<span class="tag">Geber</span><span class="amt neg">−0,60 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+        <div class="row"><span class="av">F</span>Flo<span class="amt neg">−3,00 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+        <div class="row"><span class="av">S</span>SLX01 <span class="x mark">✕</span><span class="amt pos">+2,20 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+        <div class="row"><span class="av">K</span>Karl<span class="amt pos">+1,40 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+      </div>
+      <div class="link">Bezahlen &amp; weiterspielen ›</div>
+      <div class="box mark">Gemeinsamer Tisch<br>Deine Berechtigung: Ersteller<br>Letzter Abgleich: 12:54:11</div>
+      <div class="goldo mark">Spieltag abschließen ›</div>
+    </div>
+      <div class="bottom"><div class="sync mark">Cloud-Konflikt: keine Fassung überschrieben<b>Fassungen vergleichen</b></div><div class="fac">Gesamtfaktor · 0 Leger<span class="t">Turbo</span><span class="sw"></span><span class="f">2×</span></div></div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <h2>B · „Spiel eintragen“ unten</h2>
+    <p>Goldener Knopf für das nächste Spiel. „Spieltag abschließen“ und Infos wandern ins ⋯-Menü. Cloud nur als Punkt.</p>
+    <div class="phone"><div class="scr">
+      <div class="top"><span class="pill">← Tische</span><span class="dot3">⋯</span></div>
+      <h3>Tisch vom 10.12.2026<span class="cloud"></span></h3>
+      <div class="meta"><span class="live">● Runde läuft</span><span>4 Spieler</span></div>
+      <div class="info"><div><small>SPIEL NR.</small><b>13</b></div><div><small>GEBER</small><b>Ale</b></div><div><small>DANACH</small><b>Flo</b></div></div>
+      <div class="seg"><div class="on">Spieler</div><div>Verlauf</div></div>
+      <div class="list">
+        <div class="row"><span class="av">A</span>Ale<span class="tag">Geber</span><span class="amt neg">−0,60 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+        <div class="row"><span class="av">F</span>Flo<span class="amt neg">−3,00 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+        <div class="row"><span class="av">S</span>SLX01<span class="amt pos">+2,20 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+        <div class="row"><span class="av">K</span>Karl<span class="amt pos">+1,40 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+      </div>
+      <div class="link">Bezahlen &amp; weiterspielen ›</div>
+    </div>
+      <div class="bottom"><div class="fac" style="margin-bottom:10px">0 Leger<span class="t">Turbo</span><span class="sw"></span><span class="f">2×</span></div><div class="gold">＋ Spiel eintragen</div></div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <h2>C · Schlank, wie heute bedient</h2>
+    <p>Bedienung bleibt: Spieler antippen. Weg sind Infokasten und Cloud-Hinweis (nur Punkt am Titel). „Abschließen“ ins ⋯-Menü.</p>
+    <div class="phone"><div class="scr">
+      <div class="top"><span class="pill">← Tische</span><span class="dot3">⋯</span></div>
+      <h3>Tisch vom 10.12.2026<span class="cloud"></span></h3>
+      <div class="meta"><span class="live">● Runde läuft</span><span>4 Spieler</span></div>
+      <div class="info"><div><small>SPIEL NR.</small><b>13</b></div><div><small>GEBER</small><b>Ale</b></div><div><small>DANACH</small><b>Flo</b></div></div>
+      <div class="seg"><div class="on">Spieler</div><div>Verlauf</div></div>
+      <div class="list">
+        <div class="row"><span class="av">A</span>Ale<span class="tag">Geber</span><span class="amt neg">−0,60 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+        <div class="row"><span class="av">F</span>Flo<span class="amt neg">−3,00 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+        <div class="row"><span class="av">S</span>SLX01<span class="amt pos">+2,20 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+        <div class="row"><span class="av">K</span>Karl<span class="amt pos">+1,40 €</span><span class="chip">1×</span><span class="grip">≡</span></div>
+      </div>
+      <div class="hint">Spieler antippen = Spiel eintragen</div>
+      <div class="link">Bezahlen &amp; weiterspielen ›</div>
+    </div>
+      <div class="bottom"><div class="fac">0 Leger<span class="t">Turbo</span><span class="sw"></span><span class="f">2×</span></div></div>
+    </div>
+  </div>
+
+  <!-- D -->
+  <div class="col">
+    <h2>D · Spielerkacheln</h2>
+    <p>Vier große Kacheln wie am Tisch. Antippen trägt das Spiel ein. Geber golden umrandet, keine Infozeile mehr nötig.</p>
+    <div class="phone"><div class="scr">
+      <div class="top"><span class="pill">← Tische</span><span class="dot3">⋯</span></div>
+      <h3>Tisch vom 10.12.2026<span class="cloud"></span></h3>
+      <div class="meta"><span class="live">● Spiel 13</span><span>4 Spieler</span></div>
+      <div class="seg"><div class="on">Spieler</div><div>Verlauf</div></div>
+      <div class="grid">
+        <div class="card geber"><span class="av">A</span>Ale<span class="tag">Geber</span><span class="amt neg">−0,60 €</span></div>
+        <div class="card"><span class="av">F</span>Flo<span class="amt neg">−3,00 €</span></div>
+        <div class="card"><span class="av">S</span>SLX01<span class="amt pos">+2,20 €</span></div>
+        <div class="card"><span class="av">K</span>Karl<span class="amt pos">+1,40 €</span></div>
+      </div>
+      <div class="hint">Wer hat gespielt? Antippen.</div>
+      <div class="link">Bezahlen &amp; weiterspielen ›</div>
+    </div>
+      <div class="bottom"><div class="fac">0 Leger<span class="t">Turbo</span><span class="sw"></span><span class="f">2×</span></div></div>
+    </div>
+  </div>
+
+</div>
+<div class="spec">
+  <b style="color:#F5F5F5">In B bis D gleich</b>
+  <ul>
+    <li>Cloud-Konflikt nur als goldener Punkt am Titel, Antippen öffnet „Fassungen vergleichen“.</li>
+    <li>„Gemeinsamer Tisch / Berechtigung / Abgleich“ ins ⋯-Menü.</li>
+    <li>Kein rotes ✕ neben dem Namen, Verlauf bleibt wie heute (ohne Runden).</li>
+  </ul>
+</div>
+</body>
+</html>

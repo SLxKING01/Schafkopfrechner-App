@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf: Abrechnung, Varianten</title>
+<style>
+  :root { --gold:#D4AF37; --gold-hi:#F2C94C; --text:#F5F5F5; --text2:#A1A1A1; --muted:#A8B9AD; --green:#6BA36E; --red:#F87171; --border:rgba(245,245,245,.08); --on-gold:#17150B; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#030805; color:var(--text); font:15px/1.35 -apple-system,"Segoe UI",Roboto,sans-serif; padding:28px 16px 48px; }
+  h1 { font-size:20px; text-align:center; margin-bottom:24px; }
+  .phones { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .col h2 { font-size:15px; color:var(--gold); }
+  .col p { color:var(--text2); font-size:13px; max-width:320px; text-align:center; min-height:54px; }
+  .phone { width:340px; height:720px; border-radius:44px; border:8px solid #1b1f1c; background:linear-gradient(180deg,#163328,#0B1D16); overflow:hidden; position:relative; }
+  .scr { padding:20px 16px 0; }
+  .head { display:flex; gap:10px; align-items:center; margin-bottom:12px; }
+  .back { width:34px; height:34px; border-radius:50%; border:1px solid rgba(212,175,55,.42); display:grid; place-items:center; color:var(--gold-hi); flex:none; }
+  .kick { font-size:10.5px; font-weight:800; color:var(--gold-hi); letter-spacing:.05em; }
+  .head h3 { font-size:22px; font-weight:900; }
+  .head small { display:block; font-size:12px; color:var(--muted); }
+  .win { display:flex; align-items:center; gap:10px; border:1px solid rgba(212,175,55,.45); background:rgba(212,175,55,.08); border-radius:16px; padding:12px; margin-bottom:12px; }
+  .win .ic { width:34px; height:34px; border-radius:50%; background:rgba(212,175,55,.2); display:grid; place-items:center; }
+  .win b { font-size:15px; } .win small { display:block; font-size:11.5px; color:var(--muted); }
+  .win .a { margin-left:auto; color:var(--green); font-weight:900; font-size:16px; }
+  .prog { display:flex; justify-content:space-between; font-size:13px; font-weight:800; margin-bottom:6px; }
+  .prog span { font-weight:500; color:var(--muted); font-size:12px; }
+  .bars { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-bottom:12px; }
+  .bars i { height:5px; border-radius:3px; background:#24352c; } .bars i.on { background:var(--green); }
+  .pay { border:1px solid var(--border); background:rgba(13,27,19,.6); border-radius:16px; padding:12px; margin-bottom:8px; font-weight:800; font-size:14px; }
+  .pay .row { display:flex; justify-content:space-between; }
+  .pay .amt { color:var(--gold-hi); }
+  .btn { margin:8px 0 0 auto; width:max-content; border:1px solid rgba(107,163,110,.4); border-radius:999px; padding:6px 12px; font-size:12px; }
+  .lab { font-size:11px; font-weight:800; color:var(--muted); margin:6px 2px; letter-spacing:.05em; }
+  .done { opacity:.6; }
+  .und { color:var(--green); font-size:11.5px; text-decoration:underline; text-align:right; margin-top:4px; }
+  .list div { display:flex; justify-content:space-between; padding:9px 2px; border-bottom:1px solid var(--border); font-size:14px; font-weight:700; }
+  .gold { background:linear-gradient(90deg,var(--gold-hi),var(--gold)); color:var(--on-gold); text-align:center; padding:12px; border-radius:999px; font-weight:900; margin-top:10px; }
+  .sec { border:1px solid rgba(107,163,110,.3); text-align:center; padding:10px; border-radius:999px; font-weight:800; font-size:13.5px; margin-top:8px; }
+  .link { text-align:center; color:var(--gold-hi); font-weight:800; font-size:13px; margin-top:8px; }
+  .mark { outline:2px dashed var(--red); outline-offset:2px; }
+  /* slim rows */
+  .slim { border:1px solid var(--border); background:rgba(13,27,19,.6); border-radius:16px; margin-bottom:12px; }
+  .s { display:flex; align-items:center; gap:8px; padding:11px 12px; border-bottom:1px solid var(--border); font-weight:800; font-size:14px; }
+  .s:last-child { border:0; }
+  .s .amt { margin-left:auto; color:var(--gold-hi); }
+  .chk { width:26px; height:26px; border-radius:50%; border:1.5px solid rgba(107,163,110,.6); flex:none; display:grid; place-items:center; font-size:13px; color:var(--green); }
+  .s.ok { opacity:.5; } .s.ok .chk { background:rgba(107,163,110,.25); }
+  .s.ok .amt { color:var(--muted); text-decoration:line-through; }
+  /* person view */
+  .pers .s .amt.neg { color:var(--red); } .pers .s .amt.pos { color:var(--green); }
+  .av { width:28px; height:28px; border-radius:50%; background:#2b4a3d; display:grid; place-items:center; font-size:12px; color:var(--gold-hi); flex:none; }
+  .sub { font-size:11.5px; color:var(--muted); font-weight:500; display:block; }
+  .hero { text-align:center; margin:4px 0 14px; }
+  .hero .big { font-size:40px; font-weight:900; color:var(--gold-hi); }
+  .hero small { color:var(--muted); font-size:12.5px; }
+  .foot { position:absolute; left:0; right:0; bottom:0; padding:10px 16px 18px; background:rgba(7,17,11,.96); border-top:1px solid var(--border); }
+  .icons { display:flex; justify-content:center; gap:28px; margin-top:10px; font-size:12px; color:var(--muted); text-align:center; }
+  .icons div b { display:block; font-size:18px; color:var(--gold-hi); }
+  .spec { max-width:900px; margin:28px auto 0; background:#0D1B13; border:1px solid rgba(107,163,110,.2); border-radius:16px; padding:14px 20px; color:var(--text2); font-size:14px; }
+  .spec li { margin:5px 0 0 18px; }
+</style>
+</head>
+<body>
+<h1>Abrechnung: vier Varianten</h1>
+<div class="phones">
+
+  <!-- A -->
+  <div class="col">
+    <h2>A · Heute</h2>
+    <p>Hohe Karten, „Bezahlt“ in eigener Zeile. „4 Spieler“ doppelt. „Aktuellen Tisch öffnen“ unklar.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><div><div class="kick">ABRECHNUNG</div><h3>20.11.2026</h3><small class="mark">4 Spieler</small></div></div>
+      <div class="win"><span class="ic">🏆</span><div><b>Clara gewinnt</b><small class="mark">2 Spiele · 4 Spieler</small></div><span class="a">+1,30 €</span></div>
+      <div class="prog">1 von 3 bezahlt<span>noch 0,60 € offen</span></div>
+      <div class="bars"><i class="on"></i><i></i><i></i></div>
+      <div class="pay mark"><div class="row">Anna → Clara<span class="amt">0,30 €</span></div><div class="btn">Bezahlt</div></div>
+      <div class="pay"><div class="row">Berta → Clara<span class="amt">0,30 €</span></div><div class="btn">Bezahlt</div></div>
+      <div class="lab">ERLEDIGT</div>
+      <div class="pay done"><div class="row">✓ Gast → Clara<span>0,70 €</span></div><div class="und">Rückgängig</div></div>
+      <div class="list"><div>Endstände<span>＋</span></div><div>Tischstatistik<span>›</span></div></div>
+      <div class="gold">Abrechnung teilen</div>
+      <div class="sec mark">Aktuellen Tisch öffnen</div>
+    </div></div>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <h2>B · Schlanke Liste zum Abhaken</h2>
+    <p>Eine Zeile pro Zahlung, links ein Kreis zum Abhaken. Erledigte bleiben grau und durchgestrichen in der Liste, nochmal tippen macht es rückgängig.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><div><h3>20.11.2026</h3><small>2 Spiele · 4 Spieler</small></div></div>
+      <div class="win"><span class="ic">🏆</span><div><b>Clara gewinnt</b></div><span class="a">+1,30 €</span></div>
+      <div class="prog">1 von 3 bezahlt<span>noch 0,60 €</span></div>
+      <div class="bars"><i class="on"></i><i></i><i></i></div>
+      <div class="slim">
+        <div class="s"><span class="chk"></span>Anna → Clara<span class="amt">0,30 €</span></div>
+        <div class="s"><span class="chk"></span>Berta → Clara<span class="amt">0,30 €</span></div>
+        <div class="s ok"><span class="chk">✓</span>Gast → Clara<span class="amt">0,70 €</span></div>
+      </div>
+      <div class="list"><div>Endstände<span>＋</span></div><div>Tischstatistik<span>›</span></div><div>Änderungsverlauf<span>›</span></div></div>
+    </div>
+      <div class="foot"><div class="gold" style="margin:0">Abrechnung teilen</div><div class="link">Zur Tischübersicht</div></div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <h2>C · Offener Betrag im Mittelpunkt</h2>
+    <p>Oben groß, was noch offen ist. Darunter die schlanke Liste. Gewinner rückt in die Kopfzeile.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><div><h3>20.11.2026</h3><small>Clara gewinnt +1,30 € · 2 Spiele</small></div></div>
+      <div class="hero"><div class="big">0,60 €</div><small>noch offen · 1 von 3 bezahlt</small></div>
+      <div class="bars"><i class="on"></i><i></i><i></i></div>
+      <div class="slim">
+        <div class="s"><span class="chk"></span>Anna → Clara<span class="amt">0,30 €</span></div>
+        <div class="s"><span class="chk"></span>Berta → Clara<span class="amt">0,30 €</span></div>
+        <div class="s ok"><span class="chk">✓</span>Gast → Clara<span class="amt">0,70 €</span></div>
+      </div>
+      <div class="list"><div>Endstände<span>＋</span></div><div>Tischstatistik<span>›</span></div><div>Änderungsverlauf<span>›</span></div></div>
+    </div>
+      <div class="foot"><div class="gold" style="margin:0">Abrechnung teilen</div><div class="link">Zur Tischübersicht</div></div>
+    </div>
+  </div>
+
+  <!-- D -->
+  <div class="col">
+    <h2>D · Pro Spieler</h2>
+    <p>Jeder Spieler eine Zeile mit seinem Ergebnis. Wer zahlen muss, hat den Kreis zum Abhaken. Ideal zum Herumreichen am Tisch.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><div><h3>20.11.2026</h3><small>2 Spiele · 1 von 3 bezahlt</small></div></div>
+      <div class="bars"><i class="on"></i><i></i><i></i></div>
+      <div class="slim pers">
+        <div class="s"><span class="av">C</span><span>Clara<span class="sub">bekommt</span></span><span class="amt pos">+1,30 €</span></div>
+        <div class="s"><span class="chk"></span><span>Anna<span class="sub">an Clara</span></span><span class="amt neg">−0,30 €</span></div>
+        <div class="s"><span class="chk"></span><span>Berta<span class="sub">an Clara</span></span><span class="amt neg">−0,30 €</span></div>
+        <div class="s ok"><span class="chk">✓</span><span>Gast<span class="sub">an Clara</span></span><span class="amt">−0,70 €</span></div>
+      </div>
+      <div class="list"><div>Tischstatistik<span>›</span></div><div>Änderungsverlauf<span>›</span></div></div>
+    </div>
+      <div class="foot"><div class="gold" style="margin:0">Abrechnung teilen</div><div class="link">Zur Tischübersicht</div></div>
+    </div>
+  </div>
+
+</div>
+<div class="spec">
+  <b style="color:#F5F5F5">In B bis D gleich</b>
+  <ul>
+    <li>Keine Vorzeile „ABRECHNUNG“, „4 Spieler“ nur einmal.</li>
+    <li>„Aktuellen Tisch öffnen“ fällt weg; „Abrechnung teilen“ und „Zur Tischübersicht“ fest unten.</li>
+    <li>Abhaken mit einem Tipp, erneuter Tipp macht rückgängig.</li>
+  </ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf: Profil bearbeiten, Varianten</title>
+<style>
+  :root { --gold:#D4AF37; --gold-hi:#F2C94C; --text:#F5F5F5; --text2:#A1A1A1; --muted:#A8B9AD; --green:#6BA36E; --red:#F87171; --border:rgba(245,245,245,.08); --on-gold:#17150B; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#030805; color:var(--text); font:15px/1.35 -apple-system,"Segoe UI",Roboto,sans-serif; padding:28px 16px 48px; }
+  h1 { font-size:20px; text-align:center; margin-bottom:24px; }
+  .phones { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .col h2 { font-size:15px; color:var(--gold); }
+  .col p { color:var(--text2); font-size:13px; max-width:320px; text-align:center; min-height:54px; }
+  .phone { width:340px; height:720px; border-radius:44px; border:8px solid #1b1f1c; background:linear-gradient(180deg,#163328,#0B1D16); overflow:hidden; position:relative; }
+  .scr { padding:20px 16px 0; }
+  .head { display:flex; gap:10px; align-items:center; margin-bottom:12px; }
+  .back { width:34px; height:34px; border-radius:50%; border:1px solid rgba(212,175,55,.42); display:grid; place-items:center; color:var(--gold-hi); flex:none; }
+  .head h3 { font-size:21px; font-weight:900; }
+  .av { width:84px; height:84px; border-radius:50%; margin:0 auto 10px; background:radial-gradient(circle at 40% 35%,#7d9a86,#2b4a3d); border:3px solid #C25B5B; position:relative; }
+  .av .cam { position:absolute; right:-2px; bottom:-2px; width:28px; height:28px; border-radius:50%; background:var(--gold-hi); color:var(--on-gold); display:grid; place-items:center; font-size:13px; }
+  .choice { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; }
+  .choice div { border:1px solid rgba(212,175,55,.35); border-radius:12px; padding:8px; text-align:center; font-weight:800; font-size:13.5px; background:rgba(26,45,36,.8); }
+  .choice .on { background:rgba(212,175,55,.18); color:var(--gold-hi); }
+  .dots { display:flex; justify-content:center; gap:10px; margin-bottom:12px; }
+  .dots i { width:30px; height:30px; border-radius:50%; display:block; }
+  .dots .on { outline:2px solid var(--gold-hi); outline-offset:2px; }
+  .f { margin-bottom:10px; }
+  .f label { display:block; font-size:12.5px; font-weight:800; margin-bottom:5px; }
+  .in { border:1px solid rgba(212,175,55,.3); border-radius:14px; padding:11px 12px; font-size:14.5px; background:rgba(13,27,19,.6); display:flex; gap:8px; align-items:center; }
+  .in .ic { color:var(--gold-hi); }
+  .sub { font-size:12px; color:var(--muted); margin:6px 0 8px; } .sub b { color:var(--text); }
+  .foot { position:absolute; left:0; right:0; bottom:0; padding:10px 16px 18px; background:rgba(7,17,11,.96); border-top:1px solid var(--border); }
+  .save { background:linear-gradient(90deg,var(--gold-hi),var(--gold)); color:var(--on-gold); text-align:center; padding:12px; border-radius:999px; font-weight:900; }
+  .save.dim { opacity:.45; }
+  .save.ghost { background:none; border:1px solid var(--border); color:var(--muted); font-weight:700; }
+  .mark { outline:2px dashed var(--red); outline-offset:2px; }
+  .list { border:1px solid var(--border); border-radius:14px; background:rgba(13,27,19,.6); margin-bottom:10px; }
+  .r { display:flex; align-items:center; padding:12px; border-bottom:1px solid var(--border); font-size:14.5px; }
+  .r:last-child { border:0; }
+  .r span { color:var(--muted); width:110px; font-size:13px; }
+  .r b { font-weight:700; }
+  .r .lock { margin-left:auto; font-size:12px; color:var(--muted); }
+  .lab { font-size:11px; font-weight:800; color:var(--muted); margin:8px 2px 6px; letter-spacing:.05em; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:#13261d; border-top:1px solid rgba(212,175,55,.35); border-radius:22px 22px 0 0; padding:14px 16px 22px; }
+  .sheet .grab { width:40px; height:4px; border-radius:2px; background:#3b4b41; margin:0 auto 12px; }
+  .sheet h4 { font-size:15px; margin-bottom:10px; }
+  .animals { display:flex; gap:8px; justify-content:center; margin-bottom:10px; font-size:24px; }
+  .animals span { width:42px; height:42px; border-radius:50%; background:#2b4a3d; display:grid; place-items:center; }
+  .dim-bg { position:absolute; inset:0; background:rgba(0,0,0,.45); }
+  .spec { max-width:900px; margin:28px auto 0; background:#0D1B13; border:1px solid rgba(107,163,110,.2); border-radius:16px; padding:14px 20px; color:var(--text2); font-size:14px; }
+  .spec li { margin:5px 0 0 18px; }
+</style>
+</head>
+<body>
+<h1>Profil bearbeiten: vier Varianten</h1>
+<div class="phones">
+
+  <!-- A -->
+  <div class="col">
+    <h2>A · Heute</h2>
+    <p>Farbkreise auch bei Foto, gleiches Symbol in jedem Feld, „Speichern“ blass ohne Erklärung.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><h3>Profil bearbeiten</h3></div>
+      <div class="av"><span class="cam">📷</span></div>
+      <div class="choice"><div>Foto</div><div>Tier</div><div>Keins</div></div>
+      <div class="dots mark"><i style="background:#2F4A3C"></i><i style="background:#C9A13A"></i><i class="on" style="background:#C25B5B"></i><i style="background:#5A7090"></i><i style="background:#9A6E45"></i><i style="background:#4B7A4E"></i></div>
+      <div class="f"><label>Anzeigename</label><div class="in"><span class="ic mark">👤</span>SLX01</div></div>
+      <div class="sub"><b>Privat</b> · nur für dich sichtbar</div>
+      <div class="f"><label>Vorname</label><div class="in"><span class="ic">👤</span>Simon</div></div>
+      <div class="f"><label>Nachname</label><div class="in"><span class="ic">👤</span>Lössl</div></div>
+      <div class="f"><label>Geburtsdatum</label><div class="in"><span class="ic">📅</span>14.12.2001</div></div>
+    </div>
+      <div class="foot"><div class="save dim mark">Speichern</div></div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <h2>B · Aufgeräumt</h2>
+    <p>Gleicher Aufbau. Farbkreise nur bei Tier, Felder ohne Symbole, „Speichern“ erst gold, wenn etwas geändert ist.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><h3>Profil bearbeiten</h3></div>
+      <div class="av" style="border-color:rgba(212,175,55,.5)"><span class="cam">📷</span></div>
+      <div class="choice"><div class="on">Foto</div><div>Tier</div><div>Keins</div></div>
+      <div class="f"><label>Anzeigename</label><div class="in">SLX01</div></div>
+      <div class="sub"><b>Privat</b> · nur für dich</div>
+      <div class="f"><label>Vorname</label><div class="in">Simon</div></div>
+      <div class="f"><label>Nachname</label><div class="in">Lössl</div></div>
+      <div class="f"><label>Geburtsdatum</label><div class="in">14.12.2001</div></div>
+    </div>
+      <div class="foot"><div class="save ghost">Keine Änderungen</div></div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <h2>C · Bild über Blatt</h2>
+    <p>Oben nur das Bild. Antippen öffnet ein Blatt mit Foto, Tier und Farbe. Darunter nur die Namen.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><h3>Profil bearbeiten</h3></div>
+      <div class="av" style="border-color:rgba(212,175,55,.5)"><span class="cam">✎</span></div>
+      <div class="f"><label>Anzeigename</label><div class="in">SLX01</div></div>
+      <div class="sub"><b>Privat</b> · nur für dich</div>
+      <div class="f"><label>Vorname</label><div class="in">Simon</div></div>
+      <div class="f"><label>Nachname</label><div class="in">Lössl</div></div>
+      <div class="f"><label>Geburtsdatum</label><div class="in">14.12.2001</div></div>
+    </div>
+      <div class="dim-bg"></div>
+      <div class="sheet"><div class="grab"></div><h4>Profilbild</h4>
+        <div class="choice"><div>Foto</div><div class="on">Tier</div><div>Keins</div></div>
+        <div class="animals"><span>🦊</span><span>🐻</span><span>🦉</span><span>🐗</span><span>🦌</span></div>
+        <div class="dots"><i style="background:#2F4A3C"></i><i style="background:#C9A13A"></i><i class="on" style="background:#C25B5B"></i><i style="background:#5A7090"></i><i style="background:#9A6E45"></i><i style="background:#4B7A4E"></i></div>
+        <div class="save">Übernehmen</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- D -->
+  <div class="col">
+    <h2>D · Liste wie Einstellungen</h2>
+    <p>Kompakte Zeilen mit Wert rechts, Antippen zum Ändern. Wirkt wie das Profil selbst.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><h3>Profil bearbeiten</h3></div>
+      <div class="av" style="border-color:rgba(212,175,55,.5)"><span class="cam">✎</span></div>
+      <div class="list">
+        <div class="r"><span>Anzeigename</span><b>SLX01</b></div>
+      </div>
+      <div class="lab">PRIVAT</div>
+      <div class="list">
+        <div class="r"><span>Vorname</span><b>Simon</b></div>
+        <div class="r"><span>Nachname</span><b>Lössl</b></div>
+        <div class="r"><span>Geburtsdatum</span><b>14.12.2001</b></div>
+      </div>
+    </div>
+      <div class="foot"><div class="save">Speichern</div></div>
+    </div>
+  </div>
+
+</div>
+<div class="spec">
+  <b style="color:#F5F5F5">In B bis D gleich</b>
+  <ul>
+    <li>Farbkreise nur, wenn ein Tier gewählt ist (die Farbe ist die Hintergrundfarbe des Tiers).</li>
+    <li>Keine Symbole in den Feldern.</li>
+    <li>Keine weiße Scrollleiste im Web.</li>
+  </ul>
+</div>
+</body>
+</html>

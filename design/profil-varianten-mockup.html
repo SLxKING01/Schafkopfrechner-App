@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf: Profil, Varianten</title>
+<style>
+  :root { --gold:#D4AF37; --gold-hi:#F2C94C; --text:#F5F5F5; --text2:#A1A1A1; --muted:#A8B9AD; --green:#6BA36E; --red:#F87171; --border:rgba(245,245,245,.08); }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#030805; color:var(--text); font:15px/1.35 -apple-system,"Segoe UI",Roboto,sans-serif; padding:28px 16px 48px; }
+  h1 { font-size:20px; text-align:center; margin-bottom:24px; }
+  .phones { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .col h2 { font-size:15px; color:var(--gold); }
+  .col p { color:var(--text2); font-size:13px; max-width:320px; text-align:center; min-height:54px; }
+  .phone { width:340px; height:740px; border-radius:44px; border:8px solid #1b1f1c; background:linear-gradient(180deg,#163328,#0B1D16); overflow:hidden; position:relative; }
+  .scr { padding:20px 16px 0; }
+  h3 { font-size:24px; font-weight:900; margin-bottom:12px; }
+  .card { border:1px solid rgba(212,175,55,.4); border-radius:18px; padding:12px; margin-bottom:12px; background:rgba(13,27,19,.6); }
+  .who { display:flex; align-items:center; gap:12px; }
+  .av { width:52px; height:52px; border-radius:50%; background:radial-gradient(circle at 40% 35%,#6f8f7a,#2b4a3d); border:2px solid rgba(212,175,55,.5); flex:none; }
+  .who b { font-size:17px; display:block; } .who small { font-size:12px; color:var(--muted); }
+  .edit { margin-top:10px; border:1px solid rgba(107,163,110,.35); border-radius:12px; padding:9px; text-align:center; font-weight:800; font-size:14px; }
+  .pen { margin-left:auto; width:34px; height:34px; border-radius:50%; border:1px solid rgba(212,175,55,.45); display:grid; place-items:center; color:var(--gold-hi); }
+  .lab { font-size:11px; font-weight:800; color:var(--muted); margin:10px 2px 6px; letter-spacing:.05em; }
+  .list { border:1px solid var(--border); border-radius:14px; background:rgba(13,27,19,.6); margin-bottom:8px; }
+  .r { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--border); font-size:14.5px; font-weight:700; }
+  .r:last-child { border:0; }
+  .r .ic { width:30px; height:30px; border-radius:50%; background:rgba(245,245,245,.06); display:grid; place-items:center; font-size:14px; flex:none; }
+  .r .ch { margin-left:auto; color:var(--gold-hi); }
+  .r .v { margin-left:auto; color:var(--muted); font-size:12.5px; font-weight:500; }
+  .r .v + .ch { margin-left:6px; }
+  .r small { display:block; font-size:11.5px; color:var(--muted); font-weight:500; }
+  .cond { font-family:"Arial Narrow","Roboto Condensed",sans-serif; font-stretch:condensed; font-weight:900; }
+  .mark { outline:2px dashed var(--red); outline-offset:2px; }
+  .new { outline:2px dashed var(--green); outline-offset:2px; }
+  .out { border:1px solid rgba(248,113,113,.5); color:var(--red); border-radius:999px; padding:10px; text-align:center; font-weight:800; font-size:14px; margin-top:10px; }
+  .del { text-align:center; color:var(--red); font-size:12.5px; text-decoration:underline; margin-top:8px; }
+  .ver { text-align:center; color:var(--muted); font-size:11.5px; margin-top:6px; }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+  .tile { border:1px solid var(--border); border-radius:14px; background:rgba(26,45,36,.8); padding:12px 6px; text-align:center; font-size:12.5px; font-weight:800; }
+  .tile i { display:block; font-style:normal; font-size:20px; margin-bottom:4px; }
+  .badge { background:var(--gold-hi); color:#17150B; border-radius:999px; font-size:11px; padding:1px 7px; font-weight:900; margin-left:auto; }
+  .badge + .ch { margin-left:6px; }
+  .spec { max-width:900px; margin:28px auto 0; background:#0D1B13; border:1px solid rgba(107,163,110,.2); border-radius:16px; padding:14px 20px; color:var(--text2); font-size:14px; }
+  .spec li { margin:5px 0 0 18px; }
+</style>
+</head>
+<body>
+<h1>Profil: vier Varianten</h1>
+<div class="phones">
+
+  <!-- A -->
+  <div class="col">
+    <h2>A · Heute</h2>
+    <p>Jeder Eintrag mit Untertitel, drei Abschnitte mit nur einem Eintrag, gestauchte Titelschrift.</p>
+    <div class="phone"><div class="scr">
+      <h3>Profil</h3>
+      <div class="card"><div class="who"><span class="av"></span><div><b>SLX01</b><small>simon.loessl@web.de</small></div></div><div class="edit">✎ Profil bearbeiten</div></div>
+      <div class="lab">FREUNDE</div>
+      <div class="list"><div class="r"><span class="ic">👥</span><span class="cond">Freunde<small class="mark">Freundescodes, Anfragen und blockierte Kontakte</small></span><span class="ch">›</span></div></div>
+      <div class="lab">SPIEL &amp; ABRECHNUNG</div>
+      <div class="list"><div class="r"><span class="ic">💳</span><span class="cond">PayPal.Me-Link<small>Für Zahlungen aus gemeinsamen Tischabrechnungen</small></span><span class="ch">›</span></div></div>
+      <div class="lab">KONTO &amp; SICHERHEIT</div>
+      <div class="list"><div class="r"><span class="ic">🔑</span><span class="cond">Passwort zurücksetzen<small>Link per E-Mail anfordern</small></span><span class="ch">›</span></div></div>
+      <div class="lab">HILFE &amp; RECHTLICHES</div>
+      <div class="list">
+        <div class="r"><span class="ic">🛟</span><span class="cond">Hilfe &amp; Kontakt<small>Fragen, Feedback und Fehler melden</small></span><span class="ch">›</span></div>
+        <div class="r"><span class="ic">🛡</span><span class="cond">Datenschutzerklärung<small>Wie deine Daten verarbeitet werden</small></span><span class="ch">›</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <h2>B · Ohne Untertitel</h2>
+    <p>Gleiche Reihenfolge, nur Titel. Zwei Gruppen statt vier. Alles passt auf einen Bildschirm.</p>
+    <div class="phone"><div class="scr">
+      <h3>Profil</h3>
+      <div class="card"><div class="who"><span class="av"></span><div><b>SLX01</b><small>simon.loessl@web.de</small></div></div><div class="edit">✎ Profil bearbeiten</div></div>
+      <div class="list">
+        <div class="r"><span class="ic">👥</span>Freunde<span class="badge">1</span><span class="ch">›</span></div>
+        <div class="r"><span class="ic">💳</span>PayPal.Me<span class="v">gesetzt</span><span class="ch">›</span></div>
+        <div class="r new"><span class="ic">⚙︎</span>Standard-Regeln<span class="ch">›</span></div>
+        <div class="r"><span class="ic">🔑</span>Passwort zurücksetzen<span class="ch">›</span></div>
+      </div>
+      <div class="list">
+        <div class="r"><span class="ic">🛟</span>Hilfe &amp; Kontakt<span class="ch">›</span></div>
+        <div class="r"><span class="ic">🛡</span>Datenschutz<span class="ch">›</span></div>
+        <div class="r"><span class="ic">📄</span>Impressum<span class="ch">›</span></div>
+      </div>
+      <div class="out">Abmelden</div>
+      <div class="del">Konto löschen</div>
+      <div class="ver">Version 1.0.0</div>
+    </div></div>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <h2>C · Kopfzeile statt Karte</h2>
+    <p>Profil oben als schlanke Zeile mit Stift. Darunter dieselbe kurze Liste wie B.</p>
+    <div class="phone"><div class="scr">
+      <h3>Profil</h3>
+      <div class="who" style="margin-bottom:14px"><span class="av"></span><div><b>SLX01</b><small>simon.loessl@web.de</small></div><span class="pen">✎</span></div>
+      <div class="list">
+        <div class="r"><span class="ic">👥</span>Freunde<span class="badge">1</span><span class="ch">›</span></div>
+        <div class="r"><span class="ic">💳</span>PayPal.Me<span class="v">gesetzt</span><span class="ch">›</span></div>
+        <div class="r new"><span class="ic">⚙︎</span>Standard-Regeln<span class="ch">›</span></div>
+        <div class="r"><span class="ic">🔑</span>Passwort zurücksetzen<span class="ch">›</span></div>
+      </div>
+      <div class="list">
+        <div class="r"><span class="ic">🛟</span>Hilfe &amp; Kontakt<span class="ch">›</span></div>
+        <div class="r"><span class="ic">🛡</span>Datenschutz<span class="ch">›</span></div>
+        <div class="r"><span class="ic">📄</span>Impressum<span class="ch">›</span></div>
+      </div>
+      <div class="out">Abmelden</div>
+      <div class="del">Konto löschen</div>
+      <div class="ver">Version 1.0.0</div>
+    </div></div>
+  </div>
+
+  <!-- D -->
+  <div class="col">
+    <h2>D · Kacheln oben</h2>
+    <p>Die drei häufigsten Ziele als Kacheln, der Rest als kurze Liste.</p>
+    <div class="phone"><div class="scr">
+      <h3>Profil</h3>
+      <div class="card"><div class="who"><span class="av"></span><div><b>SLX01</b><small>simon.loessl@web.de</small></div><span class="pen">✎</span></div></div>
+      <div class="tiles">
+        <div class="tile"><i>👥</i>Freunde</div>
+        <div class="tile"><i>💳</i>PayPal.Me</div>
+        <div class="tile new"><i>⚙︎</i>Regeln</div>
+      </div>
+      <div class="list">
+        <div class="r"><span class="ic">🔑</span>Passwort zurücksetzen<span class="ch">›</span></div>
+        <div class="r"><span class="ic">🛟</span>Hilfe &amp; Kontakt<span class="ch">›</span></div>
+        <div class="r"><span class="ic">🛡</span>Datenschutz<span class="ch">›</span></div>
+        <div class="r"><span class="ic">📄</span>Impressum<span class="ch">›</span></div>
+      </div>
+      <div class="out">Abmelden</div>
+      <div class="del">Konto löschen</div>
+      <div class="ver">Version 1.0.0</div>
+    </div></div>
+  </div>
+
+</div>
+<div class="spec">
+  <b style="color:#F5F5F5">In B bis D gleich</b>
+  <ul>
+    <li>Keine Untertitel, Titel in der normalen App-Schrift.</li>
+    <li>Grün umrandet: neuer Eintrag „Standard-Regeln“ (heute nur über das Zahnrad bei Tische) – optional.</li>
+    <li>Freunde zeigt offene Anfragen als Zahl, PayPal.Me zeigt „gesetzt“ oder „fehlt“.</li>
+  </ul>
+</div>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf: Freunde, Varianten</title>
+<style>
+  :root { --gold:#D4AF37; --gold-hi:#F2C94C; --text:#F5F5F5; --text2:#A1A1A1; --muted:#A8B9AD; --green:#6BA36E; --red:#F87171; --border:rgba(245,245,245,.08); --on-gold:#17150B; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:#030805; color:var(--text); font:15px/1.35 -apple-system,"Segoe UI",Roboto,sans-serif; padding:28px 16px 48px; }
+  h1 { font-size:20px; text-align:center; margin-bottom:24px; }
+  .phones { display:flex; gap:24px; justify-content:center; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .col h2 { font-size:15px; color:var(--gold); }
+  .col p { color:var(--text2); font-size:13px; max-width:320px; text-align:center; min-height:54px; }
+  .phone { width:340px; height:700px; border-radius:44px; border:8px solid #1b1f1c; background:linear-gradient(180deg,#163328,#0B1D16); overflow:hidden; position:relative; }
+  .scr { padding:20px 16px 0; }
+  .head { display:flex; gap:10px; align-items:center; margin-bottom:12px; }
+  .back { width:34px; height:34px; border-radius:50%; border:1px solid rgba(212,175,55,.42); display:grid; place-items:center; color:var(--gold-hi); flex:none; }
+  .head h3 { font-size:22px; font-weight:900; }
+  .head .act { margin-left:auto; width:36px; height:36px; border-radius:50%; border:1px solid rgba(212,175,55,.45); display:grid; place-items:center; color:var(--gold-hi); font-size:15px; }
+  .head .act + .act { margin-left:6px; }
+  .codecard { border:1px solid rgba(212,175,55,.4); border-radius:16px; padding:12px; margin-bottom:10px; background:rgba(13,27,19,.6); }
+  .codecard small { font-size:11.5px; color:var(--muted); }
+  .code { font-size:22px; letter-spacing:.06em; color:var(--gold-hi); margin:4px 0 10px; font-weight:600; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px; }
+  .b { border:1px solid rgba(212,175,55,.35); border-radius:12px; padding:8px; text-align:center; font-weight:800; font-size:13.5px; }
+  .b.fill { background:#1f3a2e; }
+  .gold { background:linear-gradient(90deg,var(--gold-hi),var(--gold)); color:var(--on-gold); text-align:center; padding:12px; border-radius:999px; font-weight:900; margin-bottom:10px; }
+  .seg { display:grid; grid-template-columns:repeat(3,1fr); border:1px solid var(--border); border-radius:999px; padding:3px; margin-bottom:10px; font-size:13px; font-weight:800; text-align:center; }
+  .seg div { padding:7px 0; border-radius:999px; color:var(--muted); } .seg .on { background:var(--gold-hi); color:var(--on-gold); }
+  .seg .n { display:inline-block; background:var(--red); color:#fff; border-radius:999px; font-size:10.5px; padding:0 6px; margin-left:4px; }
+  .lab { font-size:16px; font-weight:800; margin:4px 2px 8px; }
+  .fr { display:flex; align-items:center; gap:10px; border:1px solid var(--border); border-radius:14px; padding:10px 12px; margin-bottom:8px; background:rgba(13,27,19,.6); font-weight:800; }
+  .list { border:1px solid var(--border); border-radius:14px; background:rgba(13,27,19,.6); margin-bottom:10px; }
+  .list .fr { border:0; border-bottom:1px solid var(--border); border-radius:0; margin:0; background:none; }
+  .list .fr:last-child { border:0; }
+  .av { width:36px; height:36px; border-radius:50%; background:#2b4a3d; display:grid; place-items:center; color:var(--gold-hi); font-size:14px; flex:none; }
+  .fr .m { margin-left:auto; color:var(--muted); }
+  .fr .ok { margin-left:auto; display:flex; gap:6px; }
+  .fr .ok span { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:13px; }
+  .fr .ok .y { background:rgba(107,163,110,.25); color:var(--green); } .fr .ok .x { border:1px solid var(--border); color:var(--muted); }
+  .sec { font-size:11px; font-weight:800; color:var(--muted); letter-spacing:.05em; margin:8px 2px 6px; }
+  .mark { outline:2px dashed var(--red); outline-offset:2px; }
+  .codeline { display:flex; align-items:center; gap:8px; border:1px dashed rgba(212,175,55,.4); border-radius:14px; padding:10px 12px; margin-top:12px; font-size:13px; color:var(--muted); }
+  .codeline b { color:var(--gold-hi); letter-spacing:.05em; font-weight:700; }
+  .codeline .s { margin-left:auto; color:var(--gold-hi); font-weight:800; }
+  .fab { position:absolute; right:18px; bottom:22px; width:54px; height:54px; border-radius:50%; background:linear-gradient(135deg,var(--gold-hi),var(--gold)); color:var(--on-gold); display:grid; place-items:center; font-size:28px; font-weight:900; box-shadow:0 6px 18px rgba(0,0,0,.4); }
+  .spec { max-width:900px; margin:28px auto 0; background:#0D1B13; border:1px solid rgba(107,163,110,.2); border-radius:16px; padding:14px 20px; color:var(--text2); font-size:14px; }
+  .spec li { margin:5px 0 0 18px; }
+</style>
+</head>
+<body>
+<h1>Freunde: vier Varianten</h1>
+<div class="phones">
+
+  <!-- A -->
+  <div class="col">
+    <h2>A · Heute</h2>
+    <p>Eigener Code mit drei Knöpfen oben, Teilen und Kopieren in verschiedenem Stil, „Deine Freunde“ doppelt.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><h3>Freunde</h3></div>
+      <div class="codecard mark"><small>Dein Freundescode</small><div class="code">8KT9-QFAT-FFWP</div>
+        <div class="two"><div class="b fill">Teilen</div><div class="b" style="color:var(--gold-hi)">Kopieren</div></div>
+        <div class="b">▦ QR-Code</div></div>
+      <div class="gold">Freund hinzufügen</div>
+      <div class="seg"><div class="on">Freunde 2</div><div>Anfragen</div><div>Blockiert</div></div>
+      <div class="lab mark">Deine Freunde</div>
+      <div class="fr"><span class="av">C</span>Carlos_Eduardo<span class="m">⋯</span></div>
+      <div class="fr"><span class="av">L</span>Lösslbua<span class="m">⋯</span></div>
+    </div></div>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <h2>B · Kompakter Code</h2>
+    <p>Gleicher Aufbau. Code-Karte mit nur einem „Teilen“ und QR als Symbol. Ohne doppelte Überschrift.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><h3>Freunde</h3></div>
+      <div class="codecard"><small>Dein Code</small>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span class="code" style="margin:0;font-size:17px;white-space:nowrap">8KT9-QFAT-FFWP</span><span class="b" style="margin-left:auto;padding:7px 10px">▦</span><span class="b fill" style="padding:7px 12px">Teilen</span></div></div>
+      <div class="gold">Freund hinzufügen</div>
+      <div class="seg"><div class="on">Freunde 2</div><div>Anfragen<span class="n">1</span></div><div>Blockiert</div></div>
+      <div class="list">
+        <div class="fr"><span class="av">C</span>Carlos_Eduardo<span class="m">⋯</span></div>
+        <div class="fr"><span class="av">L</span>Lösslbua<span class="m">⋯</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <h2>C · Freunde zuerst</h2>
+    <p>Liste oben, Hinzufügen als schwebendes Plus wie bei Tische. Eigener Code als schmale Zeile unter der Liste.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><h3>Freunde</h3></div>
+      <div class="seg"><div class="on">Freunde 2</div><div>Anfragen<span class="n">1</span></div><div>Blockiert</div></div>
+      <div class="list">
+        <div class="fr"><span class="av">C</span>Carlos_Eduardo<span class="m">⋯</span></div>
+        <div class="fr"><span class="av">L</span>Lösslbua<span class="m">⋯</span></div>
+      </div>
+      <div class="codeline">Dein Code <b>8KT9-QFAT-FFWP</b><span class="s">Teilen</span></div>
+    </div>
+      <div class="fab">+</div>
+    </div>
+  </div>
+
+  <!-- D -->
+  <div class="col">
+    <h2>D · Anfragen oben, Symbole im Kopf</h2>
+    <p>Kein Umschalter: offene Anfragen stehen direkt über den Freunden. QR und Hinzufügen als Symbole oben, Blockierte im ⋯.</p>
+    <div class="phone"><div class="scr">
+      <div class="head"><span class="back">←</span><h3>Freunde</h3><span class="act">▦</span><span class="act">+</span></div>
+      <div class="sec">ANFRAGEN</div>
+      <div class="list">
+        <div class="fr"><span class="av">M</span>Maxl<span class="ok"><span class="x">✕</span><span class="y">✓</span></span></div>
+      </div>
+      <div class="sec">FREUNDE · 2</div>
+      <div class="list">
+        <div class="fr"><span class="av">C</span>Carlos_Eduardo<span class="m">⋯</span></div>
+        <div class="fr"><span class="av">L</span>Lösslbua<span class="m">⋯</span></div>
+      </div>
+      <div class="codeline">Dein Code <b>8KT9-QFAT-FFWP</b><span class="s">Teilen</span></div>
+    </div></div>
+  </div>
+
+</div>
+<div class="spec">
+  <b style="color:#F5F5F5">In B bis D gleich</b>
+  <ul>
+    <li>Ein „Teilen“ statt Teilen + Kopieren (das Teilen-Menü kann auch kopieren); Code antippen kopiert.</li>
+    <li>Offene Anfragen mit Zahl sichtbar.</li>
+    <li>Keine Überschrift „Deine Freunde“ zusätzlich zum Umschalter.</li>
+  </ul>
+</div>
+</body>
+</html>
