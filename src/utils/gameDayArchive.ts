@@ -40,6 +40,29 @@ export function archiveFinishedGameDay(
   return [JSON.parse(JSON.stringify(day)) as ArchivedGameDay, ...archived];
 }
 
+/** Deleted tables are remembered, newest last, up to this many. */
+export const MAX_DELETED_TABLE_IDS = 500;
+
+/**
+ * Deleted tables of every device together. A backup that still holds one of
+ * them must not bring it back.
+ */
+export function mergeDeletedTableIds(...lists: (unknown[] | undefined)[]) {
+  const ids = new Set<string>();
+  for (const list of lists)
+    for (const id of list ?? []) if (typeof id === 'string') ids.add(id);
+  return [...ids].slice(-MAX_DELETED_TABLE_IDS);
+}
+
+export function withoutDeletedTables(
+  archived: ArchivedGameDay[],
+  deletedTableIds: string[],
+) {
+  if (!deletedTableIds.length) return archived;
+  const deleted = new Set(deletedTableIds);
+  return archived.filter(({ table }) => !deleted.has(table.id));
+}
+
 /** Archives cannot disappear when restoring an older backup without this field. */
 export function mergeGameDayArchives(
   local: ArchivedGameDay[],

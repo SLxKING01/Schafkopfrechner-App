@@ -30,6 +30,7 @@ export async function resetLocalGameData() {
     cloudOwnerId: null,
     cloudVersion: null,
     cloudBaseline: null,
+    deletedTableIds: [],
   });
   usePlayerStore.setState({ players: [] });
   const day = {

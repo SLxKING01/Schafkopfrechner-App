@@ -57,8 +57,10 @@ import { describeFinishError } from '../utils/finishError';
 import { normalizeGameOptions } from '../utils/formatGameOptions';
 import {
   archiveFinishedGameDay,
+  mergeDeletedTableIds,
   mergeGameDayArchives,
   saveTableBeforeSwitch,
+  withoutDeletedTables,
 } from '../utils/gameDayArchive';
 import {
   isCarriedPayment,
@@ -125,6 +127,8 @@ type GameStore = {
   cloudVersion: number | null;
   cloudBaseline: string | null;
   isOffline: boolean;
+  /** Tables deleted on any device of this account; see mergeDeletedTableIds. */
+  deletedTableIds: string[];
   addGame: (game: CreateGameInput) => boolean;
   updateGame: (updatedGame: Game) => boolean;
   undoLastGame: () => boolean;
@@ -135,6 +139,11 @@ type GameStore = {
     settings?: TableSettings,
   ) => boolean;
   resumeTable: (tableId: string) => boolean;
+  /**
+   * Removes a table with all its games from this device, running or not.
+   * A shared table only once the creator deleted it on the server.
+   */
+  deleteTable: (tableId: string, deletedOnServer?: boolean) => boolean;
   setPlayerOrder: (playerIds: string[]) => boolean;
   setPlayerAccount: (playerId: string, userId?: string) => boolean;
   setPlayerPaused: (
@@ -755,6 +764,7 @@ export const useGameStore = create<GameStore>()(
       cloudVersion: null,
       cloudBaseline: null,
       isOffline: false,
+      deletedTableIds: [],
       addGame: (game) => {
         if (!isValidRound(game, usePlayerStore.getState().players)) {
           return false;
@@ -965,7 +975,11 @@ export const useGameStore = create<GameStore>()(
           !hasUniquePlayerIds(players) ||
           players.some((player) => !player.name.trim()) ||
           // The screen also counts running shared tables known from the server.
-          !canStartAnotherTable(useGameStore.getState())
+          !canStartAnotherTable(
+            useGameStore.getState(),
+            [],
+            watten ? 'watten' : 'schafkopf',
+          )
         ) {
           return false;
         }
@@ -1017,6 +1031,37 @@ export const useGameStore = create<GameStore>()(
           settlements: saved.settlements,
           activeGame: true,
         });
+        return true;
+      },
+      deleteTable: (tableId, deletedOnServer = false) => {
+        const state = useGameStore.getState();
+        const table =
+          state.currentTable?.id === tableId
+            ? state.currentTable
+            : state.archivedGameDays.find((day) => day.table.id === tableId)
+                ?.table;
+        if (!table) return false;
+        // A shared table is deleted for everyone on the server first.
+        if (table.shared && !deletedOnServer) return false;
+        set((latest) => ({
+          ...(latest.currentTable?.id === tableId
+            ? {
+                currentTable: null,
+                players: [],
+                rounds: [],
+                balances: [],
+                settlements: [],
+                activeGame: false,
+              }
+            : {}),
+          archivedGameDays: latest.archivedGameDays.filter(
+            (day) => day.table.id !== tableId,
+          ),
+          tableOrderIds: latest.tableOrderIds.filter((id) => id !== tableId),
+          deletedTableIds: mergeDeletedTableIds(latest.deletedTableIds, [
+            tableId,
+          ]),
+        }));
         return true;
       },
       togglePlayerLeger: (playerId) => {
@@ -2200,6 +2245,7 @@ export const useGameStore = create<GameStore>()(
         cloudVersion: state.cloudVersion,
         cloudBaseline: state.cloudBaseline,
         isOffline: state.isOffline,
+        deletedTableIds: state.deletedTableIds,
       }),
       merge: (persistedState, currentState) => {
         if (!persistedState || typeof persistedState !== 'object') {
@@ -2229,17 +2275,29 @@ export const useGameStore = create<GameStore>()(
             ),
           ),
         });
+        const deletedTableIds = mergeDeletedTableIds(
+          currentState.deletedTableIds,
+          Array.isArray(
+            (persistedState as { deletedTableIds?: unknown }).deletedTableIds,
+          )
+            ? (persistedState as { deletedTableIds: unknown[] }).deletedTableIds
+            : [],
+        );
 
         return {
           ...nextState,
           localStateRestored: true,
+          deletedTableIds,
           currentTable: normalizeGameTable(nextState.currentTable),
-          archivedGameDays: archiveFinishedGameDay(
-            mergeGameDayArchives(
-              currentState.archivedGameDays,
-              nextState.archivedGameDays ?? [],
+          archivedGameDays: withoutDeletedTables(
+            archiveFinishedGameDay(
+              mergeGameDayArchives(
+                currentState.archivedGameDays,
+                nextState.archivedGameDays ?? [],
+              ),
+              nextState,
             ),
-            nextState,
+            deletedTableIds,
           ),
           tableOrderIds: sanitizeTableOrderIds(nextState.tableOrderIds),
         };

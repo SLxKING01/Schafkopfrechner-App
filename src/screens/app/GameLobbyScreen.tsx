@@ -18,6 +18,7 @@ import {
   ReceiptText,
   Settings,
   Spade,
+  Trash2,
 } from 'lucide-react-native';
 import type { ComponentRef, ComponentType } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -55,6 +56,7 @@ import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
 import { appAlert } from '../../lib/appAlert';
 import { useTabBarScroll } from '../../navigation/tabBarScroll';
 import type { AppStackParamList } from '../../navigation/types';
+import { deleteTable } from '../../services/game/deleteTable';
 import {
   exitSharedTable,
   openSharedTable,
@@ -78,8 +80,11 @@ import { formatOverviewMoney } from '../../utils/gameOverview';
 import {
   canStartAnotherTable,
   isParkedRunningTable,
-  RUNNING_TABLE_LIMIT_MESSAGE,
   runningTableIds,
+  runningTableLimitMessage,
+  type TableStatus,
+  tableStatus,
+  unpaidCount,
 } from '../../utils/runningTables';
 import { isWattenTable, supportedGameDays } from '../../utils/tableMode';
 import {
@@ -157,8 +162,6 @@ function suitFor(tableId: string): SchafkopfSuit {
 const openPaymentsLabel = (count: number) =>
   `${count} ${count === 1 ? 'Zahlung' : 'Zahlungen'} offen`;
 
-type TableStatus = 'running' | 'open' | 'done';
-
 type TablePreview = {
   id: string;
   name: string;
@@ -173,6 +176,8 @@ type TablePreview = {
   suit: SchafkopfSuit;
   isCurrent?: boolean;
   hasOpenPayments?: boolean;
+  /** Own tables are deleted, shared tables of others only left. */
+  deletable?: boolean;
   isFavorite?: boolean;
   sortOrder?: number;
   /** Opens the Watten counting screen instead of the Schafkopf table. */
@@ -328,14 +333,8 @@ export function GameLobbyScreen() {
     const tables: TablePreview[] = [];
     if (currentTable) {
       const games = rounds.filter((round) => !isStockBooking(round)).length;
-      const openPayments = settlements.filter(
-        (payment) => !payment.isPaid,
-      ).length;
-      const status: TableStatus = activeGame
-        ? 'running'
-        : openPayments > 0
-          ? 'open'
-          : 'done';
+      const openPayments = unpaidCount(settlements);
+      const status = tableStatus(activeGame, openPayments);
       tables.push({
         id: currentTable.id,
         isCurrent: true,
@@ -353,6 +352,8 @@ export function GameLobbyScreen() {
         balance: ownBalance(players, balances, userId),
         name: currentTable.name,
         hasOpenPayments: !activeGame && openPayments > 0,
+        deletable:
+          !currentTable.shared || currentTable.shared.ownerId === userId,
         isFavorite: currentTable.isFavorite,
         sortOrder: currentTable.sortOrder ?? 0,
         suit: suitFor(currentTable.id),
@@ -365,14 +366,9 @@ export function GameLobbyScreen() {
       // A parked running table has only provisional balances, no payments yet.
       const openPayments = day.table.isActive
         ? 0
-        : (serverOpenPayments[day.table.id] ??
-          day.settlements.filter((payment) => !payment.isPaid).length);
+        : (serverOpenPayments[day.table.id] ?? unpaidCount(day.settlements));
       const games = day.rounds.filter((round) => !isStockBooking(round)).length;
-      const status: TableStatus = day.table.isActive
-        ? 'running'
-        : openPayments > 0
-          ? 'open'
-          : 'done';
+      const status = tableStatus(day.table.isActive, openPayments);
       const lastDate = Date.parse(
         day.completedAt ?? day.rounds.at(-1)?.createdAt ?? '',
       );
@@ -396,20 +392,34 @@ export function GameLobbyScreen() {
         suit: suitFor(day.table.id),
         isCurrent: false,
         hasOpenPayments: openPayments > 0,
+        deletable: !day.table.shared || day.table.shared.ownerId === userId,
         isFavorite: day.table.isFavorite,
         sortOrder: day.table.sortOrder,
       };
     });
-    const automaticTables: TablePreview[] = remoteTables.map((remote) => ({
-      id: remote.id,
-      name: remote.name,
-      detail: `${isWattenTable(remote) ? 'Watten · ' : ''}Gemeinsamer Tisch · ${playerNames(remote.players)}`,
-      status: remote.active ? 'running' : 'done',
-      statusLabel: remote.active ? 'Läuft' : undefined,
-      suit: suitFor(remote.id),
-      isCurrent: remote.id === currentTable?.id,
-      watten: isWattenTable(remote),
-    }));
+    const automaticTables: TablePreview[] = remoteTables.map((remote) => {
+      const openPayments = remote.active
+        ? 0
+        : (serverOpenPayments[remote.id] ?? 0);
+      const status = tableStatus(remote.active, openPayments);
+      return {
+        id: remote.id,
+        name: remote.name,
+        detail: `${isWattenTable(remote) ? 'Watten · ' : ''}Gemeinsamer Tisch · ${playerNames(remote.players)}`,
+        status,
+        statusLabel:
+          status === 'running'
+            ? 'Läuft'
+            : status === 'open'
+              ? openPaymentsLabel(openPayments)
+              : undefined,
+        suit: suitFor(remote.id),
+        isCurrent: remote.id === currentTable?.id,
+        hasOpenPayments: openPayments > 0,
+        deletable: !!userId && remote.ownerId === userId,
+        watten: isWattenTable(remote),
+      };
+    });
     // Prefer the archived snapshot for a completed table, without duplicating it.
     return createUniqueTables(
       activeGame
@@ -566,22 +576,37 @@ export function GameLobbyScreen() {
         );
         return;
       }
+      const game = table.watten ? 'watten' : 'schafkopf';
       if (
         !canStartAnotherTable(
-          { activeGame, archivedGameDays, currentTable },
+          { activeGame, archivedGameDays, currentTable, settlements },
           remoteTables,
+          game,
         )
       ) {
-        appAlert('Zu viele laufende Tische', RUNNING_TABLE_LIMIT_MESSAGE);
+        appAlert('Zu viele Tische', runningTableLimitMessage(game));
         return;
       }
       navigation.navigate('CreateTable', { templateTableId: table.id });
     },
-    [activeGame, archivedGameDays, currentTable, navigation, remoteTables],
+    [
+      activeGame,
+      archivedGameDays,
+      currentTable,
+      navigation,
+      remoteTables,
+      settlements,
+    ],
   );
 
   const leaveTable = useCallback(
     (table: TablePreview) => {
+      // Own tables are deleted after a question, running or not.
+      if (table.deletable) {
+        setLeaveError('');
+        setLeaveTableCandidate(table);
+        return;
+      }
       const remote = remoteTables.find(
         (candidate) => candidate.id === table.id,
       );
@@ -685,6 +710,23 @@ export function GameLobbyScreen() {
   const confirmLeaveTable = useCallback(async () => {
     if (!leaveTableCandidate || leaving) return;
     const tableId = leaveTableCandidate.id;
+    if (leaveTableCandidate.deletable) {
+      setLeaving(true);
+      setLeaveError('');
+      try {
+        await deleteTable(tableId, leaveRemote);
+        setLeaveTableCandidate(null);
+      } catch (reason) {
+        setLeaveError(
+          reason instanceof Error
+            ? reason.message
+            : 'Der Tisch konnte nicht gelöscht werden.',
+        );
+      } finally {
+        setLeaving(false);
+      }
+      return;
+    }
     if (canLeaveShared && userId) {
       setLeaving(true);
       setLeaveError('');
@@ -712,6 +754,7 @@ export function GameLobbyScreen() {
     activeGame,
     canLeaveShared,
     currentTable?.id,
+    leaveRemote,
     leaveTableCandidate,
     leaving,
     hideTable,
@@ -1032,7 +1075,8 @@ export function GameLobbyScreen() {
       />
       <LeaveTableSheet
         tableName={leaveTableCandidate?.name ?? ''}
-        shared={canLeaveShared}
+        deleting={!!leaveTableCandidate?.deletable}
+        shared={canLeaveShared || !!leaveRemote}
         busy={leaving}
         error={leaveError}
         isActive={Boolean(
@@ -1158,7 +1202,7 @@ const TableCard = memo(function TableCard({
                 <AppText style={styles.swipeText}>Umbenennen</AppText>
               </Pressable>
               <Pressable
-                accessibilityLabel={`${table.name} verlassen`}
+                accessibilityLabel={`${table.name} ${table.deletable ? 'löschen' : 'verlassen'}`}
                 accessibilityRole="button"
                 onPress={() => {
                   swipeableMethods.close();
@@ -1171,12 +1215,14 @@ const TableCard = memo(function TableCard({
                 ]}
               >
                 <AppIcon
-                  icon={LogOut}
+                  icon={table.deletable ? Trash2 : LogOut}
                   size="md"
                   weight="strong"
                   color={screenColors.text}
                 />
-                <AppText style={styles.swipeText}>Verlassen</AppText>
+                <AppText style={styles.swipeText}>
+                  {table.deletable ? 'Löschen' : 'Verlassen'}
+                </AppText>
               </Pressable>
             </View>
           )}
@@ -1395,6 +1441,8 @@ function RenameTableSheet({
 
 type LeaveTableSheetProps = {
   tableName: string;
+  /** Deleting an own table instead of leaving one. */
+  deleting: boolean;
   shared: boolean;
   busy: boolean;
   error: string;
@@ -1406,6 +1454,7 @@ type LeaveTableSheetProps = {
 
 function LeaveTableSheet({
   tableName,
+  deleting,
   shared,
   busy,
   error,
@@ -1433,22 +1482,30 @@ function LeaveTableSheet({
         <Animated.View style={styles.dialogCard}>
           <View style={styles.leaveIcon}>
             <AppIcon
-              icon={LogOut}
+              icon={deleting ? Trash2 : LogOut}
               size="lg"
               weight="strong"
               color={authColors.errorText}
             />
           </View>
-          <AppText style={styles.sheetTitle}>Tisch verlassen?</AppText>
+          <AppText style={styles.sheetTitle}>
+            {deleting ? 'Tisch löschen?' : 'Tisch verlassen?'}
+          </AppText>
           <AppText style={styles.sheetSubtitle}>
-            Möchtest du {tableName || 'diesen Tisch'} wirklich verlassen?
+            {deleting
+              ? `„${tableName || 'Dieser Tisch'}“ wird mit allen Spielen gelöscht, auch aus der Statistik.`
+              : `Möchtest du ${tableName || 'diesen Tisch'} wirklich verlassen?`}
           </AppText>
           <AppText style={styles.leaveHint}>
-            {shared
-              ? 'Deine Zahlungen findest du danach unter „Frühere Abrechnungen“.'
-              : isActive
-                ? 'Er bleibt sichtbar, bis der Spielabend abgeschlossen und alles bezahlt ist.'
-                : 'Er wird aus deiner Übersicht entfernt.'}
+            {deleting
+              ? shared
+                ? 'Für alle am Tisch. Das lässt sich nicht rückgängig machen.'
+                : 'Das lässt sich nicht rückgängig machen.'
+              : shared
+                ? 'Deine Zahlungen findest du danach unter „Frühere Abrechnungen“.'
+                : isActive
+                  ? 'Er bleibt sichtbar, bis der Spielabend abgeschlossen und alles bezahlt ist.'
+                  : 'Er wird aus deiner Übersicht entfernt.'}
           </AppText>
           {error ? <AppText accessibilityRole="alert">{error}</AppText> : null}
 
@@ -1476,7 +1533,13 @@ function LeaveTableSheet({
               ]}
             >
               <AppText style={styles.leaveConfirmText}>
-                {busy ? 'Wird verlassen …' : 'Verlassen'}
+                {deleting
+                  ? busy
+                    ? 'Wird gelöscht …'
+                    : 'Löschen'
+                  : busy
+                    ? 'Wird verlassen …'
+                    : 'Verlassen'}
               </AppText>
             </Pressable>
           </View>

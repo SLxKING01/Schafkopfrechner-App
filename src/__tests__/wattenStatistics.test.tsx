@@ -245,9 +245,6 @@ it('keeps each game to its own menu', async () => {
   );
   expect(watten.statisticsTables.map((t) => t.name)).toEqual(['Watten']);
   expect(watten.runningTables.map((r) => r.table.name)).toEqual(['Watten']);
-  // The limit of running tables counts both games.
-  expect(schafkopf.allRunningTables).toBe(1);
-  expect(watten.allRunningTables).toBe(1);
 });
 
 it('keeps the Schafkopf statistics free of Watten and shows Watten in its own menu', async () => {

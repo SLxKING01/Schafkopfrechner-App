@@ -161,12 +161,6 @@ export function buildGameOverview(
     });
   for (const day of input.archivedGameDays)
     if (isSupportedTable(day.table)) days.set(day.table.id, day);
-  // Running tables of every game share one limit.
-  let allRunningTables = 0;
-  for (const [id, day] of days) {
-    if (!day.table.isActive) continue;
-    if (input.currentTable?.id !== id || input.activeGame) allRunningTables++;
-  }
   for (const [id, day] of days) if (!ofGame(day.table)) days.delete(id);
   function addRounds(
     key: string,
@@ -351,8 +345,6 @@ export function buildGameOverview(
     completedTables,
     activeTarget,
     activeTable: activeTarget ? input.currentTable : null,
-    /** Running tables of all games, for the shared limit. */
-    allRunningTables,
     /** The open table first, then parked ones by name. */
     runningTables: runningTables.sort(
       (a, b) =>

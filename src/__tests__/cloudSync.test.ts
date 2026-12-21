@@ -66,6 +66,7 @@ beforeEach(() => {
     lastSyncedAt: null,
     syncError: null,
     isOffline: false,
+    deletedTableIds: [],
   });
   usePlayerStore.setState({ players: [] });
   useMatchDayStore.setState({ matchDays: [], activeMatchDayId: null });
@@ -625,3 +626,54 @@ it.each([
     expect(mockRpc).not.toHaveBeenCalled();
   },
 );
+
+it('uploads a deleted table as deleted', async () => {
+  const archived = seedArchive();
+  const before = captureGameState();
+  useGameStore.setState({
+    cloudOwnerId: user.id,
+    cloudVersion: 1,
+    cloudBaseline: fingerprint(before),
+  });
+  mockRead.mockResolvedValue({
+    data: { payload: before, version: 1, updated_at: 'before' },
+    error: null,
+  });
+  expect(useGameStore.getState().deleteTable(archived.table.id)).toBe(true);
+  await syncGameState();
+  const payload = mockRpc.mock.calls[0][1].p_payload;
+  expect(payload.deletedTableIds).toEqual([archived.table.id]);
+  expect(payload.archivedGameDays).toEqual([]);
+  expect(payload.currentTable).toBeNull();
+});
+
+it('does not bring back a table another device deleted', async () => {
+  const archived = seedArchive();
+  const before = captureGameState();
+  useGameStore.setState({
+    cloudOwnerId: user.id,
+    cloudVersion: 1,
+    cloudBaseline: fingerprint(before),
+  });
+  const remote = {
+    ...before,
+    archivedGameDays: [],
+    currentTable: null,
+    players: [],
+    rounds: [],
+    balances: [],
+    settlements: [],
+    activeGame: false,
+    deletedTableIds: [archived.table.id],
+  };
+  mockRead.mockResolvedValue({
+    data: { payload: remote, version: 2, updated_at: 'now' },
+    error: null,
+  });
+  await syncGameState();
+  expect(useGameStore.getState().archivedGameDays).toEqual([]);
+  expect(useGameStore.getState().currentTable).toBeNull();
+  expect(useGameStore.getState().deletedTableIds).toEqual([archived.table.id]);
+  await syncGameState();
+  expect(mockRpc).not.toHaveBeenCalled();
+});

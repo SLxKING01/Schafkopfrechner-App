@@ -490,7 +490,7 @@ it.each([
     await act(async () => ui.view.unmount());
   },
 );
-it('shows only the running local table, not shared tables, on the dashboard', async () => {
+it('shows running shared tables of the chosen game, even before they are opened here', async () => {
   useGameStore.getState().createTable(
     'Nur im Tischreiter',
     ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, isLocal: true })),
@@ -509,12 +509,21 @@ it('shows only the running local table, not shared tables, on the dashboard', as
         players: state.players,
         active: true,
       },
+      {
+        id: 'shared-watten',
+        version: 1,
+        name: 'Watten am Stammtisch',
+        players: state.players,
+        active: true,
+        mode: 'watten',
+      },
     ],
   });
   const ui = await mountDashboard();
   const rendered = JSON.stringify(ui.view.toJSON());
   expect(rendered).toContain('Nur im Tischreiter');
-  expect(rendered).not.toContain('Gemeinsamer Tisch');
+  expect(rendered).toContain('Gemeinsamer Tisch');
+  expect(rendered).not.toContain('Watten am Stammtisch');
   expect(rendered).not.toContain('Tisch erstellen');
   expect(ui.button('Alle Tische ansehen')).toBeTruthy();
   await act(async () => ui.view.unmount());
