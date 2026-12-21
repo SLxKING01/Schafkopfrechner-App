@@ -286,8 +286,35 @@ async function publishSharedTableInternal() {
   useSharedTableStatus.setState({ error: null, conflict: null });
   return remote.code;
 }
+/** The last listing without one table, so a sync always re-reads that one. */
+function knownTablesExcept(tableId: string) {
+  return useSharedTableStatus
+    .getState()
+    .tables.filter((table) => table.id !== tableId);
+}
+/**
+ * Whether this account's copy on the device can be shown right away. A table
+ * that is finished here but running on the server was reopened: load it.
+ */
+export function isSharedTableOnDevice(tableId: string, remoteActive: boolean) {
+  const actor = useAuthStore.getState().user?.id;
+  if (!actor || localTable(tableId)?.shared?.userId !== actor) return false;
+  const state = useGameStore.getState();
+  return (
+    !remoteActive || (state.currentTable?.id === tableId && state.activeGame)
+  );
+}
+/** Catches up after a table was opened from its copy on the device. */
+export async function refreshOpenedTable() {
+  try {
+    await syncSharedTable(await refreshSharedTables());
+  } catch {
+    // The regular sync retries and reports a lasting problem.
+  }
+}
 export async function openSharedTable(tableId: string) {
-  await syncSharedTable();
+  // Unchanged tables are skipped: opening one must not wait for all others.
+  await syncSharedTable(knownTablesExcept(tableId));
   const actor = userId();
   const state = useGameStore.getState();
   if (
@@ -302,7 +329,7 @@ export async function openSharedTable(tableId: string) {
   if (parked?.table.shared?.userId === actor) {
     if (!useGameStore.getState().resumeTable(tableId))
       throw new Error('Der Tisch wurde geändert. Bitte neu öffnen.');
-    await syncSharedTable();
+    await syncSharedTable(knownTablesExcept(tableId));
     return;
   }
   // A restored cloud backup can hold this very table from before it was shared.

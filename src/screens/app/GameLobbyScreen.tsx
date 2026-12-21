@@ -22,6 +22,7 @@ import {
 import type { ComponentRef, ComponentType } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   type ListRenderItemInfo,
@@ -51,13 +52,15 @@ import { AppText } from '../../components/ui/AppText';
 import { CardShuffleLoader } from '../../components/ui/CardShuffleLoader';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useOpenPaymentCounts } from '../../hooks/useOpenPaymentCounts';
+import { useOpenSharedTable } from '../../hooks/useOpenSharedTable';
 import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
 import { appAlert } from '../../lib/appAlert';
 import type { AppStackParamList } from '../../navigation/types';
 import { deleteTable } from '../../services/game/deleteTable';
 import {
   exitSharedTable,
-  openSharedTable,
+  isSharedTableOnDevice,
+  refreshOpenedTable,
   useSharedTableStatus,
 } from '../../services/shared/sharedTables';
 import { useAuthStore } from '../../store/authStore';
@@ -540,8 +543,11 @@ export function GameLobbyScreen() {
     else navigation.navigate('CreateTable');
   }, [game, navigation]);
 
+  const { openingId, openShared } = useOpenSharedTable(navigation);
   const openTable = useCallback(
     (table: TablePreview) => {
+      // Another table is still loading; switching now would get in its way.
+      if (openingId) return;
       const game = table.watten ? 'WattenGame' : 'ActiveGame';
       if (useGameStore.getState().resumeTable(table.id)) {
         navigation.navigate(game);
@@ -550,17 +556,12 @@ export function GameLobbyScreen() {
       const remote = remoteTables.find(
         (candidate) => candidate.id === table.id,
       );
-      if (remote) {
-        void openSharedTable(table.id)
-          .then(() => {
-            if (useGameStore.getState().activeGame) navigation.navigate(game);
-            else navigation.navigate('Settlement', { tableId: table.id });
-          })
-          .catch((reason: Error) =>
-            appAlert('Tisch nicht geöffnet', reason.message),
-          );
+      if (remote && !isSharedTableOnDevice(table.id, remote.active)) {
+        void openShared(table.id);
         return;
       }
+      // The copy on this device opens at once and catches up meanwhile.
+      if (remote) void refreshOpenedTable();
       if (table.id === currentTable?.id && activeGame) {
         navigation.navigate(game);
       } else if (
@@ -575,7 +576,15 @@ export function GameLobbyScreen() {
         );
       }
     },
-    [activeGame, archivedGameDays, currentTable?.id, navigation, remoteTables],
+    [
+      activeGame,
+      archivedGameDays,
+      currentTable?.id,
+      navigation,
+      openShared,
+      openingId,
+      remoteTables,
+    ],
   );
 
   const copyTable = useCallback(
@@ -810,6 +819,7 @@ export function GameLobbyScreen() {
           last={params.item.id === lastId}
           canReorder={'drag' in params}
           isDraggingAny={activeReorderTableId !== null}
+          isOpening={params.item.id === openingId}
           isReordering={'isActive' in params ? params.isActive : false}
           onCopy={copyTable}
           onDrag={'drag' in params ? params.drag : undefined}
@@ -828,6 +838,7 @@ export function GameLobbyScreen() {
       leaveTable,
       openRenameTable,
       openTable,
+      openingId,
       toggleFavoriteTable,
     ],
   );
@@ -1095,6 +1106,8 @@ type TableCardProps = {
   first?: boolean;
   last?: boolean;
   isDraggingAny: boolean;
+  /** Being loaded from the server right now. */
+  isOpening: boolean;
   isReordering: boolean;
   table: TablePreview;
   onCopy: (table: TablePreview) => void;
@@ -1110,6 +1123,7 @@ const TableCard = memo(function TableCard({
   first = true,
   last = true,
   isDraggingAny,
+  isOpening,
   isReordering,
   table,
   onCopy,
@@ -1249,6 +1263,7 @@ const TableCard = memo(function TableCard({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${table.name} öffnen`}
+              accessibilityState={{ busy: isOpening }}
               disabled={isDraggingAny && !isReordering}
               onPress={() => onPress(table)}
               style={({ pressed }) => [
@@ -1310,7 +1325,9 @@ const TableCard = memo(function TableCard({
                   </View>
                 ) : null}
               </View>
-              {table.balance !== undefined ? (
+              {isOpening ? (
+                <ActivityIndicator color={screenColors.gold} size="small" />
+              ) : table.balance !== undefined ? (
                 <View style={styles.balance}>
                   <AppText
                     style={[

@@ -1,6 +1,6 @@
 import { Layers } from 'lucide-react-native';
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { appAlert } from '../../lib/appAlert';
@@ -40,11 +40,14 @@ function games(n: number, watten: boolean) {
  */
 export function TableLimitLock({
   game,
+  openingId = null,
   onOpenTable,
   onOpenSettlement,
   onOpenShared,
 }: {
   game: TableGame;
+  /** The shared table being loaded right now. */
+  openingId?: string | null;
   /** Opens a running table to finish it there. */
   onOpenTable: (watten: boolean) => void;
   onOpenSettlement: (tableId: string) => void;
@@ -177,6 +180,8 @@ export function TableLimitLock({
               accessibilityLabel={`${table.name} ${
                 table.action === 'finish' ? 'abschließen' : 'öffnen'
               }`}
+              accessibilityState={{ busy: table.id === openingId }}
+              disabled={openingId !== null}
               hitSlop={6}
               onPress={() => press(table)}
               style={({ pressed }) => [
@@ -184,9 +189,13 @@ export function TableLimitLock({
                 pressed && styles.pressed,
               ]}
             >
-              <AppText style={styles.actionText}>
-                {table.action === 'finish' ? 'Abschließen' : 'Öffnen'}
-              </AppText>
+              {table.id === openingId ? (
+                <ActivityIndicator color={c.goldHighlight} size="small" />
+              ) : (
+                <AppText style={styles.actionText}>
+                  {table.action === 'finish' ? 'Abschließen' : 'Öffnen'}
+                </AppText>
+              )}
             </Pressable>
           </View>
         ))}

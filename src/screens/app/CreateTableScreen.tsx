@@ -32,15 +32,13 @@ import { Notice } from '../../components/ui/Notice';
 import { PageHeader, RoundIconButton } from '../../components/ui/PageHeader';
 import { PROFILE_ACCENTS } from '../../constants/profileCustomization';
 import { useFriendProfiles } from '../../hooks/useFriendProfiles';
+import { useOpenSharedTable } from '../../hooks/useOpenSharedTable';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import { appAlert } from '../../lib/appAlert';
 import type { AppStackScreenProps } from '../../navigation/types';
 import { createLocalPlayer } from '../../services/game/addPlayer';
 import { inviteSeatedFriends } from '../../services/shared/inviteSeatedFriends';
-import {
-  openSharedTable,
-  useSharedTableStatus,
-} from '../../services/shared/sharedTables';
+import { useSharedTableStatus } from '../../services/shared/sharedTables';
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
 import {
@@ -159,6 +157,7 @@ export function CreateTableScreen({
     return null;
   }, [templateId]);
 
+  const { openingId, openShared } = useOpenSharedTable(navigation);
   // Coming from the Watten card (or a Watten template) the game is fixed.
   const [wattenOnly] = useState(
     () => route?.params?.mode === 'watten' || !!template?.settings.watten,
@@ -403,20 +402,8 @@ export function CreateTableScreen({
               onOpenSettlement={(tableId) =>
                 navigation.navigate('Settlement', { tableId })
               }
-              onOpenShared={(tableId) =>
-                void openSharedTable(tableId)
-                  .then(() => {
-                    const state = useGameStore.getState();
-                    if (state.activeGame && state.currentTable?.id === tableId)
-                      navigation.navigate(
-                        state.currentTable.watten ? 'WattenGame' : 'ActiveGame',
-                      );
-                    else navigation.navigate('Settlement', { tableId });
-                  })
-                  .catch((reason: Error) =>
-                    appAlert('Tisch nicht geöffnet', reason.message),
-                  )
-              }
+              openingId={openingId}
+              onOpenShared={(tableId) => void openShared(tableId)}
             />
           ) : (
             <>

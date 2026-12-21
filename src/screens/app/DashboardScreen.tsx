@@ -8,7 +8,13 @@ import {
   Spade,
 } from 'lucide-react-native';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { AuthBackground } from '../../components/auth/AuthBackground';
@@ -69,6 +75,7 @@ export function DashboardScreen() {
   const {
     openTarget,
     openShared,
+    openingId,
     openModes,
     openProfile,
     openStatistics,
@@ -126,7 +133,7 @@ export function DashboardScreen() {
       id: remote.id,
       name: remote.name,
       detail: `Gemeinsam · ${count(remote.players.length, 'Spieler', 'Spieler')}`,
-      open: () => openShared(remote.id),
+      open: () => void openShared(remote.id),
     })),
   ];
   const unpaid = useMemo(() => {
@@ -288,6 +295,8 @@ export function DashboardScreen() {
                   key={item.id}
                   accessibilityRole="button"
                   accessibilityLabel={`Weiterspielen an ${item.name}`}
+                  accessibilityState={{ busy: item.id === openingId }}
+                  disabled={openingId !== null}
                   onPress={item.open}
                   style={({ pressed }) => [
                     s.cardRow,
@@ -304,7 +313,9 @@ export function DashboardScreen() {
                       {item.detail}
                     </AppText>
                   </View>
-                  {index === 0 ? (
+                  {item.id === openingId ? (
+                    <ActivityIndicator color={c.goldHighlight} size="small" />
+                  ) : index === 0 ? (
                     <AppText style={s.continue}>Weiter ›</AppText>
                   ) : (
                     <AppIcon
