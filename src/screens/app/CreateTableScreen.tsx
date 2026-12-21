@@ -23,6 +23,7 @@ import { AuthBackground } from '../../components/auth/AuthBackground';
 import { GoldButton } from '../../components/auth/GoldButton';
 import { AnimalAvatar } from '../../components/game/AnimalAvatar';
 import { FriendPickerSheet } from '../../components/game/FriendPickerSheet';
+import { TableLimitLock } from '../../components/game/TableLimitLock';
 import { TableSettingsEditor } from '../../components/game/TableSettingsEditor';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppIcon } from '../../components/ui/AppIcon';
@@ -36,7 +37,10 @@ import { appAlert } from '../../lib/appAlert';
 import type { AppStackScreenProps } from '../../navigation/types';
 import { createLocalPlayer } from '../../services/game/addPlayer';
 import { inviteSeatedFriends } from '../../services/shared/inviteSeatedFriends';
-import { useSharedTableStatus } from '../../services/shared/sharedTables';
+import {
+  openSharedTable,
+  useSharedTableStatus,
+} from '../../services/shared/sharedTables';
 import { useAuthStore } from '../../store/authStore';
 import { useGameStore } from '../../store/gameStore';
 import {
@@ -390,220 +394,255 @@ export function CreateTableScreen({
             }
           />
 
-          <Animated.View entering={formEntering} style={styles.card}>
-            {wattenOnly ? null : (
-              <View style={styles.fieldGroup}>
-                <AppText style={styles.label}>Spiel</AppText>
-                <View style={styles.modes}>
-                  {GAME_MODES.map(([id, label]) => (
-                    <Pressable
-                      key={id}
-                      accessibilityRole="radio"
-                      accessibilityLabel={label}
-                      accessibilityState={{ checked: gameMode === id }}
-                      onPress={() => {
-                        setGameMode(id);
-                        setError('');
-                      }}
-                      style={[
-                        styles.mode,
-                        gameMode === id && styles.modeActive,
-                      ]}
-                    >
-                      <AppText
-                        style={[
-                          styles.modeText,
-                          gameMode === id && styles.modeTextActive,
-                        ]}
-                      >
-                        {label}
-                      </AppText>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            )}
-            <View style={styles.fieldGroup}>
-              <AppText style={styles.label}>Tischname</AppText>
-              <TextInput
-                accessibilityLabel="Tischname"
-                autoCapitalize="words"
-                keyboardAppearance="dark"
-                onBlur={() => setFocusedInput(null)}
-                onChangeText={setTableName}
-                onFocus={() => setFocusedInput('table')}
-                placeholder="z. B. Freitag Stammtisch"
-                placeholderTextColor={c.textSecondary}
-                returnKeyType="next"
-                submitBehavior="submit"
-                onSubmitEditing={() => playerInputRef.current?.focus()}
-                selectionColor={c.gold}
-                style={[
-                  styles.input,
-                  focusedInput === 'table' && styles.inputFocused,
-                ]}
-                value={tableName}
-              />
-            </View>
-
-            <View style={styles.playerHeader}>
-              <AppText style={styles.sectionTitle}>Spieler</AppText>
-              <AppText style={styles.playerCount}>
-                {players.length} / {maxPlayers}
-              </AppText>
-            </View>
-
-            <View style={styles.addPlayerRow}>
-              <TextInput
-                ref={playerInputRef}
-                accessibilityLabel="Spielername"
-                autoCapitalize="words"
-                editable={!hasReachedMaxPlayers}
-                keyboardAppearance="dark"
-                onBlur={() => setFocusedInput(null)}
-                onChangeText={(value) => {
-                  setPlayerName(value);
-                  if (error) setError('');
-                }}
-                onFocus={() => setFocusedInput('player')}
-                onSubmitEditing={canAddPlayer ? addPlayer : undefined}
-                placeholder={
-                  hasReachedMaxPlayers ? 'Tisch ist voll' : 'Spielername'
-                }
-                placeholderTextColor={c.textSecondary}
-                returnKeyType="next"
-                submitBehavior="submit"
-                selectionColor={c.gold}
-                style={[
-                  styles.input,
-                  styles.playerInput,
-                  focusedInput === 'player' && styles.inputFocused,
-                ]}
-                value={playerName}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Spielplatz am Tisch hinzufügen"
-                accessibilityState={{ disabled: !canAddPlayer }}
-                disabled={!canAddPlayer}
-                onPress={addPlayer}
-                style={({ pressed }) => [
-                  styles.addButton,
-                  !canAddPlayer && styles.disabled,
-                  pressed && canAddPlayer && styles.pressed,
-                ]}
-              >
-                <AppIcon
-                  icon={Plus}
-                  size="sm"
-                  weight="strong"
-                  color={c.goldHighlight}
-                />
-                <AppText style={styles.addButtonText}>Hinzufügen</AppText>
-              </Pressable>
-            </View>
-
-            {user?.id ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Freunde hinzufügen"
-                onPress={() => setFriendPickerVisible(true)}
-                style={({ pressed }) => [
-                  styles.friendsButton,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <AppIcon icon={UserPlus} size="sm" color={c.goldHighlight} />
-                <AppText style={styles.friendsButtonText}>
-                  Freunde hinzufügen
-                </AppText>
-              </Pressable>
-            ) : null}
-
-            <View style={styles.playerChips}>
-              {players.map((player) => (
-                <Animated.View key={player.id} entering={selectionEntering}>
-                  <PlayerPill
-                    player={player}
-                    onRemove={
-                      player.isSelf ? undefined : () => removePlayer(player.id)
-                    }
-                  />
-                </Animated.View>
-              ))}
-            </View>
-            {watten && players.length !== WATTEN_PLAYER_COUNT ? (
-              <AppText style={styles.hint}>
-                Watten spielen genau vier Spieler, zwei gegen zwei.
-              </AppText>
-            ) : !watten && players.length < 2 ? (
-              <AppText style={styles.hint}>
-                Ab zwei Spielern kann es losgehen.
-              </AppText>
-            ) : null}
-            {error ? <Notice>{error}</Notice> : null}
-            {friendsError && user?.id ? <Notice>{friendsError}</Notice> : null}
-          </Animated.View>
-
-          <Animated.View entering={formEntering} style={styles.card}>
-            <AppText style={styles.sectionTitle}>Regeln & Tarife</AppText>
-            {watten ? (
-              <View style={styles.fieldGroup}>
-                <AppText style={styles.label}>
-                  Wer trägt die Punkte ein?
-                </AppText>
-                <View style={styles.modes} accessibilityRole="radiogroup">
-                  {ENTRY_MODES.map(([id, label]) => {
-                    const checked = (wattenSettings.entry ?? 'teams') === id;
-                    return (
-                      <Pressable
-                        key={id}
-                        accessibilityRole="radio"
-                        accessibilityLabel={label}
-                        accessibilityState={{ checked }}
-                        onPress={() =>
-                          setWattenSettings((current) => ({
-                            ...current,
-                            entry: id,
-                          }))
-                        }
-                        style={[styles.mode, checked && styles.modeActive]}
-                      >
-                        <AppText
+          {limitReached ? (
+            <TableLimitLock
+              game={gameMode}
+              onOpenTable={(isWatten) =>
+                navigation.navigate(isWatten ? 'WattenGame' : 'ActiveGame')
+              }
+              onOpenSettlement={(tableId) =>
+                navigation.navigate('Settlement', { tableId })
+              }
+              onOpenShared={(tableId) =>
+                void openSharedTable(tableId)
+                  .then(() => {
+                    const state = useGameStore.getState();
+                    if (state.activeGame && state.currentTable?.id === tableId)
+                      navigation.navigate(
+                        state.currentTable.watten ? 'WattenGame' : 'ActiveGame',
+                      );
+                    else navigation.navigate('Settlement', { tableId });
+                  })
+                  .catch((reason: Error) =>
+                    appAlert('Tisch nicht geöffnet', reason.message),
+                  )
+              }
+            />
+          ) : (
+            <>
+              <Animated.View entering={formEntering} style={styles.card}>
+                {wattenOnly ? null : (
+                  <View style={styles.fieldGroup}>
+                    <AppText style={styles.label}>Spiel</AppText>
+                    <View style={styles.modes}>
+                      {GAME_MODES.map(([id, label]) => (
+                        <Pressable
+                          key={id}
+                          accessibilityRole="radio"
+                          accessibilityLabel={label}
+                          accessibilityState={{ checked: gameMode === id }}
+                          onPress={() => {
+                            setGameMode(id);
+                            setError('');
+                          }}
                           style={[
-                            styles.modeText,
-                            checked && styles.modeTextActive,
+                            styles.mode,
+                            gameMode === id && styles.modeActive,
                           ]}
                         >
-                          {label}
-                        </AppText>
-                      </Pressable>
-                    );
-                  })}
+                          <AppText
+                            style={[
+                              styles.modeText,
+                              gameMode === id && styles.modeTextActive,
+                            ]}
+                          >
+                            {label}
+                          </AppText>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                )}
+                <View style={styles.fieldGroup}>
+                  <AppText style={styles.label}>Tischname</AppText>
+                  <TextInput
+                    accessibilityLabel="Tischname"
+                    autoCapitalize="words"
+                    keyboardAppearance="dark"
+                    onBlur={() => setFocusedInput(null)}
+                    onChangeText={setTableName}
+                    onFocus={() => setFocusedInput('table')}
+                    placeholder="z. B. Freitag Stammtisch"
+                    placeholderTextColor={c.textSecondary}
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => playerInputRef.current?.focus()}
+                    selectionColor={c.gold}
+                    style={[
+                      styles.input,
+                      focusedInput === 'table' && styles.inputFocused,
+                    ]}
+                    value={tableName}
+                  />
                 </View>
-                <AppText style={styles.hint}>
-                  {
-                    ENTRY_MODES.find(
-                      ([id]) => id === (wattenSettings.entry ?? 'teams'),
-                    )?.[2]
-                  }{' '}
-                  Im Tisch-Menü lässt sich das jederzeit umstellen.
-                </AppText>
-              </View>
-            ) : null}
-            <TableSettingsEditor
-              settings={editorSettings}
-              onChange={changeSettings}
-            />
-          </Animated.View>
 
-          {!limitReached ? (
-            <AppText style={styles.hint}>
-              {activeGame
-                ? `Der laufende Tisch bleibt unter „Tische“ erhalten. Bis zu ${MAX_RUNNING_TABLES} Tische je Spiel können gleichzeitig laufen.`
-                : `Bis zu ${MAX_RUNNING_TABLES} Tische je Spiel können gleichzeitig laufen.`}
-            </AppText>
-          ) : null}
+                <View style={styles.playerHeader}>
+                  <AppText style={styles.sectionTitle}>Spieler</AppText>
+                  <AppText style={styles.playerCount}>
+                    {players.length} / {maxPlayers}
+                  </AppText>
+                </View>
+
+                <View style={styles.addPlayerRow}>
+                  <TextInput
+                    ref={playerInputRef}
+                    accessibilityLabel="Spielername"
+                    autoCapitalize="words"
+                    editable={!hasReachedMaxPlayers}
+                    keyboardAppearance="dark"
+                    onBlur={() => setFocusedInput(null)}
+                    onChangeText={(value) => {
+                      setPlayerName(value);
+                      if (error) setError('');
+                    }}
+                    onFocus={() => setFocusedInput('player')}
+                    onSubmitEditing={canAddPlayer ? addPlayer : undefined}
+                    placeholder={
+                      hasReachedMaxPlayers ? 'Tisch ist voll' : 'Spielername'
+                    }
+                    placeholderTextColor={c.textSecondary}
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    selectionColor={c.gold}
+                    style={[
+                      styles.input,
+                      styles.playerInput,
+                      focusedInput === 'player' && styles.inputFocused,
+                    ]}
+                    value={playerName}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Spielplatz am Tisch hinzufügen"
+                    accessibilityState={{ disabled: !canAddPlayer }}
+                    disabled={!canAddPlayer}
+                    onPress={addPlayer}
+                    style={({ pressed }) => [
+                      styles.addButton,
+                      !canAddPlayer && styles.disabled,
+                      pressed && canAddPlayer && styles.pressed,
+                    ]}
+                  >
+                    <AppIcon
+                      icon={Plus}
+                      size="sm"
+                      weight="strong"
+                      color={c.goldHighlight}
+                    />
+                    <AppText style={styles.addButtonText}>Hinzufügen</AppText>
+                  </Pressable>
+                </View>
+
+                {user?.id ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Freunde hinzufügen"
+                    onPress={() => setFriendPickerVisible(true)}
+                    style={({ pressed }) => [
+                      styles.friendsButton,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <AppIcon
+                      icon={UserPlus}
+                      size="sm"
+                      color={c.goldHighlight}
+                    />
+                    <AppText style={styles.friendsButtonText}>
+                      Freunde hinzufügen
+                    </AppText>
+                  </Pressable>
+                ) : null}
+
+                <View style={styles.playerChips}>
+                  {players.map((player) => (
+                    <Animated.View key={player.id} entering={selectionEntering}>
+                      <PlayerPill
+                        player={player}
+                        onRemove={
+                          player.isSelf
+                            ? undefined
+                            : () => removePlayer(player.id)
+                        }
+                      />
+                    </Animated.View>
+                  ))}
+                </View>
+                {watten && players.length !== WATTEN_PLAYER_COUNT ? (
+                  <AppText style={styles.hint}>
+                    Watten spielen genau vier Spieler, zwei gegen zwei.
+                  </AppText>
+                ) : !watten && players.length < 2 ? (
+                  <AppText style={styles.hint}>
+                    Ab zwei Spielern kann es losgehen.
+                  </AppText>
+                ) : null}
+                {error ? <Notice>{error}</Notice> : null}
+                {friendsError && user?.id ? (
+                  <Notice>{friendsError}</Notice>
+                ) : null}
+              </Animated.View>
+
+              <Animated.View entering={formEntering} style={styles.card}>
+                <AppText style={styles.sectionTitle}>Regeln & Tarife</AppText>
+                {watten ? (
+                  <View style={styles.fieldGroup}>
+                    <AppText style={styles.label}>
+                      Wer trägt die Punkte ein?
+                    </AppText>
+                    <View style={styles.modes} accessibilityRole="radiogroup">
+                      {ENTRY_MODES.map(([id, label]) => {
+                        const checked =
+                          (wattenSettings.entry ?? 'teams') === id;
+                        return (
+                          <Pressable
+                            key={id}
+                            accessibilityRole="radio"
+                            accessibilityLabel={label}
+                            accessibilityState={{ checked }}
+                            onPress={() =>
+                              setWattenSettings((current) => ({
+                                ...current,
+                                entry: id,
+                              }))
+                            }
+                            style={[styles.mode, checked && styles.modeActive]}
+                          >
+                            <AppText
+                              style={[
+                                styles.modeText,
+                                checked && styles.modeTextActive,
+                              ]}
+                            >
+                              {label}
+                            </AppText>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    <AppText style={styles.hint}>
+                      {
+                        ENTRY_MODES.find(
+                          ([id]) => id === (wattenSettings.entry ?? 'teams'),
+                        )?.[2]
+                      }{' '}
+                      Im Tisch-Menü lässt sich das jederzeit umstellen.
+                    </AppText>
+                  </View>
+                ) : null}
+                <TableSettingsEditor
+                  settings={editorSettings}
+                  onChange={changeSettings}
+                />
+              </Animated.View>
+
+              <AppText style={styles.hint}>
+                {activeGame
+                  ? `Der laufende Tisch bleibt unter „Tische“ erhalten. Bis zu ${MAX_RUNNING_TABLES} Tische je Spiel können gleichzeitig laufen.`
+                  : `Bis zu ${MAX_RUNNING_TABLES} Tische je Spiel können gleichzeitig laufen.`}
+              </AppText>
+            </>
+          )}
         </ScrollView>
 
         <View
@@ -612,25 +651,21 @@ export function CreateTableScreen({
             { paddingBottom: Math.max(insets.bottom, authSpacing.md) },
           ]}
         >
-          {/* The reason the start button is locked sits right above it. */}
-          {limitReached ? (
-            <AppText accessibilityRole="alert" style={styles.blockedReason}>
-              {limitMessage}
-            </AppText>
-          ) : null}
           <View style={styles.bottomButtons}>
             <AppButton
-              title="Abbrechen"
+              title={limitReached ? 'Zurück' : 'Abbrechen'}
               variant="secondary"
               onPress={closeCreateTable}
               style={styles.cancel}
             />
-            <GoldButton
-              title="Tisch starten"
-              disabled={!canCreateTable}
-              onPress={() => void startGame()}
-              style={styles.start}
-            />
+            {limitReached ? null : (
+              <GoldButton
+                title="Tisch starten"
+                disabled={!canCreateTable}
+                onPress={() => void startGame()}
+                style={styles.start}
+              />
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -805,11 +840,6 @@ const styles = StyleSheet.create({
     paddingTop: authSpacing.md,
   },
   bottomButtons: { flexDirection: 'row', gap: authSpacing.md },
-  blockedReason: {
-    ...authTextStyles.caption,
-    color: c.textSecondary,
-    textAlign: 'center',
-  },
   cancel: { flex: 1, minHeight: 56 },
   start: { flex: 2 },
   disabled: { opacity: 0.45 },

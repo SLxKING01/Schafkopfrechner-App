@@ -215,7 +215,7 @@ it('deletes a completed own table for good', async () => {
   await act(async () => view.unmount());
 });
 
-it('groups running tables before finished ones and keeps a pin after reopening', async () => {
+it('shows one group at a time and keeps a pin after reopening', async () => {
   const players = [
     { id: 'a', name: 'Anna', isLocal: true },
     { id: 'b', name: 'Max', isLocal: true },
@@ -231,29 +231,28 @@ it('groups running tables before finished ones and keeps a pin after reopening',
     view.root
       .findByType(FlatList)
       .props.data.map(
-        (table: {
-          name: string;
-          status: string;
-          groupStart?: boolean;
-          isFavorite?: boolean;
-        }) => [
+        (table: { name: string; status: string; isFavorite?: boolean }) => [
           table.name,
           table.status,
-          !!table.groupStart,
           !!table.isFavorite,
         ],
       );
-  expect(rows()).toEqual([
-    ['Laufender Abend', 'running', true, false],
-    ['Fertiger Abend', 'done', true, false],
-  ]);
-  expect(
-    view.root.findAllByProps({ children: 'Laufend' }).length,
-  ).toBeGreaterThan(0);
-  expect(
-    view.root.findAllByProps({ children: 'Abgeschlossen' }).length,
-  ).toBeGreaterThan(0);
-  const finished = view.root.findByType(FlatList).props.data[1];
+  const tab = (label: string) =>
+    view.root
+      .findAllByProps({ accessibilityRole: 'tab', accessibilityLabel: label })
+      .find(
+        (node: { props: { onPress?: unknown } }) =>
+          typeof node.props.onPress === 'function',
+      )!;
+  // Running tables come first; the other groups wait behind their tab.
+  expect(rows()).toEqual([['Laufender Abend', 'running', false]]);
+  expect(tab('Laufende Tische: 1').props.accessibilityState).toEqual({
+    selected: true,
+  });
+  expect(tab('Tische mit offenen Zahlungen: 0')).toBeTruthy();
+  await act(async () => tab('Fertige Tische: 1').props.onPress());
+  expect(rows()).toEqual([['Fertiger Abend', 'done', false]]);
+  const finished = view.root.findByType(FlatList).props.data[0];
   const card = view.root.findAll(
     (node: { props: { table?: { id: string }; onToggleFavorite?: unknown } }) =>
       node.props.table?.id === finished.id &&
@@ -267,36 +266,10 @@ it('groups running tables before finished ones and keeps a pin after reopening',
   await act(async () => {
     view = renderer.create(<GameLobbyScreen />);
   });
-  expect(rows()[1]).toEqual(['Fertiger Abend', 'done', true, true]);
+  await act(async () => tab('Fertige Tische: 1').props.onPress());
+  expect(rows()).toEqual([['Fertiger Abend', 'done', true]]);
   await act(async () => view.unmount());
 });
-
-it.each([false, true])(
-  'opens the defaults for new tables, active table=%s',
-  async (active) => {
-    if (active)
-      useGameStore.getState().createTable('Regeltest', [
-        { id: 'a', name: 'Anna', isLocal: true },
-        { id: 'b', name: 'Max', isLocal: true },
-      ]);
-    let view: ReturnType<typeof renderer.create>;
-    await act(async () => {
-      view = renderer.create(<GameLobbyScreen />);
-    });
-    const label = 'Standard-Tischeinstellungen öffnen';
-    const button = view.root
-      .findAllByProps({ accessibilityLabel: label })
-      .find(
-        (node: { props: { onPress?: unknown } }) =>
-          typeof node.props.onPress === 'function',
-      )!;
-    await act(async () => button.props.onPress());
-    expect(mockNavigate).toHaveBeenCalledWith('TableDefaults', {
-      game: 'schafkopf',
-    });
-    await act(async () => view.unmount());
-  },
-);
 
 it.each(['web', 'ios'] as const)(
   'asks before deleting a running table on %s',
@@ -362,7 +335,19 @@ it('opens an archived evening alongside a new table and updates only its payment
   await act(async () => {
     lobby = renderer.create(<GameLobbyScreen />);
   });
-  expect(lobby.root.findByType(FlatList).props.data).toHaveLength(2);
+  expect(lobby.root.findByType(FlatList).props.data).toHaveLength(1);
+  // The archived evening has open payments: it waits behind its tab.
+  await act(async () =>
+    lobby.root
+      .findAllByProps({ accessibilityRole: 'tab' })
+      .find(
+        (node: { props: { accessibilityLabel?: string; onPress?: unknown } }) =>
+          node.props.accessibilityLabel === 'Tische mit offenen Zahlungen: 1' &&
+          typeof node.props.onPress === 'function',
+      )!
+      .props.onPress(),
+  );
+  expect(lobby.root.findByType(FlatList).props.data).toHaveLength(1);
   await act(async () =>
     lobby.root
       .findByProps({ accessibilityLabel: 'Archivabend öffnen' })

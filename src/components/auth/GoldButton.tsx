@@ -55,10 +55,19 @@ export function GoldButton({
         onPressOut={onPressOut}
       >
         <LinearGradient
-          colors={[authColors.goldHighlight, authColors.gold, '#B88920']}
+          // A locked button must not look ready to press.
+          colors={
+            disabled
+              ? [authColors.disabled, authColors.disabled]
+              : [authColors.goldHighlight, authColors.gold, '#B88920']
+          }
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={[styles.button, compact && styles.compact]}
+          style={[
+            styles.button,
+            compact && styles.compact,
+            disabled && styles.disabled,
+          ]}
         >
           {loading ? (
             <ActivityIndicator color={authColors.onGold} size="small" />
@@ -67,7 +76,11 @@ export function GoldButton({
           )}
           <AppText
             numberOfLines={1}
-            style={[styles.text, compact && styles.compactText]}
+            style={[
+              styles.text,
+              compact && styles.compactText,
+              disabled && styles.disabledText,
+            ]}
           >
             {title}
           </AppText>
@@ -93,6 +106,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: authSpacing.lg,
   },
   compactText: { fontSize: authTypography.label },
+  disabled: { elevation: 0, shadowOpacity: 0 },
+  disabledText: { color: authColors.textFaint },
   text: {
     ...authTextStyles.button,
     color: authColors.onGold,
