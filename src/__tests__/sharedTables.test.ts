@@ -1,4 +1,5 @@
 import {
+  isSharedTableOnDevice,
   loadSharedTableAfterConflict,
   openSharedTable,
   publishSharedTable,
@@ -504,6 +505,41 @@ it('skips an unchanged full table read when discovery confirms the synced versio
     'sk_live_command',
     expect.objectContaining({ p_action: 'read' }),
   );
+});
+it('opens a shared table without re-reading the unchanged others', async () => {
+  await publishSharedTable();
+  const summaries = await refreshSharedTables();
+  expect(summaries).toHaveLength(1);
+  const known = remote.id;
+  const other = clone(remote);
+  other.id = 'other-table';
+  other.payload.currentTable.id = other.id;
+  mockRpc.mockClear();
+  mockRpc.mockImplementation(async () => ({
+    data: { ...clone(other), ownerId: 'phone-b', role: 'write' },
+    error: null,
+  }));
+  await openSharedTable(other.id);
+  expect(mockRpc.mock.calls.map(([, params]) => params.p_table_id)).toEqual([
+    other.id,
+  ]);
+  expect(useGameStore.getState().currentTable!.id).toBe(other.id);
+  // The table left behind stays on the device.
+  expect(
+    useGameStore.getState().archivedGameDays.map((day) => day.table.id),
+  ).toContain(known);
+});
+it('shows a copy at once only if it belongs to this account and is not outdated', async () => {
+  await publishSharedTable();
+  const id = remote.id;
+  expect(isSharedTableOnDevice(id, true)).toBe(true);
+  expect(isSharedTableOnDevice('elsewhere', true)).toBe(false);
+  useGameStore.getState().finishGameDay();
+  expect(isSharedTableOnDevice(id, false)).toBe(true);
+  // Reopened on the server: the finished copy is out of date.
+  expect(isSharedTableOnDevice(id, true)).toBe(false);
+  actor('phone-b');
+  expect(isSharedTableOnDevice(id, false)).toBe(false);
 });
 it('automatically publishes a local table associated with the current account', async () => {
   const first = useGameStore.getState().players[0];

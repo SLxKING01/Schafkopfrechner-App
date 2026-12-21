@@ -1,19 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act } from 'react';
-import { FlatList, Platform } from 'react-native';
+import { ActivityIndicator, FlatList, Platform } from 'react-native';
 
 import { GoldButton } from '../components/auth/GoldButton';
 import { MatchHistoryCard } from '../components/game/MatchHistoryCard';
 import { SettlementCard } from '../components/game/SettlementCard';
 import { GameLobbyScreen } from '../screens/app/GameLobbyScreen';
 import { SettlementScreen } from '../screens/app/SettlementScreen';
+import * as sharedTables from '../services/shared/sharedTables';
 import { reliableStorage } from '../storage/reliableStorage';
+import { useAuthStore } from '../store/authStore';
 import { useGameModeStore } from '../store/gameModeStore';
 import { useGameStore } from '../store/gameStore';
 import { seedLegacyRound } from '../testUtils/seedLegacyRound';
 
 const renderer = jest.requireActual('react-test-renderer');
 const mockNavigate = jest.fn();
+const mockNavigation = { navigate: mockNavigate, isFocused: () => true };
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
   SafeAreaInsetsContext: jest.requireActual('react').createContext(null),
@@ -26,7 +29,7 @@ jest.mock('react-native', () => {
   });
 });
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => mockNavigation,
   useScrollToTop: () => undefined,
   useFocusEffect: (effect: () => void | (() => void)) =>
     jest.requireActual('react').useEffect(effect, [effect]),
@@ -80,6 +83,11 @@ beforeEach(() => {
     tableOrderIds: [],
   });
   useGameModeStore.setState({ game: 'schafkopf' });
+  useAuthStore.setState({ user: null });
+  sharedTables.useSharedTableStatus.setState({
+    tables: [],
+    tablesUserId: null,
+  });
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -150,6 +158,76 @@ it('opens a real table on the web', async () => {
   expect(
     view.root.findAllByProps({ title: 'Am Tisch weiterspielen' }),
   ).toHaveLength(0);
+  await act(async () => view.unmount());
+});
+
+function listShared(id: string, name: string) {
+  useAuthStore.setState({ user: { id: 'me', user_metadata: {} } as never });
+  sharedTables.useSharedTableStatus.setState({
+    tablesUserId: 'me',
+    tables: [
+      { id, name, active: true, ownerId: 'me', version: 1, players: [] },
+    ],
+  });
+}
+
+it('shows that a shared table is loading until it opens', async () => {
+  listShared('remote-1', 'Ferntisch');
+  let finish!: () => void;
+  const open = jest
+    .spyOn(sharedTables, 'openSharedTable')
+    .mockImplementation(() => new Promise<void>((done) => (finish = done)));
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(<GameLobbyScreen />);
+  });
+  const row = () =>
+    view.root.findByProps({ accessibilityLabel: 'Ferntisch öffnen' });
+  expect(view!.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+  await act(async () => row().props.onPress());
+  expect(row().props.accessibilityState).toEqual({ busy: true });
+  expect(view!.root.findAllByType(ActivityIndicator)).toHaveLength(1);
+  expect(mockNavigate).not.toHaveBeenCalled();
+  // A second tap does not load it again.
+  await act(async () => row().props.onPress());
+  expect(open).toHaveBeenCalledTimes(1);
+  await act(async () => finish());
+  expect(mockNavigate).toHaveBeenCalledWith('Settlement', {
+    tableId: 'remote-1',
+  });
+  expect(view!.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+  await act(async () => view.unmount());
+});
+
+it('opens a shared table on this device without waiting for the server', async () => {
+  useGameStore.getState().createTable('Unser Tisch', [
+    { id: 'a', name: 'Anna', isLocal: true },
+    { id: 'b', name: 'Max', isLocal: true },
+  ]);
+  const table = useGameStore.getState().currentTable!;
+  useGameStore.setState({
+    currentTable: {
+      ...table,
+      shared: { userId: 'me', ownerId: 'me', version: 1 } as never,
+    },
+  });
+  listShared(table.id, 'Unser Tisch');
+  const open = jest.spyOn(sharedTables, 'openSharedTable');
+  const refresh = jest
+    .spyOn(sharedTables, 'refreshOpenedTable')
+    .mockImplementation(() => new Promise<void>(() => undefined));
+  let view: ReturnType<typeof renderer.create>;
+  await act(async () => {
+    view = renderer.create(<GameLobbyScreen />);
+  });
+  await act(async () => {
+    view.root
+      .findByProps({ accessibilityLabel: 'Unser Tisch öffnen' })
+      .props.onPress();
+  });
+  expect(mockNavigate).toHaveBeenCalledWith('ActiveGame');
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(open).not.toHaveBeenCalled();
   await act(async () => view.unmount());
 });
 
