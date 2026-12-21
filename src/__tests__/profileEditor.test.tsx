@@ -13,6 +13,9 @@ import { useProfileStore } from '../store/profileStore';
 import type { OwnProfile } from '../types/profile';
 const renderer = jest.requireActual('react-test-renderer');
 jest.mock('../lib/supabase', () => ({ supabase: {} }));
+jest.mock('../components/ui/InteractionSheet', () => ({
+  InteractionSheet: jest.requireActual('react-native').View,
+}));
 jest.mock('../services/profile/profiles', () => ({
   saveOwnProfile: jest.fn(),
   readOwnProfile: jest.fn(),
@@ -158,7 +161,8 @@ it('retains the draft after failure and closes only after a successful retry', a
 });
 it('enables saving only after a change', async () => {
   const ui = await mount();
-  expect(ui.button('Speichern').props.disabled).toBe(true);
+  expect(ui.button('Speichern')).toBeUndefined();
+  expect(JSON.stringify(ui.view.toJSON())).toContain('Keine Änderungen');
   await ui.type('Vorname', 'Zoë');
   expect(ui.button('Speichern').props.disabled).toBe(false);
   await act(async () => ui.view.unmount());
@@ -194,7 +198,7 @@ it('picks the birthday from the calendar and allows removal', async () => {
   expect(ui.button('Speichern').props.disabled).toBe(false);
   await ui.press('Geburtsdatum');
   await ui.press('Entfernen');
-  expect(ui.button('Speichern').props.disabled).toBe(true);
+  expect(ui.button('Speichern')).toBeUndefined();
   await ui.press('Geburtsdatum');
   await ui.press('2000');
   await ui.press('Februar');
@@ -221,10 +225,21 @@ it('retains drafts on the common close path used by back gestures', async () => 
 });
 it('keeps photo-picker cancellation harmless', async () => {
   const ui = await mount();
-  await ui.press('Foto wählen');
+  await ui.press('Profilbild ändern');
+  await ui.press('Foto');
   expect(selectProfilePhoto).toHaveBeenCalledWith(initial.id);
   expect(saveOwnProfile).not.toHaveBeenCalled();
   expect(useProfileStore.getState().profile?.avatarKind).toBe('none');
+  await act(async () => ui.view.unmount());
+});
+it('takes an animal and colour from the picture sheet only on Übernehmen', async () => {
+  const ui = await mount();
+  await ui.press('Profilbild ändern');
+  await ui.press('Tier');
+  await ui.press('Tieravatar Fuchs');
+  expect(ui.button('Speichern')).toBeUndefined();
+  await ui.press('Übernehmen');
+  expect(ui.button('Speichern').props.disabled).toBe(false);
   await act(async () => ui.view.unmount());
 });
 it('shows the other device’s version and rebases only after explicit choice', async () => {

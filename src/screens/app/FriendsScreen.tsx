@@ -522,7 +522,7 @@ export function FriendsContent({
       ? [
           {
             key: 'friends',
-            title: 'Deine Freunde',
+            title: '',
             relation: 'friend',
             data: data?.friends ?? [],
           },
@@ -531,7 +531,7 @@ export function FriendsContent({
         ? [
             {
               key: 'blocked',
-              title: 'Von dir blockiert',
+              title: '',
               relation: 'blocked',
               data: data?.blocked ?? [],
             },
@@ -568,72 +568,52 @@ export function FriendsContent({
       <PageHeader title="Freunde" onBack={onBack} />
       {data ? (
         <View style={[s.card, s.codeCard]}>
-          <AppText style={s.hint}>Dein Freundescode</AppText>
-          <AppText
-            selectable
-            accessibilityLabel="Mein Freundescode"
-            style={s.code}
-          >
-            {formatFriendCode(data.code)}
-          </AppText>
-          <View style={s.buttonRow}>
+          {copied ? (
+            <View style={s.copiedContent}>
+              <AppIcon icon={Check} size="sm" color={c.accentGreen} />
+              <AppText style={s.copiedText}>Kopiert</AppText>
+            </View>
+          ) : (
+            <AppText style={s.hint}>Dein Code</AppText>
+          )}
+          <View style={s.codeRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                copied
+                  ? 'Freundescode kopiert'
+                  : `Freundescode ${formatFriendCode(data.code)} kopieren`
+              }
+              onPress={copyCode}
+              style={({ pressed }) => [s.flex, pressed && { opacity: 0.7 }]}
+            >
+              <AppText
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+                style={s.code}
+              >
+                {formatFriendCode(data.code)}
+              </AppText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Freundescode als QR-Code zeigen"
+              hitSlop={4}
+              onPress={() => setShowQr(true)}
+              style={({ pressed }) => [
+                s.iconButton,
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <AppIcon icon={QrCodeIcon} size="md" color={c.goldHighlight} />
+            </Pressable>
             <AppButton
               title="Teilen"
               variant="secondary"
               onPress={() => void shareCode()}
-              style={s.flex}
+              style={s.shareButton}
             />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={copied ? 'Code kopiert' : 'Code kopieren'}
-              onPress={copyCode}
-              style={({ pressed }) => [
-                s.secondaryButton,
-                copied && s.copiedButton,
-                pressed && { opacity: 0.8 },
-              ]}
-            >
-              {copied ? (
-                <View style={s.copiedContent}>
-                  <AppIcon icon={Check} size="sm" color={c.accentGreen} />
-                  <AppText style={s.copiedText}>Kopiert</AppText>
-                </View>
-              ) : (
-                <AppText style={s.secondaryText}>Kopieren</AppText>
-              )}
-            </Pressable>
-          </View>
-          <View style={s.buttonRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Freundescode als QR-Code zeigen"
-              onPress={() => setShowQr(true)}
-              style={({ pressed }) => [
-                s.secondaryButton,
-                pressed && { opacity: 0.8 },
-              ]}
-            >
-              <View style={s.copiedContent}>
-                <AppIcon icon={QrCodeIcon} size="sm" color={c.goldHighlight} />
-                <AppText style={s.secondaryText}>QR-Code</AppText>
-              </View>
-            </Pressable>
-            {canScan ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="QR-Code eines Freundes scannen"
-                onPress={() => void scanCode()}
-                style={({ pressed }) => [
-                  s.secondaryButton,
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <View style={s.copiedContent}>
-                  <AppIcon icon={ScanLine} size="sm" color={c.goldHighlight} />
-                  <AppText style={s.secondaryText}>Scannen</AppText>
-                </View>
-              </Pressable>
-            ) : null}
           </View>
         </View>
       ) : null}
@@ -675,6 +655,17 @@ export function FriendsContent({
             disabled={searching || unavailable || !validFriendCode(code)}
             onPress={search}
           />
+          {canScan ? (
+            <AppButton
+              title="QR-Code scannen"
+              accessibilityLabel="QR-Code eines Freundes scannen"
+              variant="secondary"
+              icon={
+                <AppIcon icon={ScanLine} size="sm" color={c.goldHighlight} />
+              }
+              onPress={() => void scanCode()}
+            />
+          ) : null}
           {searchError ? <Notice>{searchError}</Notice> : null}
           {result?.status === 'not_found' ? (
             <AppText style={s.hint}>
@@ -783,9 +774,11 @@ export function FriendsContent({
           onRefresh={() => refreshFriends(actor)}
           renderSectionHeader={({ section }) => (
             <View style={s.section}>
-              <AppText accessibilityRole="header" variant="subtitle">
-                {section.title}
-              </AppText>
+              {section.title ? (
+                <AppText accessibilityRole="header" variant="subtitle">
+                  {section.title}
+                </AppText>
+              ) : null}
               {!section.data.length ? (
                 <AppText style={s.hint}>
                   {section.key === 'friends'
@@ -797,9 +790,17 @@ export function FriendsContent({
               ) : null}
             </View>
           )}
-          renderItem={({ item, section }) => (
+          renderItem={({ item, section, index }) => (
             <View
-              style={[s.card, section.relation === 'incoming' && s.incoming]}
+              style={
+                section.relation === 'incoming'
+                  ? [s.card, s.incoming]
+                  : [
+                      s.listRow,
+                      index === 0 && s.listFirst,
+                      index === section.data.length - 1 && s.listLast,
+                    ]
+              }
             >
               <View style={s.rowHead}>
                 <ContactIdentity
@@ -1023,8 +1024,14 @@ function ContactIdentity({
     </View>
   );
 }
-function ContactSeparator() {
-  return <View style={{ height: sp.md }} />;
+function ContactSeparator({
+  section,
+}: {
+  section: { relation: FriendRelation | 'blocked' };
+}) {
+  return section.relation === 'incoming' ? (
+    <View style={{ height: sp.md }} />
+  ) : null;
 }
 function TextAction({
   title,
@@ -1074,7 +1081,8 @@ const s = StyleSheet.create({
     gap: sp.md,
   },
   code: {
-    fontSize: authTypography.metric,
+    fontSize: authTypography.subtitle,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
     letterSpacing: 1,
     color: c.gold,
@@ -1123,7 +1131,38 @@ const s = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'center',
   },
-  codeCard: { borderColor: c.borderGold },
+  codeCard: { borderColor: c.borderGold, gap: sp.xs },
+  codeRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
+  iconButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: c.borderGold,
+  },
+  shareButton: { minHeight: 44, paddingHorizontal: sp.md },
+  listRow: {
+    backgroundColor: c.surfaceElevated,
+    borderColor: c.borderSoft,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: sp.lg,
+    paddingVertical: sp.md,
+    gap: sp.sm,
+  },
+  listFirst: {
+    borderTopWidth: 1,
+    borderTopLeftRadius: authRadius.lg,
+    borderTopRightRadius: authRadius.lg,
+  },
+  listLast: {
+    borderBottomWidth: 1,
+    borderBottomLeftRadius: authRadius.lg,
+    borderBottomRightRadius: authRadius.lg,
+  },
   qrCard: { alignItems: 'center' },
   qrFrame: {
     backgroundColor: '#FFFFFF',

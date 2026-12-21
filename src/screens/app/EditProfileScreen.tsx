@@ -3,7 +3,7 @@ import {
   usePreventRemove,
 } from '@react-navigation/native';
 import * as crypto from 'expo-crypto';
-import { Camera, User } from 'lucide-react-native';
+import { Pencil } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -18,20 +18,14 @@ import {
 import { AuthBackground } from '../../components/auth/AuthBackground';
 import { AuthInput } from '../../components/auth/AuthInput';
 import { GoldButton } from '../../components/auth/GoldButton';
-import { AnimalAvatar } from '../../components/game/AnimalAvatar';
 import { BirthDatePicker } from '../../components/profile/BirthDatePicker';
 import { ProfileAvatar } from '../../components/profile/ProfileAvatar';
+import { ProfilePictureSheet } from '../../components/profile/ProfilePictureSheet';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppIcon } from '../../components/ui/AppIcon';
 import { AppText } from '../../components/ui/AppText';
 import { Notice } from '../../components/ui/Notice';
 import { PageHeader } from '../../components/ui/PageHeader';
-import {
-  ANIMAL_AVATAR_IDS,
-  ANIMAL_AVATAR_LABELS,
-  PROFILE_ACCENT_LABELS,
-  PROFILE_ACCENTS,
-} from '../../constants/profileCustomization';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import type { AppStackScreenProps } from '../../navigation/types';
 import {
@@ -144,7 +138,7 @@ export function ProfileEditor({
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState('');
   const [closeChoice, setCloseChoice] = useState(false);
-  const [showAnimals, setShowAnimals] = useState(false);
+  const [showPicture, setShowPicture] = useState(false);
   const [conflict, setConflict] = useState<OwnProfile | null>(null);
   const [showConflict, setShowConflict] = useState(false);
   const lock = useRef(false);
@@ -202,21 +196,23 @@ export function ProfileEditor({
     }));
     setError('');
   }
-  async function choosePhoto() {
-    if (disabled || lock.current) return;
+  async function choosePhoto(): Promise<boolean> {
+    if (disabled || lock.current) return false;
     lock.current = true;
     setPicking(true);
     setError('');
     try {
       const uri = await selectProfilePhoto(actor);
-      if (alive.current && uri && useAuthStore.getState().user?.id === actor)
-        setDraft((previous) => ({
-          ...previous,
-          photoUri: uri,
-          fields: { ...previous.fields, avatarKind: 'photo' },
-          operationId: crypto.randomUUID(),
-          uncertain: false,
-        }));
+      if (!alive.current || !uri || useAuthStore.getState().user?.id !== actor)
+        return false;
+      setDraft((previous) => ({
+        ...previous,
+        photoUri: uri,
+        fields: { ...previous.fields, avatarKind: 'photo' },
+        operationId: crypto.randomUUID(),
+        uncertain: false,
+      }));
+      return true;
     } catch (reason) {
       if (alive.current)
         setError(
@@ -224,6 +220,7 @@ export function ProfileEditor({
             ? reason.message
             : 'Das Foto konnte nicht ausgewählt werden.',
         );
+      return false;
     } finally {
       lock.current = false;
       if (alive.current) setPicking(false);
@@ -337,7 +334,7 @@ export function ProfileEditor({
               accessibilityRole="button"
               accessibilityLabel="Profilbild ändern"
               disabled={disabled}
-              onPress={choosePhoto}
+              onPress={() => setShowPicture(true)}
               style={({ pressed }) => pressed && s.pressed}
             >
               <ProfileAvatar
@@ -347,7 +344,7 @@ export function ProfileEditor({
               />
               <View style={s.cameraBadge}>
                 <AppIcon
-                  icon={Camera}
+                  icon={Pencil}
                   size="sm"
                   weight="strong"
                   color={c.onGold}
@@ -355,109 +352,8 @@ export function ProfileEditor({
               </View>
             </Pressable>
           </View>
-          <View style={s.choiceRow}>
-            <AppButton
-              title={picking ? 'Lädt …' : 'Foto'}
-              accessibilityLabel="Foto wählen"
-              variant="secondary"
-              disabled={disabled}
-              onPress={choosePhoto}
-              style={s.choice}
-            />
-            <AppButton
-              title="Tier"
-              accessibilityLabel="Tieravatar wählen"
-              variant="secondary"
-              disabled={disabled}
-              onPress={() => setShowAnimals(!showAnimals)}
-              style={s.choice}
-            />
-            <AppButton
-              title="Keins"
-              accessibilityLabel="Kein Bild"
-              variant="secondary"
-              disabled={disabled}
-              onPress={() =>
-                patch(
-                  { avatarKind: 'none', animalId: null, photoPath: null },
-                  null,
-                )
-              }
-              style={s.choice}
-            />
-          </View>
-          {showAnimals ? (
-            <View style={s.animals}>
-              {ANIMAL_AVATAR_IDS.map((id) => (
-                <Pressable
-                  key={id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Tieravatar ${ANIMAL_AVATAR_LABELS[id]}`}
-                  accessibilityState={{
-                    selected:
-                      draft.fields.avatarKind === 'animal' &&
-                      draft.fields.animalId === id,
-                  }}
-                  disabled={disabled}
-                  onPress={() =>
-                    patch(
-                      { avatarKind: 'animal', animalId: id, photoPath: null },
-                      null,
-                    )
-                  }
-                  style={s.action}
-                >
-                  <AnimalAvatar
-                    animalId={id}
-                    accentColor={PROFILE_ACCENTS[draft.fields.accentId]}
-                  />
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-          {initialProfile.avatarKind === 'none' && !initialProfile.photoPath ? (
-            <AppButton
-              title="Look von diesem Gerät übernehmen"
-              variant="secondary"
-              disabled={disabled}
-              onPress={() =>
-                patch(
-                  {
-                    avatarKind: 'animal',
-                    animalId: oldLook.avatarId,
-                    accentId: oldLook.accentId,
-                    photoPath: null,
-                  },
-                  null,
-                )
-              }
-            />
-          ) : null}
-          <View style={s.swatches}>
-            {(
-              Object.keys(PROFILE_ACCENTS) as (keyof typeof PROFILE_ACCENTS)[]
-            ).map((id) => (
-              <Pressable
-                key={id}
-                accessibilityRole="button"
-                accessibilityLabel={`Akzentfarbe ${PROFILE_ACCENT_LABELS[id]}`}
-                accessibilityState={{ selected: draft.fields.accentId === id }}
-                disabled={disabled}
-                onPress={() => patch({ accentId: id })}
-                style={[
-                  s.swatch,
-                  {
-                    backgroundColor: PROFILE_ACCENTS[id],
-                    borderColor:
-                      draft.fields.accentId === id ? c.gold : c.borderSoft,
-                  },
-                ]}
-              />
-            ))}
-          </View>
           <AppText style={s.label}>Anzeigename</AppText>
           <AuthInput
-            icon={User}
             accessibilityLabel="Anzeigename"
             value={draft.fields.displayName}
             editable={!disabled}
@@ -471,11 +367,10 @@ export function ProfileEditor({
             </AppText>
           ) : null}
           <AppText accessibilityRole="header" style={s.section}>
-            Privat <AppText style={s.private}>· nur für dich sichtbar</AppText>
+            Privat <AppText style={s.private}>· nur für dich</AppText>
           </AppText>
           <AppText style={s.label}>Vorname</AppText>
           <AuthInput
-            icon={User}
             accessibilityLabel="Vorname"
             value={draft.fields.firstName}
             editable={!disabled}
@@ -488,7 +383,6 @@ export function ProfileEditor({
           ) : null}
           <AppText style={s.label}>Nachname</AppText>
           <AuthInput
-            icon={User}
             accessibilityLabel="Nachname"
             value={draft.fields.lastName}
             editable={!disabled}
@@ -567,23 +461,47 @@ export function ProfileEditor({
           ) : null}
         </ScrollView>
         <View style={s.bottomBar}>
-          <GoldButton
-            title={draft.uncertain ? 'Speicherstand prüfen' : 'Speichern'}
-            disabled={
-              (!dirty && !draft.uncertain && initialProfile.setupCompleted) ||
-              loading ||
-              draftLoadFailed ||
-              picking ||
-              busy ||
-              userId !== actor ||
-              (!draft.uncertain && Object.keys(errors).length > 0) ||
-              !!conflict
-            }
-            loading={busy}
-            onPress={save}
-          />
+          {!dirty && !draft.uncertain && initialProfile.setupCompleted ? (
+            <View accessibilityRole="text" style={s.unchanged}>
+              <AppText style={s.unchangedText}>Keine Änderungen</AppText>
+            </View>
+          ) : (
+            <GoldButton
+              title={draft.uncertain ? 'Speicherstand prüfen' : 'Speichern'}
+              disabled={
+                loading ||
+                draftLoadFailed ||
+                picking ||
+                busy ||
+                userId !== actor ||
+                (!draft.uncertain && Object.keys(errors).length > 0) ||
+                !!conflict
+              }
+              loading={busy}
+              onPress={save}
+            />
+          )}
         </View>
       </KeyboardAvoidingView>
+      {showPicture ? (
+        <ProfilePictureSheet
+          visible
+          fields={draft.fields}
+          photoUri={draft.photoUri}
+          disabled={disabled}
+          picking={picking}
+          deviceLook={
+            initialProfile.avatarKind === 'none' && !initialProfile.photoPath
+              ? oldLook
+              : null
+          }
+          onChoosePhoto={choosePhoto}
+          onApply={(fields) =>
+            patch(fields, fields.avatarKind === 'photo' ? undefined : null)
+          }
+          onClose={() => setShowPicture(false)}
+        />
+      ) : null}
       <Modal
         visible={closeChoice}
         transparent
@@ -638,8 +556,6 @@ const s = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  choiceRow: { flexDirection: 'row', gap: sp.sm },
-  choice: { flex: 1, paddingHorizontal: sp.sm },
   label: {
     color: c.textPrimary,
     fontSize: authTypography.label,
@@ -678,29 +594,19 @@ const s = StyleSheet.create({
     borderWidth: 2,
     borderColor: c.background,
   },
-  swatches: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: sp.sm,
-    marginBottom: sp.sm,
-  },
-  animals: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: sp.sm,
-    padding: sp.sm,
-    backgroundColor: c.surfaceElevated,
-    borderRadius: authRadius.lg,
-  },
-  action: {
-    minHeight: 48,
-    minWidth: 48,
-    padding: sp.sm,
+  unchanged: {
     alignItems: 'center',
+    borderColor: c.borderSoft,
+    borderRadius: authRadius.lg,
+    borderWidth: 1,
     justifyContent: 'center',
+    minHeight: 52,
   },
-  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 3 },
+  unchangedText: {
+    color: c.textSecondary,
+    fontSize: authTypography.body,
+    fontWeight: '600',
+  },
   error: { color: c.errorText, lineHeight: 21 },
   card: {
     padding: sp.lg,

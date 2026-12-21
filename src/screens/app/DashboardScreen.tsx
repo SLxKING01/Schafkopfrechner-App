@@ -23,7 +23,6 @@ import { useGameOverview } from '../../hooks/useGameOverview';
 import { useOverviewNavigation } from '../../hooks/useOverviewNavigation';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
-import { useTabBarScroll } from '../../navigation/tabBarScroll';
 import type { AuthStackParamList } from '../../navigation/types';
 import { useSharedTableStatus } from '../../services/shared/sharedTables';
 import { useAuthStore } from '../../store/authStore';
@@ -55,7 +54,6 @@ function count(n: number, one: string, many: string) {
 }
 
 export function DashboardScreen() {
-  const tabBarScroll = useTabBarScroll();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scrollRef);
   const user = useAuthStore((s) => s.user);
@@ -199,8 +197,6 @@ export function DashboardScreen() {
     >
       <ScrollView
         ref={scrollRef}
-        onScroll={tabBarScroll.onScroll}
-        scrollEventThrottle={tabBarScroll.scrollEventThrottle}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}

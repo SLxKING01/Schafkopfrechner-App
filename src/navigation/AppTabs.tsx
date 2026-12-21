@@ -18,7 +18,6 @@ import { useAuthStore } from '../store/authStore';
 import { useFriendsStore } from '../store/friendsStore';
 import { authSpacing } from '../theme/spacing';
 import { FloatingTabBar } from './FloatingTabBar';
-import { TabBarScrollProvider } from './tabBarScroll';
 import type { AppTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<AppTabParamList>();
@@ -51,59 +50,57 @@ export function AppTabs() {
       : 0,
   );
   return (
-    <TabBarScrollProvider>
-      <Tab.Navigator
-        initialRouteName="Dashboard"
-        tabBar={(props) => <FloatingTabBar {...props} />}
-        screenOptions={{
-          headerShown: false,
-          // Pages slide a little and cross-fade when the tab changes.
-          animation: 'shift',
+    <Tab.Navigator
+      initialRouteName="Dashboard"
+      tabBar={(props) => <FloatingTabBar {...props} />}
+      screenOptions={{
+        headerShown: false,
+        // Pages slide a little and cross-fade when the tab changes.
+        animation: 'shift',
+      }}
+    >
+      <Tab.Screen
+        name="Dashboard"
+        component={DashboardScreen}
+        options={{
+          title: 'Dashboard',
+          tabBarIcon: ({ focused, color }) => (
+            <TabIcon focused={focused} color={color} icon={House} />
+          ),
         }}
-      >
-        <Tab.Screen
-          name="Dashboard"
-          component={DashboardScreen}
-          options={{
-            title: 'Dashboard',
-            tabBarIcon: ({ focused, color }) => (
-              <TabIcon focused={focused} color={color} icon={House} />
-            ),
-          }}
-        />
-        <Tab.Screen
-          name="Statistics"
-          component={StatisticsScreen}
-          options={{
-            title: 'Statistik',
-            tabBarIcon: ({ focused, color }) => (
-              <TabIcon focused={focused} color={color} icon={BarChart3} />
-            ),
-          }}
-        />
-        <Tab.Screen
-          name="GameLobby"
-          component={GameLobbyScreen}
-          options={{
-            title: 'Tische',
-            tabBarIcon: ({ focused, color }) => (
-              <TabIcon focused={focused} color={color} icon={Users} />
-            ),
-          }}
-        />
-        <Tab.Screen
-          name="Profile"
-          component={ProfileScreen}
-          options={{
-            title: 'Profil',
-            tabBarBadge: newRequests || undefined,
-            tabBarIcon: ({ focused, color }) => (
-              <TabIcon focused={focused} color={color} icon={User} />
-            ),
-          }}
-        />
-      </Tab.Navigator>
-    </TabBarScrollProvider>
+      />
+      <Tab.Screen
+        name="Statistics"
+        component={StatisticsScreen}
+        options={{
+          title: 'Statistik',
+          tabBarIcon: ({ focused, color }) => (
+            <TabIcon focused={focused} color={color} icon={BarChart3} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="GameLobby"
+        component={GameLobbyScreen}
+        options={{
+          title: 'Tische',
+          tabBarIcon: ({ focused, color }) => (
+            <TabIcon focused={focused} color={color} icon={Users} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{
+          title: 'Profil',
+          tabBarBadge: newRequests || undefined,
+          tabBarIcon: ({ focused, color }) => (
+            <TabIcon focused={focused} color={color} icon={User} />
+          ),
+        }}
+      />
+    </Tab.Navigator>
   );
 }
 
