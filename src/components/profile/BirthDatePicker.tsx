@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { type ComponentRef, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -106,7 +106,6 @@ export function BirthDatePicker({
           { borderColor: hasError ? c.errorBorder : c.borderGold },
         ]}
       >
-        <AppIcon icon={CalendarDays} size="md" color={c.gold} />
         <AppText style={[s.fieldText, !value && s.placeholder]}>
           {birthDateInput(value) || 'Auswählen'}
         </AppText>

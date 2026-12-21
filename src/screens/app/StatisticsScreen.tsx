@@ -24,7 +24,6 @@ import {
   statisticsPeriods,
   usePersonalStatistics,
 } from '../../hooks/usePersonalStatistics';
-import { useTabBarScroll } from '../../navigation/tabBarScroll';
 import { useGameModeStore } from '../../store/gameModeStore';
 import {
   authColors,
@@ -35,7 +34,6 @@ import {
 import { authTypography } from '../../theme/typography';
 
 export function StatisticsScreen() {
-  const tabBarScroll = useTabBarScroll();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scrollRef);
   const [tableId, setTableId] = useState<string>();
@@ -89,8 +87,6 @@ export function StatisticsScreen() {
     <AuthBackground withEdgeBorder={false}>
       <ScrollView
         ref={scrollRef}
-        onScroll={tabBarScroll.onScroll}
-        scrollEventThrottle={tabBarScroll.scrollEventThrottle}
         key={table?.id ?? 'overview'}
         style={styles.scroll}
         contentInsetAdjustmentBehavior="automatic"

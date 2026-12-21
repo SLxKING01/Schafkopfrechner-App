@@ -18,7 +18,7 @@ import {
   Users,
 } from 'lucide-react-native';
 import { type ComponentRef, useCallback, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AuthBackground } from '../../components/auth/AuthBackground';
 import { GoldButton } from '../../components/auth/GoldButton';
@@ -33,7 +33,7 @@ import { openSupport } from '../../constants/legal';
 import { PROFILE_ACCENTS } from '../../constants/profileCustomization';
 import { useOwnProfile } from '../../hooks/useOwnProfile';
 import { appAlert } from '../../lib/appAlert';
-import { useTabBarScroll } from '../../navigation/tabBarScroll';
+import { supabase } from '../../lib/supabase';
 import type {
   AppStackParamList,
   AuthStackParamList,
@@ -54,18 +54,14 @@ import { authTypography } from '../../theme/typography';
 type SettingRow = {
   icon: AppIconComponent;
   title: string;
-  subtitle?: string;
-  tone?: 'default' | 'gold' | 'danger';
+  /** Short status on the right, e.g. „gesetzt“. */
+  value?: string;
+  /** Gold count on the right, e.g. open friend requests. */
+  count?: number;
   onPress?: () => void;
 };
 
-type SettingsSectionProps = {
-  title: string;
-  rows: SettingRow[];
-};
-
 export function ProfileScreen() {
-  const tabBarScroll = useTabBarScroll();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scrollRef);
   const navigation =
@@ -78,6 +74,7 @@ export function ProfileScreen() {
   const game = useGameModeStore((state) => state.game);
   const [deleting, setDeleting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [paypalSet, setPaypalSet] = useState<boolean | null>(null);
   const openProfileEditor = () => navigation.navigate('EditProfile');
   // Guests run inside the auth stack, so Login/Register are reachable by name.
   const openAuth = (screen: 'Login' | 'Register') =>
@@ -86,7 +83,15 @@ export function ProfileScreen() {
     );
   useFocusEffect(
     useCallback(() => {
-      if (userId) void refreshOwnProfile(userId);
+      if (!userId) return;
+      void refreshOwnProfile(userId);
+      let active = true;
+      void supabase.rpc('sk_get_paypal_me').then(({ data, error }) => {
+        if (active && !error) setPaypalSet(!!data);
+      });
+      return () => {
+        active = false;
+      };
     }, [userId]),
   );
 
@@ -123,41 +128,30 @@ export function ProfileScreen() {
       ? (state.state?.incoming.length ?? 0)
       : 0,
   );
-  const friendRows: SettingRow[] = [
-    {
-      icon: Users,
-      title: 'Freunde',
-      subtitle: newRequests
-        ? `${newRequests} ${newRequests === 1 ? 'neue Anfrage' : 'neue Anfragen'}`
-        : 'Freundescodes, Anfragen und blockierte Kontakte',
-      onPress: () => navigation.navigate('Friends'),
-    },
-  ];
-
   // Defaults for new tables of the game chosen on the start screen.
   const rulesRow: SettingRow = {
     icon: SlidersHorizontal,
     title: 'Standard-Regeln',
-    subtitle: game === 'watten' ? 'Watten' : 'Schafkopf',
     onPress: () => navigation.navigate('TableDefaults', { game }),
   };
 
-  const gameRows: SettingRow[] = [
-    rulesRow,
+  const accountRows: SettingRow[] = [
+    {
+      icon: Users,
+      title: 'Freunde',
+      count: newRequests,
+      onPress: () => navigation.navigate('Friends'),
+    },
     {
       icon: CreditCard,
-      title: 'PayPal.Me-Link',
-      subtitle: 'Für Zahlungen aus gemeinsamen Tischabrechnungen',
-      tone: 'gold',
+      title: 'PayPal.Me',
+      value: paypalSet === null ? undefined : paypalSet ? 'gesetzt' : 'fehlt',
       onPress: () => navigation.navigate('PayPalMe'),
     },
-  ];
-
-  const securityRows: SettingRow[] = [
+    rulesRow,
     {
       icon: KeyRound,
       title: 'Passwort zurücksetzen',
-      subtitle: 'Link per E-Mail anfordern',
       onPress: () =>
         navigation.navigate('RequestPassword', {
           email: user?.email,
@@ -199,19 +193,16 @@ export function ProfileScreen() {
     {
       icon: LifeBuoy,
       title: 'Hilfe & Kontakt',
-      subtitle: 'Fragen, Feedback und Fehler melden',
       onPress: () => void openSupport(),
     },
     {
       icon: ShieldCheck,
-      title: 'Datenschutzerklärung',
-      subtitle: 'Wie deine Daten verarbeitet werden',
+      title: 'Datenschutz',
       onPress: () => navigation.navigate('Legal', { page: 'privacy' }),
     },
     {
       icon: FileText,
       title: 'Impressum',
-      subtitle: 'Anbieter und Kontakt',
       onPress: () => navigation.navigate('Legal', { page: 'imprint' }),
     },
   ];
@@ -220,8 +211,6 @@ export function ProfileScreen() {
     <AuthBackground>
       <ScrollView
         ref={scrollRef}
-        onScroll={tabBarScroll.onScroll}
-        scrollEventThrottle={tabBarScroll.scrollEventThrottle}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -234,7 +223,7 @@ export function ProfileScreen() {
             <View style={styles.guestRow}>
               <ProfileAvatar profile={profile} size={56} />
               <View style={styles.profileCopy}>
-                <Text style={styles.name}>Du spielst als Gast</Text>
+                <AppText style={styles.name}>Du spielst als Gast</AppText>
                 <AppText style={styles.email}>
                   Deine Tische liegen nur auf diesem Gerät. Mit einem Account
                   werden sie gesichert und du kannst mit Freunden spielen.
@@ -275,12 +264,12 @@ export function ProfileScreen() {
                 </Pressable>
               </View>
               <View style={styles.profileCopy}>
-                <Text numberOfLines={1} style={styles.name}>
+                <AppText numberOfLines={1} style={styles.name}>
                   {username}
-                </Text>
-                <Text numberOfLines={1} style={styles.email}>
+                </AppText>
+                <AppText numberOfLines={1} style={styles.email}>
                   {email}
-                </Text>
+                </AppText>
               </View>
             </View>
             <AppButton
@@ -306,14 +295,12 @@ export function ProfileScreen() {
             {error ? (
               <Notice>{`Profil konnte nicht aktualisiert werden. ${error}`}</Notice>
             ) : null}
-            <SettingsSection title="Freunde" rows={friendRows} />
-            <SettingsSection title="Spiel & Abrechnung" rows={gameRows} />
-            <SettingsSection title="Konto & Sicherheit" rows={securityRows} />
+            <SettingsList rows={accountRows} />
           </>
         ) : (
-          <SettingsSection title="Spiel" rows={[rulesRow]} />
+          <SettingsList rows={[rulesRow]} />
         )}
-        <SettingsSection title="Hilfe & Rechtliches" rows={helpRows} />
+        <SettingsList rows={helpRows} />
         {userId ? (
           <>
             <Pressable
@@ -353,19 +340,16 @@ export function ProfileScreen() {
   );
 }
 
-function SettingsSection({ title, rows }: SettingsSectionProps) {
+function SettingsList({ rows }: { rows: SettingRow[] }) {
   return (
-    <View style={styles.sectionWrap}>
-      <AppText style={styles.sectionTitle}>{title}</AppText>
-      <View style={styles.sectionCard}>
-        {rows.map((row, index) => (
-          <SettingsRow
-            key={row.title}
-            isLast={index === rows.length - 1}
-            {...row}
-          />
-        ))}
-      </View>
+    <View style={styles.sectionCard}>
+      {rows.map((row, index) => (
+        <SettingsRow
+          key={row.title}
+          isLast={index === rows.length - 1}
+          {...row}
+        />
+      ))}
     </View>
   );
 }
@@ -373,22 +357,17 @@ function SettingsSection({ title, rows }: SettingsSectionProps) {
 function SettingsRow({
   icon: Icon,
   isLast,
-  subtitle,
   title,
-  tone = 'default',
+  value,
+  count,
   onPress,
 }: SettingRow & { isLast: boolean }) {
-  const isDanger = tone === 'danger';
-  const isGold = tone === 'gold';
-  const iconColor = isDanger
-    ? authColors.error
-    : isGold
-      ? authColors.goldHighlight
-      : authColors.textPrimary;
-
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={
+        count ? `${title}, ${count} neu` : value ? `${title}, ${value}` : title
+      }
       onPress={onPress}
       style={({ pressed }) => [
         styles.settingRow,
@@ -396,36 +375,30 @@ function SettingsRow({
         pressed && styles.rowPressed,
       ]}
     >
-      <View
-        style={[
-          styles.settingIcon,
-          isGold && styles.settingIconGold,
-          isDanger && styles.settingIconDanger,
-        ]}
-      >
-        <AppIcon icon={Icon} size="md" color={iconColor} />
+      <View style={styles.settingIcon}>
+        <AppIcon icon={Icon} size="md" color={authColors.textPrimary} />
       </View>
-      <View style={styles.settingCopy}>
-        <Text
-          numberOfLines={1}
-          style={[styles.settingTitle, isDanger && styles.dangerText]}
+      <AppText numberOfLines={1} style={styles.settingTitle}>
+        {title}
+      </AppText>
+      {count ? (
+        <View style={styles.count}>
+          <AppText style={styles.countText}>{count}</AppText>
+        </View>
+      ) : null}
+      {value ? (
+        <AppText
+          style={[styles.value, value === 'fehlt' && styles.valueMissing]}
         >
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text style={styles.settingSubtitle}>{subtitle}</Text>
-        ) : null}
-      </View>
+          {value}
+        </AppText>
+      ) : null}
       <AppIcon icon={ChevronRight} size="sm" color={authColors.textSecondary} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  deletion: {
-    gap: authSpacing.md,
-    padding: authSpacing.xl,
-  },
   scrollView: {
     flex: 1,
   },
@@ -497,17 +470,6 @@ const styles = StyleSheet.create({
     fontSize: authTypography.caption,
     marginTop: authSpacing.xs,
   },
-  sectionWrap: {
-    gap: authSpacing.sm,
-  },
-  sectionTitle: {
-    color: authColors.textSecondary,
-    fontSize: authTypography.caption,
-    fontWeight: '900',
-    letterSpacing: 0.4,
-    paddingHorizontal: authSpacing.xs,
-    textTransform: 'uppercase',
-  },
   sectionCard: {
     backgroundColor: 'rgba(13, 27, 19, 0.72)',
     borderColor: authColors.borderSoft,
@@ -523,7 +485,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: authSpacing.md,
-    minHeight: 66,
+    minHeight: 56,
     paddingHorizontal: authSpacing.lg,
     paddingVertical: authSpacing.md,
   },
@@ -539,32 +501,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: 'rgba(245, 245, 245, 0.06)',
     borderRadius: authRadius.md,
-    height: 40,
+    height: 36,
     justifyContent: 'center',
-    width: 40,
-  },
-  settingIconGold: {
-    backgroundColor: 'rgba(212, 175, 55, 0.12)',
-  },
-  settingIconDanger: {
-    backgroundColor: 'rgba(214, 90, 90, 0.12)',
-  },
-  settingCopy: {
-    flex: 1,
-    minWidth: 0,
+    width: 36,
   },
   settingTitle: {
     color: authColors.textPrimary,
+    flex: 1,
     fontSize: authTypography.body,
-    fontWeight: '800',
+    fontWeight: '600',
   },
-  settingSubtitle: {
+  value: {
     color: authColors.textSecondary,
     fontSize: authTypography.caption,
-    marginTop: 2,
   },
-  dangerText: {
-    color: authColors.errorText,
+  valueMissing: {
+    color: authColors.goldHighlight,
+  },
+  count: {
+    alignItems: 'center',
+    backgroundColor: authColors.goldHighlight,
+    borderRadius: authRadius.pill,
+    minWidth: 22,
+    paddingHorizontal: 6,
+  },
+  countText: {
+    color: authColors.onGold,
+    fontSize: authTypography.caption,
+    fontWeight: '800',
   },
   logout: {
     alignItems: 'center',

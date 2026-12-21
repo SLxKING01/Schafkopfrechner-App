@@ -16,7 +16,8 @@ import { authTypography } from '../../theme/typography';
 import { AppIcon } from '../ui/AppIcon';
 
 type AuthInputProps = TextInputProps & {
-  icon: ComponentType<LucideProps>;
+  /** Optional; plain fields (e.g. Profil bearbeiten) have none. */
+  icon?: ComponentType<LucideProps>;
   hasError?: boolean;
   isPassword?: boolean;
 };
@@ -47,7 +48,7 @@ export function AuthInput({
         },
       ]}
     >
-      <AppIcon icon={Icon} size="md" color={authColors.gold} />
+      {Icon ? <AppIcon icon={Icon} size="md" color={authColors.gold} /> : null}
       <TextInput
         {...props}
         accessibilityLabel={props.accessibilityLabel ?? props.placeholder}

@@ -53,7 +53,6 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { useOpenPaymentCounts } from '../../hooks/useOpenPaymentCounts';
 import { useReceivedInvitations } from '../../hooks/useReceivedInvitations';
 import { appAlert } from '../../lib/appAlert';
-import { useTabBarScroll } from '../../navigation/tabBarScroll';
 import type { AppStackParamList } from '../../navigation/types';
 import { deleteTable } from '../../services/game/deleteTable';
 import {
@@ -264,7 +263,6 @@ function groupOf(table: TablePreview) {
 }
 
 export function GameLobbyScreen() {
-  const tabBarScroll = useTabBarScroll();
   // Tapping the active Tische tab scrolls whichever list is shown back up.
   const listRef = useRef<FlatList<TablePreview>>(null);
   const groupedRef = useRef<ComponentRef<typeof NestableScrollContainer>>(null);
@@ -923,8 +921,6 @@ export function GameLobbyScreen() {
       ) : Platform.OS === 'web' || shownTables.length < 2 ? (
         <FlatList
           ref={listRef}
-          onScroll={tabBarScroll.onScroll}
-          scrollEventThrottle={tabBarScroll.scrollEventThrottle}
           contentContainerStyle={styles.content}
           data={shownTables}
           keyExtractor={(table) => table.id}
@@ -1027,10 +1023,6 @@ export function GameLobbyScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           style={styles.scroller}
-          // The container keeps onScroll for itself; these still report
-          // where a scroll ended so the tab bar can follow.
-          onScrollEndDrag={tabBarScroll.onScroll}
-          onMomentumScrollEnd={tabBarScroll.onScroll}
         >
           {listHeader}
           <View style={styles.tableBox}>

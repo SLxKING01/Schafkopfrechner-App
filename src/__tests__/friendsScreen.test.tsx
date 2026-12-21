@@ -176,10 +176,12 @@ async function mount() {
 it('shows a resolved empty list and copies the formatted personal code', async () => {
   const ui = await mount();
   expect(JSON.stringify(ui.view.toJSON())).toContain('Noch keine Freunde.');
-  await ui.press('Code kopieren');
+  expect(JSON.stringify(ui.view.toJSON())).not.toContain('Deine Freunde');
+  await ui.press('Freundescode AAAA-2222-BBBB kopieren');
   expect(Clipboard.setStringAsync).toHaveBeenCalledWith('AAAA-2222-BBBB', {
     android: { isSensitive: true },
   });
+  expect(JSON.stringify(ui.view.toJSON())).toContain('Kopiert');
   await act(async () => ui.view.unmount());
 });
 it('fills in and searches the code from a friend link', async () => {
