@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AuthBackground } from '../../components/auth/AuthBackground';
+import { StatBar } from '../../components/statistics/StatBar';
 import {
   money,
   rate,
@@ -92,7 +93,7 @@ export function StatisticsGameTypeScreen({
   const name = formatRoundGameType(gameType);
 
   return (
-    <DetailPage title={name} kicker={periodTitle(period)} onBack={goBack}>
+    <DetailPage title={name} subtitle={periodTitle(period)} onBack={goBack}>
       {!entries.length ? (
         <Notice tone="info">
           Keine Spiele dieser Spielart im gewählten Zeitraum.
@@ -125,6 +126,7 @@ export function StatisticsGameTypeScreen({
                 key={role.id}
                 label={role.id}
                 entries={role.entries}
+                max={maxOf(roles)}
                 divided={i > 0}
               />
             ))}
@@ -140,6 +142,7 @@ export function StatisticsGameTypeScreen({
                     'Ohne Farbe'
                   }
                   entries={suit.entries}
+                  max={maxOf(suits)}
                   divided={i > 0}
                 />
               ))}
@@ -151,15 +154,15 @@ export function StatisticsGameTypeScreen({
               <SectionTitle>Leger und Kontra</SectionTitle>
               <View style={styles.tiles}>
                 <Tile
-                  label="Mit Leger"
+                  label="Leger"
                   value={`${summary.leger} von ${summary.bonusKnown}`}
                 />
                 <Tile
-                  label="Mit Kontra"
+                  label="Kontra"
                   value={`${summary.kontra} von ${summary.bonusKnown}`}
                 />
                 <Tile
-                  label="Davon Re"
+                  label="Re auf Kontra"
                   value={`${summary.re} von ${summary.kontra}`}
                 />
               </View>
@@ -235,20 +238,20 @@ export function StatisticsPositionsScreen({
   return (
     <DetailPage
       title="Nach Spielposition"
-      kicker={periodTitle(period)}
+      subtitle={periodTitle(period)}
       onBack={goBack}
     >
       <Section title="Gewonnen je Position">
         {positions.map(({ label, games, wins }, i) => (
-          <View key={label} style={[styles.row, i > 0 && styles.divided]}>
-            <AppText style={[styles.label, styles.copy]}>{label}</AppText>
-            <AppText style={styles.muted}>
-              {games ? `${wins} von ${games}` : 'Keine Spiele'}
-            </AppText>
-            <AppText style={[styles.strong, styles.rate]}>
-              {games ? rate(wins, games) : '–'}
-            </AppText>
-          </View>
+          <StatBar
+            key={label}
+            kind="share"
+            label={label}
+            meta={games ? `${wins} von ${games}` : 'Keine Spiele'}
+            value={games ? rate(wins, games) : '–'}
+            fraction={games ? wins / games : 0}
+            divided={i > 0}
+          />
         ))}
       </Section>
       {unknown ? (
@@ -264,12 +267,12 @@ export function StatisticsPositionsScreen({
 
 function DetailPage({
   title,
-  kicker,
+  subtitle,
   onBack,
   children,
 }: {
   title: string;
-  kicker: string;
+  subtitle: string;
   onBack: () => void;
   children: ReactNode;
 }) {
@@ -280,7 +283,7 @@ function DetailPage({
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
       >
-        <PageHeader onBack={onBack} kicker={kicker} title={title} />
+        <PageHeader onBack={onBack} title={title} subtitle={subtitle} />
         {children}
       </ScrollView>
     </AuthBackground>
@@ -304,24 +307,36 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** The largest balance of a group, so its bars share one scale. */
+function maxOf(groups: { entries: StatisticsEntry[] }[]) {
+  return Math.max(
+    1,
+    ...groups.map(({ entries }) =>
+      Math.abs(summarizeStatistics(entries).balance),
+    ),
+  );
+}
+
 function SummaryLine({
   label,
   entries,
+  max,
   divided,
 }: {
   label: string;
   entries: StatisticsEntry[];
+  max: number;
   divided: boolean;
 }) {
   const stats = summarizeStatistics(entries);
   return (
-    <View style={[styles.row, divided && styles.divided]}>
-      <AppText style={[styles.label, styles.copy]}>{label}</AppText>
-      <AppText style={styles.muted}>
-        {stats.count} · {rate(stats.wins, stats.knownResults)}
-      </AppText>
-      <Amount value={stats.balance} />
-    </View>
+    <StatBar
+      label={label}
+      meta={`${stats.count} · ${rate(stats.wins, stats.knownResults)}`}
+      value={money(stats.balance)}
+      fraction={stats.balance / max}
+      divided={divided}
+    />
   );
 }
 
@@ -414,7 +429,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
-  rate: { minWidth: 64, textAlign: 'right' },
   amount: {
     minWidth: 72,
     textAlign: 'right',

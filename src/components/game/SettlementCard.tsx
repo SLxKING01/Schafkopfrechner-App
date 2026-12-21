@@ -40,12 +40,15 @@ type SettlementCardProps = {
   details?: ReactNode;
   expanded?: boolean;
   onToggle?: () => void;
+  /** The first row of the list has no line above it. */
+  first?: boolean;
   children?: ReactNode;
 };
 
 /**
- * One payment "from → to": names and amount on one line, small actions on the
- * right below. Paid payments are muted with a check mark.
+ * One payment as a slim row to tick off: a circle, "from → to", the amount.
+ * Paid rows stay in the list, grey and struck through; another tap on the
+ * circle opens them again.
  */
 export function SettlementCard({
   from,
@@ -60,12 +63,12 @@ export function SettlementCard({
   details,
   expanded = false,
   onToggle,
+  first = false,
   children,
 }: SettlementCardProps) {
   const label = `${from} an ${to}, ${amount}: ${isPaid ? 'Zahlung wieder öffnen' : 'als bezahlt markieren'}`;
-  const quiet = tone === 'other' || isPaid;
-  const header = (
-    <View style={styles.row}>
+  const circle = (
+    <View style={[styles.check, isPaid && styles.checkDone]}>
       {isPaid ? (
         <AppIcon
           icon={Check}
@@ -74,8 +77,13 @@ export function SettlementCard({
           color={authColors.accentGreen}
         />
       ) : null}
+    </View>
+  );
+  const text = (
+    <View style={styles.row}>
       <AppText
         selectable
+        numberOfLines={1}
         style={[
           styles.title,
           tone === 'other' && styles.titleOther,
@@ -88,36 +96,46 @@ export function SettlementCard({
         selectable
         style={[
           styles.amount,
-          tone === 'other' && styles.amountOther,
-          isPaid && styles.muted,
+          tone === 'mine' && !isPaid && styles.amountMine,
+          isPaid && styles.amountDone,
         ]}
       >
         {amount}
       </AppText>
     </View>
   );
-  const hasFooter = !!tag || actions.length > 0 || !!onMarkPaid || !!children;
+  const hasFooter = !!tag || actions.length > 0;
   return (
-    <View
-      style={[
-        styles.card,
-        tone === 'mine' && !isPaid && styles.mine,
-        quiet && styles.quiet,
-      ]}
-    >
-      {onToggle ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${title ?? `${from} an ${to}`}, ${amount}`}
-          accessibilityHint="Zeigt Verlauf und weitere Aktionen"
-          accessibilityState={{ expanded }}
-          onPress={onToggle}
-        >
-          {header}
-        </Pressable>
-      ) : (
-        header
-      )}
+    <View style={[styles.item, !first && styles.divided]}>
+      <View style={[styles.line, isPaid && styles.done]}>
+        {onMarkPaid ? (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityLabel={label}
+            accessibilityState={{ checked: isPaid }}
+            hitSlop={10}
+            onPress={onMarkPaid}
+          >
+            {circle}
+          </Pressable>
+        ) : (
+          circle
+        )}
+        {onToggle ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${title ?? `${from} an ${to}`}, ${amount}`}
+            accessibilityHint="Zeigt Verlauf und weitere Aktionen"
+            accessibilityState={{ expanded }}
+            onPress={onToggle}
+            style={styles.grow}
+          >
+            {text}
+          </Pressable>
+        ) : (
+          <View style={styles.grow}>{text}</View>
+        )}
+      </View>
       {hasFooter ? (
         <View style={styles.footer}>
           {tag ? (
@@ -128,24 +146,6 @@ export function SettlementCard({
             <View />
           )}
           <View style={styles.actions}>
-            {onMarkPaid ? (
-              isPaid ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  hitSlop={10}
-                  onPress={onMarkPaid}
-                >
-                  <AppText style={styles.undo}>Rückgängig</AppText>
-                </Pressable>
-              ) : (
-                <SmallButton
-                  label="Bezahlt"
-                  accessibilityLabel={label}
-                  onPress={onMarkPaid}
-                />
-              )
-            ) : null}
             {actions.map((action) => (
               <SmallButton key={action.label} {...action} />
             ))}
@@ -184,37 +184,50 @@ function SmallButton({
   );
 }
 
+const CHECK = 26;
+
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: authColors.surfaceElevated,
-    borderColor: authColors.borderSoft,
-    borderRadius: authRadius.lg,
-    borderWidth: 1,
+  item: {
     gap: authSpacing.sm,
-    paddingHorizontal: authSpacing.lg,
+    paddingHorizontal: authSpacing.md,
     paddingVertical: authSpacing.md,
   },
-  mine: { borderColor: authColors.borderGold },
-  quiet: { backgroundColor: 'transparent' },
+  divided: {
+    borderTopColor: authColors.borderSoft,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  line: { alignItems: 'center', flexDirection: 'row', gap: authSpacing.md },
+  done: { opacity: 0.55 },
+  grow: { flex: 1, minWidth: 0 },
   row: { alignItems: 'center', flexDirection: 'row', gap: authSpacing.sm },
+  check: {
+    alignItems: 'center',
+    borderColor: authColors.accentGreen,
+    borderRadius: CHECK / 2,
+    borderWidth: 1.5,
+    height: CHECK,
+    justifyContent: 'center',
+    width: CHECK,
+  },
+  checkDone: { backgroundColor: 'rgba(107,163,110,0.25)' },
   title: {
     color: authColors.textPrimary,
     flex: 1,
     fontSize: authTypography.body,
-    fontWeight: '700',
+    fontWeight: '800',
     minWidth: 0,
   },
-  titleOther: { fontWeight: '500' },
+  titleOther: { fontWeight: '600' },
   amount: {
     color: authColors.goldHighlight,
-    fontSize: authTypography.subhead,
+    fontSize: authTypography.body,
     fontVariant: ['tabular-nums'],
     fontWeight: '800',
   },
-  amountOther: {
+  amountMine: { fontSize: authTypography.subhead },
+  amountDone: {
     color: authColors.textMuted,
-    fontSize: authTypography.body,
-    fontWeight: '600',
+    textDecorationLine: 'line-through',
   },
   muted: { color: authColors.textSecondary },
   footer: {
@@ -222,6 +235,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: authSpacing.sm,
     justifyContent: 'space-between',
+    paddingLeft: CHECK + authSpacing.md,
   },
   tag: {
     backgroundColor: 'rgba(212, 175, 55, 0.16)',
@@ -261,11 +275,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   chipTextPrimary: { color: authColors.onGold },
-  undo: {
-    color: authColors.accentGreen,
-    fontSize: authTypography.caption,
-    fontWeight: '600',
-    textDecorationLine: 'underline',
+  extra: {
+    alignItems: 'flex-start',
+    gap: authSpacing.sm,
+    paddingLeft: CHECK + authSpacing.md,
   },
-  extra: { alignItems: 'flex-start', gap: authSpacing.sm },
 });

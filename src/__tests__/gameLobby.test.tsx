@@ -14,6 +14,11 @@ import { seedLegacyRound } from '../testUtils/seedLegacyRound';
 
 const renderer = jest.requireActual('react-test-renderer');
 const mockNavigate = jest.fn();
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: jest.requireActual('react-native').View,
+  SafeAreaInsetsContext: jest.requireActual('react').createContext(null),
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('react-native', () => {
   const native = jest.requireActual('react-native');
   return new Proxy(native, {
@@ -376,19 +381,14 @@ it('opens an archived evening alongside a new table and updates only its payment
   await act(async () =>
     detail.root.findByType(SettlementCard).props.onMarkPaid(),
   );
-  // Once everything is paid the settled cards fold away behind one row.
-  await act(async () =>
-    detail.root
-      .findByProps({ accessibilityLabel: 'Erledigte Zahlungen anzeigen' })
-      .props.onPress(),
-  );
+  // A paid row stays in the list, ticked off.
   expect(detail.root.findByType(SettlementCard).props.isPaid).toBe(true);
   expect(useGameStore.getState().currentTable).toEqual(current);
   expect(useGameStore.getState().rounds).toEqual([]);
   await act(async () => detail.unmount());
 });
 
-it('starts creating a new table without clearing the completed evening on cancel', async () => {
+it('goes back to the tables without clearing the completed evening', async () => {
   useGameStore.getState().createTable('Behalten', [
     { id: 'a', name: 'Anna', isLocal: true },
     { id: 'b', name: 'Max', isLocal: true },
@@ -411,13 +411,15 @@ it('starts creating a new table without clearing the completed evening on cancel
     );
   });
   const button = view.root
-    .findAllByProps({ accessibilityLabel: 'Neuen Tisch starten' })
+    .findAllByProps({ accessibilityLabel: 'Zur Tischübersicht' })
     .find(
       (node: { props: { onPress?: unknown } }) =>
         typeof node.props.onPress === 'function',
     )!;
   await act(async () => button.props.onPress());
-  expect(mockNavigate).toHaveBeenCalledWith('CreateTable');
+  expect(mockNavigate).toHaveBeenCalledWith('AppTabs', {
+    screen: 'GameLobby',
+  });
   expect(useGameStore.getState().currentTable).toEqual(current);
   expect(useGameStore.getState().archivedGameDays[0].rounds).toHaveLength(1);
   await act(async () => view.unmount());
