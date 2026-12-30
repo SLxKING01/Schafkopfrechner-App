@@ -21,7 +21,7 @@ begin
   if to_regnamespace('net') is not null then
     begin
       execute 'select net.http_post(url := $1, body := ''{}''::jsonb, headers := ''{"Content-Type":"application/json"}''::jsonb)'
-        using 'https://jujvkphobubxmylekkvd.supabase.co/functions/v1/report-notify';
+        using 'https://xayxotflwojkvktdukqz.supabase.co/functions/v1/report-notify';
     exception when others then
       -- A failed ping must never block a report; the keep-alive job retries.
       raise warning 'report-notify ping failed: %', sqlerrm;
