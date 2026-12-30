@@ -77,10 +77,19 @@ delete from private.sk_friend_pairs where low_id='00000000-0000-4000-8000-000000
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
 do $$
-declare result jsonb;
+declare result jsonb; candidate text;
+ payload jsonb:='{"displayName":"Gleicher Name","firstName":"","lastName":"","birthDate":null,"avatarKind":"animal","animalId":"owl","accentId":"amber","photoPath":null,"setupCompleted":true}';
 begin
- result:=public.sk_profile_save('{"displayName":"Gleicher Name","firstName":"","lastName":"","birthDate":null,"avatarKind":"animal","animalId":"owl","accentId":"amber","photoPath":null,"setupCompleted":true}',1,'20000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000002');
- assert result->>'displayName'='Gleicher Name','Duplicate display name rejected';
+ -- Current schema requires display names to be unique after normalization.
+ foreach candidate in array array['Gleicher Name','  gleicher name  '] loop
+  begin
+   perform public.sk_profile_save(payload||jsonb_build_object('displayName',candidate),1,'20000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000002');
+   raise exception 'Duplicate display name accepted';
+  exception when unique_violation then null;
+  end;
+ end loop;
+ result:=public.sk_profile_save(payload||'{"displayName":"Anderer Name"}',1,'20000000-0000-4000-8000-000000000005','00000000-0000-4000-8000-000000000002');
+ assert result->>'displayName'='Anderer Name','Distinct display name rejected';
  assert result->>'firstName'='' and result->>'birthDate' is null,'Foreign private profile returned';
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);

@@ -28,6 +28,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+        id: install
       - run: npm run test:project-config
       - run: npx tsc --noEmit
       - run: >-
@@ -38,9 +39,12 @@ jobs:
           src/__tests__/friendsService.test.ts
           src/__tests__/profileService.test.ts
           src/__tests__/sharedTables.test.ts
-      - run: npm run test:database
-      - run: npx eslint src/lib/supabase.ts src/lib/supabaseConfig.ts src/__tests__/supabaseConfig.test.ts
-      - run: npm run build:web
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:database
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx eslint src/lib/supabase.ts src/lib/supabaseConfig.ts src/__tests__/supabaseConfig.test.ts
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build:web
         env:
           # Deliberately stale values prove the export uses the repository config.
           EXPO_PUBLIC_SUPABASE_URL: https://previous-project.supabase.co
