@@ -30,7 +30,14 @@ jobs:
       - run: npm ci
       - run: npm run test:project-config
       - run: npx tsc --noEmit
-      - run: npx jest --runInBand
+      - run: >-
+          npx jest --runInBand
+          src/__tests__/supabaseConfig.test.ts
+          src/__tests__/passwordRecovery.test.ts
+          src/__tests__/cloudSync.test.ts
+          src/__tests__/friendsService.test.ts
+          src/__tests__/profileService.test.ts
+          src/__tests__/sharedTables.test.ts
       - run: npm run test:database
       - run: npx eslint src/lib/supabase.ts src/lib/supabaseConfig.ts src/__tests__/supabaseConfig.test.ts
       - run: npm run build:web

@@ -101,3 +101,13 @@ Die Änderung der historischen Migration betrifft neue Installationen.
 Falls diese Migration im Ziel bereits angewendet wurde, den dortigen
 `private.sk_ping_report_notify()`-Funktionsstand vor dem Aktivieren des Versands
 gesondert auf das Zielprojekt aktualisieren.
+
+## Prüfstatus
+
+Der Workflow prüft die geänderte Konfiguration, die betroffenen Auth-/Sync-/
+Profil-/Freunde-Services, TypeScript, alle Datenbankmigrationen auf PGlite und
+den Web-Export. Die vollständige App-Suite wurde zusätzlich ausgeführt:
+101 Suites und 793 Tests bestanden ihre Assertions, der Jest-Prozess endete
+aber wegen einer verspäteten VirtualizedList-Aktualisierung nach dem Testende
+mit Exit-Code 1. Dieser UI-Test-Cleanup-Befund bleibt offen und ist nicht als
+erfolgreicher Gesamtlauf gewertet.
