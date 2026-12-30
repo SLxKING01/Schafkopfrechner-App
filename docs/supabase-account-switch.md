@@ -27,6 +27,9 @@ die folgenden Schritte durchführen.
    `private.sk_profiles` bzw. Repository-Migrationen vorhanden sind.
    Bei vorhandenen Objekten zuerst den Migrationsstand abgleichen, keine Tabellen
    pauschal löschen und keine bereits angewendeten Migrationen erneut ausführen.
+   Falls das Ziel noch das frühere Flutter-Schema enthält, auch dessen
+   Auth-Signup-Trigger auf Verträglichkeit mit dem neuen `username`-Metadatum
+   prüfen, bevor Testkonten angelegt werden.
 3. In einer Arbeitskopie **dieses Repositorys** mit der Supabase CLI anmelden,
    das Zielprojekt verknüpfen und den Migrationsstatus prüfen:
    `supabase link --project-ref xayxotflwojkvktdukqz`,
