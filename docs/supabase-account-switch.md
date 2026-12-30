@@ -13,11 +13,44 @@ Dies ist eine Neueinrichtung für die Entwicklungsphase: Konten, Passwörter,
 Profilbilder und Spielstände aus dem bisherigen Projekt werden nicht kopiert.
 Die alten Datenbanken werden durch diese Repository-Änderung nicht gelöscht.
 
-**Noch nicht abgeschlossen:** Die Schemaeinrichtung im Zielprojekt war bei der
-Vorbereitung durch einen gemeldeten Ruhezustand und SQL-Verbindungs-Timeouts
-blockiert. Die geänderte Client-Konfiguration ist kein Nachweis einer
-erfolgreichen Datenbankeinrichtung. Vor dem Zusammenführen und Veröffentlichen
-die folgenden Schritte durchführen.
+**Datenbankeinrichtung abgeschlossen:** Nach Wiederherstellung der Verbindung
+wurden die alten App-Tabellen, Funktionen und Signup-Trigger entfernt und alle
+29 Repository-Migrationen im bestehenden Zielprojekt angewendet. Die
+Migrationshistorie ist auf diese 29 tatsächlich installierten Dateien abgeglichen.
+Die vier vorhandenen Auth-Konten bleiben erhalten; vier neue private Profile
+wurden daraus erstellt. Der alte Bucket `profile-avatars` mit einem Altbild
+bleibt ungenutzt erhalten; die aktuelle App verwendet `profile-photos`.
+
+Live auf dem Zielprojekt geprüft, jeweils mit zurückgerollten Testdaten:
+
+- Spielstand speichern/aktualisieren, Versionskonflikt, Rundlauf,
+  Kontotrennung und Schutz vor anonymen Schreibzugriffen.
+- Tisch löschen nur durch den Ersteller, vollständige Entfernung,
+  Wiederholbarkeit und Bereinigung ehemaliger Teilnehmer.
+- Freundesanfragen senden, annehmen, ablehnen und zurückziehen,
+  gegenseitiges Blockieren, Kontotrennung und Rate Limits.
+
+Nach den Prüfungen: vier Auth-Konten, vier Profile, keine Spielstände oder Tische.
+Alle vier öffentlichen App-Tabellen haben RLS aktiviert. Realtime ist für
+`sk_live_tables`, `sk_live_members` und `sk_settlement_signals` eingerichtet.
+Der Bucket `profile-photos` ist privat, auf JPEG und 512.000 Bytes begrenzt.
+
+Die Aufrufrechte der vorgefundenen System-Hilfsfunktion
+`public.rls_auto_enable()` wurden für Client-Rollen entfernt; der Event Trigger
+und seine Funktion bleiben bestehen. Die Registrierung darf
+`sk_display_name_available` absichtlich ohne Anmeldung aufrufen; diese Funktion
+liefert nur die Verfügbarkeit eines Namens. Die entsprechenden Advisor-Hinweise
+sind daher beabsichtigt:
+[Advisor 0028](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable),
+[Advisor 0029](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable).
+Der bestehende Hinweis zu deaktiviertem
+[Schutz vor kompromittierten Passwörtern](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
+bleibt eine separate Auth-Konfigurationsaufgabe.
+
+**Noch offen:** Merge und Veröffentlichung der Web-App, Kontrolle der
+Auth-Rücksprungziele sowie ein vollständiger Anmeldung-/Foto-Upload-Test in
+der tatsächlich veröffentlichten App. Mail-Benachrichtigungen für Meldungen
+sind nicht eingerichtet.
 
 ## Datenbank einrichten
 
