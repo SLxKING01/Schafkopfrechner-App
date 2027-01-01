@@ -49,12 +49,7 @@ import { authColors as c, authTextStyles } from '../../theme';
 import { formEntering, selectionEntering } from '../../theme/motion';
 import { authControlSizes, authRadius, authSpacing } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
-import type {
-  Player,
-  TableSettings,
-  WattenEntryMode,
-  WattenSettings,
-} from '../../types/game';
+import type { Player, TableSettings, WattenSettings } from '../../types/game';
 import type { AnimalAvatarId, FriendProfile } from '../../types/profile';
 import {
   canStartAnotherTable,
@@ -78,10 +73,6 @@ type GameMode = 'schafkopf' | 'watten';
 const GAME_MODES: [GameMode, string][] = [
   ['schafkopf', 'Schafkopf'],
   ['watten', 'Watten'],
-];
-const ENTRY_MODES: [WattenEntryMode, string, string][] = [
-  ['teams', 'Jedes Team', 'Jedes Team trägt an seinem Ende des Handys ein.'],
-  ['single', 'Einer für beide', 'Eine Person trägt für beide Teams ein.'],
 ];
 
 const manualAnimals: AnimalAvatarId[] = [
@@ -572,51 +563,6 @@ export function CreateTableScreen({
 
               <Animated.View entering={formEntering} style={styles.card}>
                 <AppText style={styles.sectionTitle}>Regeln & Tarife</AppText>
-                {watten ? (
-                  <View style={styles.fieldGroup}>
-                    <AppText style={styles.label}>
-                      Wer trägt die Punkte ein?
-                    </AppText>
-                    <View style={styles.modes} accessibilityRole="radiogroup">
-                      {ENTRY_MODES.map(([id, label]) => {
-                        const checked =
-                          (wattenSettings.entry ?? 'teams') === id;
-                        return (
-                          <Pressable
-                            key={id}
-                            accessibilityRole="radio"
-                            accessibilityLabel={label}
-                            accessibilityState={{ checked }}
-                            onPress={() =>
-                              setWattenSettings((current) => ({
-                                ...current,
-                                entry: id,
-                              }))
-                            }
-                            style={[styles.mode, checked && styles.modeActive]}
-                          >
-                            <AppText
-                              style={[
-                                styles.modeText,
-                                checked && styles.modeTextActive,
-                              ]}
-                            >
-                              {label}
-                            </AppText>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                    <AppText style={styles.hint}>
-                      {
-                        ENTRY_MODES.find(
-                          ([id]) => id === (wattenSettings.entry ?? 'teams'),
-                        )?.[2]
-                      }{' '}
-                      Im Tisch-Menü lässt sich das jederzeit umstellen.
-                    </AppText>
-                  </View>
-                ) : null}
                 <TableSettingsEditor
                   settings={editorSettings}
                   onChange={changeSettings}

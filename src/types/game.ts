@@ -59,11 +59,10 @@ export type WattenSettings = {
   /** Winners came back from 0 against a gespannt pair. value = factor (4). */
   retourSchneider: TableSettingEntry;
   /**
-   * Who enters the points: each pair at its own end ('teams', the default
-   * when missing) or one person for both ('single'). Only the starting view;
-   * the counting screen can still switch.
+   * No longer used: each pair always enters at its own end. Kept because
+   * saved and shared tables may still carry it.
    */
-  entry?: WattenEntryMode;
+  entry?: 'teams' | 'single';
   /**
    * Who draws the Gespannt-Strich: the app as soon as a pair is gespannt
    * ('auto', the default when missing) or the players by hand ('manual').
@@ -73,8 +72,6 @@ export type WattenSettings = {
 };
 
 export type WattenTensionMark = 'auto' | 'manual';
-
-export type WattenEntryMode = 'teams' | 'single';
 
 export type WattenTeam = 0 | 1;
 export type WattenPair = [string, string];

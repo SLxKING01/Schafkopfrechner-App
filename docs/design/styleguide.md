@@ -58,8 +58,8 @@ Die App wird am Wirtshaustisch benutzt: mit einer Hand, nebenbei, oft spät am A
   - Cloud-Konflikt, fehlgeschlagener Abgleich und „noch nicht gesichert“ erscheinen nur als goldener Punkt (10 px) neben dem Tischnamen (`<SyncStatus dot />`). Antippen erklärt das Problem oder öffnet den Vergleich.
 - **Watten zählen:**
   - Standard ist der **Bierdeckel** (`WattenColumn`): je Paar eine Spalte mit den Zwischenständen, ältester zuerst, der aktuelle Stand gold, die übrigen `textFaint` (`tally`, 40). Passt nicht alles hinein, fallen die ältesten weg;
-  - trägt jedes Team selbst ein, ist die obere Hälfte um 180° gedreht, damit jedes Paar von seiner Seite liest;
-  - **Großer Spielstand** („0 : 3“, `scoreboard`, 64, gold) lässt sich im Menü statt des Bierdeckels wählen. Darüber stehen die Paare, darunter das letzte Spiel. Die Wahl gilt pro Gerät (`useWattenTipsStore`);
+  - jedes Team trägt an seinem Ende selbst ein; die obere Hälfte ist um 180° gedreht, damit jedes Paar von seiner Seite liest;
+  - der runde Pokal-Knopf neben dem Menü öffnet jederzeit den **Zwischenstand** als Blatt: je Spieler Platz im Kreis, Name über einem 6 px hohen Balken (gewonnene von allen Partien) mit „3 Siege“, rechts das Geld. Wer vorne im Plus liegt, trägt statt der Platzzahl den goldenen Pokal. Ohne gewertete Partie steht nur „Noch keine Partie gewertet“. Nach „Partie werten“ erscheint dieselbe Liste, zusätzlich klein mit der letzten Änderung;
   - der Doppeltipp wird einmal erklärt: „2× tippen = 2 Punkte“ mit „OK“.
 - **Umschalter mit Zahl** („Laufend 2 · Offen 1 · Fertig 4“ bei Tische): Es ist immer nur eine Gruppe zu sehen, zuerst die erste mit Inhalt. Leere Gruppen zeigen nur „Keine Tische“.
 - **Tische:** schlanke Zeilen in einem gemeinsamen Kasten statt einzelner Karten. Einladungen und frühere Abrechnungen sind runde Symbole im Seitenkopf (Einladungen mit Zahl), das Plus schwebt unten rechts. Nach rechts wischen pinnt; nach links wischen zeigt „Als Vorlage“, „Umbenennen“ und „Löschen“ bzw. „Verlassen“.
@@ -194,23 +194,22 @@ Gezeichnete Spielkarten (Kartenfächer der Startseite): Fläche `cardFace` (`#F3
 
 ### Schriftgrößen (`authTypography`)
 
-| Token        | Größe | Typische Verwendung                   |
-| ------------ | ----: | ------------------------------------- |
-| `scoreboard` |    64 | Großer Watten-Spielstand („0 : 3“)    |
-| `tally`      |    40 | Zwischenstände in den Watten-Spalten  |
-| `amount`     |    36 | Große Geldbeträge                     |
-| `hero`       |    34 | Große Überschriften                   |
-| `title`      |    28 | Seitentitel                           |
-| `metric`     |    24 | Kennzahlen                            |
-| `subtitle`   |    20 | Zwischenüberschriften, Dialogtitel    |
-| `subhead`    |    18 | Unterzeilen, Zähler                   |
-| `button`     |    17 | Button-Text                           |
-| `body`       |    16 | Fließtext, Eingabefelder              |
-| `label`      |    15 | Labels                                |
-| `caption`    |    13 | Hinweise, Beschriftungen              |
-| `control`    |    12 | Segment-Regler, kleine Bedienelemente |
-| `tiny`       |    11 | Sehr kleine Hinweise                  |
-| `micro`      |    10 | Badges und Labels in kleinen Chips    |
+| Token      | Größe | Typische Verwendung                   |
+| ---------- | ----: | ------------------------------------- |
+| `tally`    |    40 | Zwischenstände in den Watten-Spalten  |
+| `amount`   |    36 | Große Geldbeträge                     |
+| `hero`     |    34 | Große Überschriften                   |
+| `title`    |    28 | Seitentitel                           |
+| `metric`   |    24 | Kennzahlen                            |
+| `subtitle` |    20 | Zwischenüberschriften, Dialogtitel    |
+| `subhead`  |    18 | Unterzeilen, Zähler                   |
+| `button`   |    17 | Button-Text                           |
+| `body`     |    16 | Fließtext, Eingabefelder              |
+| `label`    |    15 | Labels                                |
+| `caption`  |    13 | Hinweise, Beschriftungen              |
+| `control`  |    12 | Segment-Regler, kleine Bedienelemente |
+| `tiny`     |    11 | Sehr kleine Hinweise                  |
+| `micro`    |    10 | Badges und Labels in kleinen Chips    |
 
 ### Textstile (`authTextStyles`, über `<AppText variant="…">`)
 

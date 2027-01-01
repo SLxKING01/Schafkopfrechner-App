@@ -1176,12 +1176,9 @@ it('fixes the game to Watten and keeps who enters the points', async () => {
       pressable('Spielplatz am Tisch hinzufügen')!.props.onPress(),
     );
   }
-  await act(async () => pressable('Einer für beide')!.props.onPress());
   await act(async () => pressable('Tisch starten')!.props.onPress());
   expect(replace).toHaveBeenCalledWith('WattenGame');
-  expect(useGameStore.getState().currentTable?.settings.watten?.entry).toBe(
-    'single',
-  );
+  expect(useGameStore.getState().currentTable?.mode).toBe('watten');
   await act(async () => view!.unmount());
 });
 
