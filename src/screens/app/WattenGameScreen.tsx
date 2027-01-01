@@ -1,12 +1,12 @@
 /**
- * Watten counting screen (concept 2.2–2.4). Two layouts: each pair counts at
- * its own end (top end turned by 180°), or one person counts for both.
+ * Watten counting screen (concept 2.2–2.4). Each pair counts at its
+ * own end of the phone (top end turned by 180°).
  * At a shared table every action is written online at once; offline only
  * one phone may go on counting (concept 4.1, services/watten/wattenActions).
  */
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
-import { Check, Ellipsis } from 'lucide-react-native';
+import { Ellipsis, Trophy } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,17 +19,14 @@ import {
   formatWattenAmount,
   type PartieEndInfo,
   type StandingRow,
-  TensionChip,
-  WATTEN_MORE_KEYS,
   WattenColumn,
   WattenDoubleTapTip,
-  WattenKeys,
   WattenLink,
-  WattenMarkButton,
   WattenNotice,
   WattenPairingPicker,
   WattenPartieEnd,
   WattenStandings,
+  WattenStandingsSheet,
   WattenTeamEnd,
 } from '../../components/watten/WattenBoard';
 import { WattenHistory } from '../../components/watten/WattenHistory';
@@ -58,7 +55,12 @@ import {
   authSpacing,
 } from '../../theme/spacing';
 import { authTypography } from '../../theme/typography';
-import type { WattenPair, WattenState, WattenTeam } from '../../types/game';
+import type {
+  GameRound,
+  WattenPair,
+  WattenState,
+  WattenTeam,
+} from '../../types/game';
 import { tableAccess } from '../../utils/tableAccess';
 import {
   activeHands,
@@ -69,7 +71,6 @@ import {
   partieOutcome,
   partieStake,
   WATTEN_MAX_STAKE,
-  WATTEN_POINT_KEYS,
   WATTEN_TABLE_MODE,
   wattenPairings,
   wattenScore,
@@ -77,7 +78,6 @@ import {
 } from '../../utils/watten';
 
 type Props = AppStackScreenProps<'WattenGame'>;
-const TEAMS: WattenTeam[] = [0, 1];
 const NO_PARTIEN: WattenState = { partien: [] };
 
 const samePair = (a: WattenPair, b: WattenPair) =>
@@ -103,16 +103,9 @@ export function WattenGameScreen({ navigation }: Props) {
   const finishGameDay = useGameStore((state) => state.finishGameDay);
   const persistGame = useGameStore((state) => state.persistGame);
 
-  // Starts as chosen when the table was created; the menu can switch.
-  const [mirrored, setMirrored] = useState(
-    () =>
-      useGameStore.getState().currentTable?.settings.watten?.entry !== 'single',
-  );
-  const [selected, setSelected] = useState<WattenTeam | null>(null);
-  const [needTeam, setNeedTeam] = useState(false);
-  const [more, setMore] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [standingsOpen, setStandingsOpen] = useState(false);
   /** The Partie just booked, while its standings are shown. */
   const [standingsFor, setStandingsFor] = useState<string | null>(null);
   /** A raised amount for the next Partie; null = the table amount. */
@@ -123,8 +116,6 @@ export function WattenGameScreen({ navigation }: Props) {
   const markTipSeen = useWattenTipsStore(
     (state) => state.markDoubleTapExplained,
   );
-  const bigScore = useWattenTipsStore((state) => state.bigScore);
-  const setBigScore = useWattenTipsStore((state) => state.setBigScore);
 
   const settings = table?.settings.watten;
   const watten = table?.watten ?? NO_PARTIEN;
@@ -145,6 +136,7 @@ export function WattenGameScreen({ navigation }: Props) {
       .currentTable?.watten?.partien.find((entry) => entry.id === ended);
     if (booked?.roundId) {
       setStandingsFor(ended);
+      setStandingsOpen(false);
       setNextStake(null);
     }
   }, [runningId]);
@@ -255,48 +247,47 @@ export function WattenGameScreen({ navigation }: Props) {
     setMenuOpen(false);
     open();
   }, []);
+  const finished = watten.partien.filter((entry) => entry.roundId);
+  /** Best first; with a round also what that round changed. */
+  const standingRows = (round?: GameRound): StandingRow[] => {
+    const winners = round?.winnerIds ?? [];
+    const losers = round?.loserIds ?? [];
+    const cents = (amount: number) => Math.round(amount * 100);
+    const totalCents = cents(round?.amount ?? 0);
+    const rows = players
+      .map((player) => ({
+        id: player.id,
+        name: player.name,
+        rank: 0,
+        wins: finished.filter((entry) =>
+          rounds
+            .find((item) => item.id === entry.roundId)
+            ?.winnerIds?.includes(player.id),
+        ).length,
+        amount:
+          balances.find((entry) => entry.playerId === player.id)?.amount ?? 0,
+        delta: !round
+          ? undefined
+          : winners.includes(player.id)
+            ? totalCents / Math.max(1, winners.length) / 100
+            : losers.includes(player.id)
+              ? -totalCents / Math.max(1, losers.length) / 100
+              : 0,
+      }))
+      .sort((a, b) => cents(b.amount) - cents(a.amount) || b.wins - a.wins);
+    // Equal money, equal place.
+    for (const row of rows)
+      row.rank =
+        1 +
+        rows.filter((other) => cents(other.amount) > cents(row.amount)).length;
+    return rows;
+  };
   const sheets = (
     <>
       {/* Mounted only while open, like the statistics pickers. */}
       {menuOpen ? (
         <InteractionSheet visible onClose={() => setMenuOpen(false)}>
           <View style={styles.menu}>
-            {current
-              ? [
-                  { value: true, label: 'Jedes Team trägt selbst ein' },
-                  { value: false, label: 'Einer trägt für beide ein' },
-                ].map((option) => (
-                  <MenuRow
-                    key={option.label}
-                    label={option.label}
-                    checked={mirrored === option.value}
-                    onPress={() => {
-                      setMirrored(option.value);
-                      setSelected(null);
-                      setNeedTeam(false);
-                      setMenuOpen(false);
-                    }}
-                  />
-                ))
-              : null}
-            {current ? <View style={styles.menuSeparator} /> : null}
-            {current
-              ? [
-                  { value: false, label: 'Bierdeckel' },
-                  { value: true, label: 'Großer Spielstand' },
-                ].map((option) => (
-                  <MenuRow
-                    key={option.label}
-                    label={option.label}
-                    checked={bigScore === option.value}
-                    onPress={() => {
-                      setBigScore(option.value);
-                      setMenuOpen(false);
-                    }}
-                  />
-                ))
-              : null}
-            {current ? <View style={styles.menuSeparator} /> : null}
             <MenuRow
               label="Spielverlauf"
               onPress={() => openFromMenu(() => setHistoryOpen(true))}
@@ -314,6 +305,13 @@ export function WattenGameScreen({ navigation }: Props) {
             ) : null}
           </View>
         </InteractionSheet>
+      ) : null}
+      {standingsOpen ? (
+        <WattenStandingsSheet
+          rows={standingRows()}
+          partien={finished.length}
+          onClose={() => setStandingsOpen(false)}
+        />
       ) : null}
       {historyOpen ? (
         <WattenHistory
@@ -343,9 +341,6 @@ export function WattenGameScreen({ navigation }: Props) {
   }
 
   const book = async (team: WattenTeam, points: number) => {
-    setSelected(null);
-    setNeedTeam(false);
-    setMore(false);
     if (!(await send({ kind: 'hand', team, points }))) return;
     const next = useGameStore.getState().currentTable?.watten?.current;
     if (next && partieOutcome(next, settings))
@@ -427,6 +422,22 @@ export function WattenGameScreen({ navigation }: Props) {
     </Pressable>
   );
 
+  const standingsButton = (
+    <Pressable
+      testID="watten-open-standings"
+      accessibilityRole="button"
+      accessibilityLabel="Zwischenstand"
+      hitSlop={authSpacing.sm}
+      onPress={() => setStandingsOpen(true)}
+      style={({ pressed }) => [
+        styles.menuButton,
+        pressed && authInteraction.pressed,
+      ]}
+    >
+      <AppIcon icon={Trophy} size="sm" color={authColors.goldHighlight} />
+    </Pressable>
+  );
+
   const previous = watten.partien.at(-1);
   const nextNumber = (previous?.number ?? 0) + 1;
   const bookedRound =
@@ -434,41 +445,6 @@ export function WattenGameScreen({ navigation }: Props) {
       ? rounds.find((round) => round.id === previous.roundId)
       : undefined;
   if (previous && bookedRound) {
-    const finished = watten.partien.filter((entry) => entry.roundId);
-    const winsOf = (id: string) =>
-      finished.filter((entry) =>
-        rounds
-          .find((round) => round.id === entry.roundId)
-          ?.winnerIds?.includes(id),
-      ).length;
-    const winners = bookedRound.winnerIds ?? [];
-    const losers = bookedRound.loserIds;
-    const cents = (amount: number) => Math.round(amount * 100);
-    const totalCents = cents(bookedRound.amount);
-    const rows: StandingRow[] = players
-      .map((player) => {
-        const amount =
-          balances.find((entry) => entry.playerId === player.id)?.amount ?? 0;
-        const delta = winners.includes(player.id)
-          ? totalCents / Math.max(1, winners.length) / 100
-          : losers.includes(player.id)
-            ? -totalCents / Math.max(1, losers.length) / 100
-            : 0;
-        return {
-          id: player.id,
-          name: player.name,
-          rank: 0,
-          wins: winsOf(player.id),
-          amount,
-          delta,
-        };
-      })
-      .sort((a, b) => cents(b.amount) - cents(a.amount) || b.wins - a.wins);
-    // Equal money, equal place.
-    for (const row of rows)
-      row.rank =
-        1 +
-        rows.filter((other) => cents(other.amount) > cents(row.amount)).length;
     const score = wattenScore(previous);
     const winner: WattenTeam = score[1] > score[0] ? 1 : 0;
     return (
@@ -477,7 +453,7 @@ export function WattenGameScreen({ navigation }: Props) {
           number={previous.number}
           winnerLabel={pairLabel(previous.teams[winner])}
           score={[score[winner], score[otherTeam(winner)]]}
-          rows={rows}
+          rows={standingRows(bookedRound)}
           partien={finished.length}
           onNext={() => setStandingsFor(null)}
           onEndEvening={canManage ? endEvening : undefined}
@@ -550,6 +526,7 @@ export function WattenGameScreen({ navigation }: Props) {
           onEndEvening={canManage ? endEvening : undefined}
         />
         <View style={[styles.pickerMenu, { top: insets.top }]}>
+          {standingsButton}
           {menuButton}
         </View>
         {notices}
@@ -567,7 +544,6 @@ export function WattenGameScreen({ navigation }: Props) {
   const hasEntries = (team: WattenTeam) =>
     hands.some((hand) => hand.team === team) ||
     marks.some((entry) => entry.team === team);
-  const lastHand = hands.at(-1);
   const outcome = partieOutcome(current, settings);
   // A raised amount is named where the pair looks: "bis 15 · 1,00 €".
   const raised = current.stake !== undefined;
@@ -590,43 +566,11 @@ export function WattenGameScreen({ navigation }: Props) {
       label={labels[team]}
       hands={hands.filter((hand) => hand.team === team)}
       rotated={rotated}
-      blank={bigScore}
-      selected={!mirrored && selected === team}
       stroke={strokes[team]}
       glow={!isManualMark(settings)}
       onDoubleTap={locked ? undefined : () => void book(team, 2)}
-      onPress={
-        mirrored
-          ? undefined
-          : () => {
-              setSelected(team);
-              setNeedTeam(false);
-            }
-      }
     />
   );
-
-  const bigBoard = bigScore ? (
-    <View testID="watten-big-score" pointerEvents="none" style={styles.big}>
-      <View style={styles.bigLabels}>
-        <AppText numberOfLines={1} style={styles.bigLabel}>
-          {labels[0]}
-        </AppText>
-        <AppText numberOfLines={1} style={styles.bigLabel}>
-          {labels[1]}
-        </AppText>
-      </View>
-      <AppText style={styles.bigScore}>
-        {score[0]} : {score[1]}
-      </AppText>
-      {lastHand ? (
-        <AppText style={styles.bigLast}>
-          Letztes Spiel: +{lastHand.points} {labels[lastHand.team]}
-        </AppText>
-      ) : null}
-      <AppText style={styles.bigGoal}>{info}</AppText>
-    </View>
-  ) : null;
 
   return (
     <View
@@ -636,188 +580,61 @@ export function WattenGameScreen({ navigation }: Props) {
         { paddingTop: insets.top, paddingBottom: insets.bottom },
       ]}
     >
-      {mirrored ? (
-        <>
-          <WattenTeamEnd
-            team={0}
-            rotated
-            label={labels[0]}
-            score={score[0]}
-            tense={strokes[0]}
-            info={info}
-            canUndo={hasEntries(0)}
-            canMark={canMark[0]}
-            disabled={locked}
-            onPick={(points) => void book(0, points)}
-            onUndo={() => void undo(0)}
-            onMark={() => void mark(0)}
-          />
-          <View style={styles.board}>
-            {bigScore ? null : <View style={styles.middleLine} />}
-            {column(0, true)}
-            {column(1, false)}
-            {bigBoard}
-            <View
-              style={[styles.menuSlot, bigScore && styles.menuSlotLow]}
-              pointerEvents="box-none"
-            >
-              {menuButton}
-            </View>
-          </View>
-          <WattenTeamEnd
-            team={1}
-            label={labels[1]}
-            score={score[1]}
-            tense={strokes[1]}
-            info={info}
-            canUndo={hasEntries(1)}
-            canMark={canMark[1]}
-            disabled={locked}
-            onPick={(points) => void book(1, points)}
-            onUndo={() => void undo(1)}
-            onMark={() => void mark(1)}
-          />
-        </>
-      ) : (
-        <>
-          <View style={styles.top}>
-            <View style={styles.spacer} />
-            <AppText style={styles.topText}>
-              bis {settings.targetPoints} · gespannt ab {settings.tensionAt}
-              {raised
-                ? ` · ${formatWattenAmount(partieStake(current, settings))}`
-                : ''}
-            </AppText>
-            {menuButton}
-          </View>
-          <View style={styles.heads}>
-            {TEAMS.map((team) => (
-              <View key={team} style={styles.head}>
-                <AppText numberOfLines={1} style={styles.headName}>
-                  {labels[team]}{' '}
-                  <AppText style={styles.headScore}>{score[team]}</AppText>
-                </AppText>
-                {canMark[team] ? (
-                  <WattenMarkButton
-                    compact
-                    team={team}
-                    label={labels[team]}
-                    onPress={() => void mark(team)}
-                  />
-                ) : (
-                  <View style={!strokes[team] && styles.hidden}>
-                    <TensionChip />
-                  </View>
-                )}
-              </View>
-            ))}
-          </View>
-          <View style={styles.board}>
-            {bigScore ? null : <View style={styles.middleLine} />}
-            {column(0, false)}
-            {column(1, false)}
-            {bigBoard}
-          </View>
-          <View style={styles.controls}>
-            <AppText
-              testID="watten-who-won"
-              style={[styles.whoWon, needTeam && styles.whoWonAlert]}
-            >
-              Wer hat gewonnen?
-            </AppText>
-            <View style={styles.segments}>
-              {TEAMS.map((team) => (
-                <Pressable
-                  key={team}
-                  testID={`watten-select-${team}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={labels[team]}
-                  accessibilityState={{ selected: selected === team }}
-                  onPress={() => {
-                    setSelected(team);
-                    setNeedTeam(false);
-                  }}
-                  style={[
-                    styles.segment,
-                    selected === team && styles.segmentOn,
-                  ]}
-                >
-                  <AppText
-                    numberOfLines={1}
-                    style={[
-                      styles.segmentText,
-                      selected === team && styles.segmentTextOn,
-                    ]}
-                  >
-                    {labels[team]}
-                  </AppText>
-                </Pressable>
-              ))}
-            </View>
-            <WattenKeys
-              values={more ? WATTEN_MORE_KEYS : WATTEN_POINT_KEYS}
-              dimmed={selected === null}
-              disabled={locked}
-              onPick={(points) => {
-                if (selected === null) {
-                  setNeedTeam(true);
-                  return;
-                }
-                void book(selected, points);
-              }}
-            />
-            <View style={styles.subRow}>
-              <WattenLink
-                testID="watten-more"
-                label={more ? 'Tasten 2 bis 5' : 'Mehr Punkte, 6 bis 10'}
-                icon="more"
-                text={more ? '2–5' : 'mehr'}
-                active={more}
-                onPress={() => setMore((value) => !value)}
-              />
-              <WattenLink
-                testID="watten-undo"
-                label="Letztes Spiel zurück"
-                icon="undo"
-                text="letztes Spiel zurück"
-                disabled={locked || (hands.length === 0 && marks.length === 0)}
-                onPress={() => void undo()}
-              />
-            </View>
-          </View>
-        </>
-      )}
+      <WattenTeamEnd
+        team={0}
+        rotated
+        label={labels[0]}
+        score={score[0]}
+        tense={strokes[0]}
+        info={info}
+        canUndo={hasEntries(0)}
+        canMark={canMark[0]}
+        disabled={locked}
+        onPick={(points) => void book(0, points)}
+        onUndo={() => void undo(0)}
+        onMark={() => void mark(0)}
+      />
+      <View style={styles.board}>
+        <View style={styles.middleLine} />
+        {column(0, true)}
+        {column(1, false)}
+        <View style={styles.menuSlot} pointerEvents="box-none">
+          {standingsButton}
+          {menuButton}
+        </View>
+      </View>
+      <WattenTeamEnd
+        team={1}
+        label={labels[1]}
+        score={score[1]}
+        tense={strokes[1]}
+        info={info}
+        canUndo={hasEntries(1)}
+        canMark={canMark[1]}
+        disabled={locked}
+        onPick={(points) => void book(1, points)}
+        onUndo={() => void undo(1)}
+        onMark={() => void mark(1)}
+      />
       {endInfo ? (
         <WattenPartieEnd
           info={endInfo}
-          mirrored={mirrored}
           onBook={() => void bookPartie()}
           onUndo={() => void undo()}
         />
       ) : null}
-      {showTip && !endInfo ? (
-        <WattenDoubleTapTip mirrored={mirrored} onDone={markTipSeen} />
-      ) : null}
+      {showTip && !endInfo ? <WattenDoubleTapTip onDone={markTipSeen} /> : null}
       {notices}
       {sheets}
     </View>
   );
 }
 
-function MenuRow({
-  label,
-  checked,
-  onPress,
-}: {
-  label: string;
-  checked?: boolean;
-  onPress: () => void;
-}) {
+function MenuRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable
-      accessibilityRole={checked === undefined ? 'button' : 'radio'}
+      accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={checked === undefined ? undefined : { checked }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.menuRow,
@@ -825,9 +642,6 @@ function MenuRow({
       ]}
     >
       <AppText style={styles.menuText}>{label}</AppText>
-      {checked ? (
-        <AppIcon icon={Check} size="sm" color={authColors.goldHighlight} />
-      ) : null}
     </Pressable>
   );
 }
@@ -859,59 +673,23 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: authSpacing.lg,
   },
-  // Under the big score, so it does not cover the numbers.
-  menuSlotLow: { justifyContent: 'flex-end', paddingBottom: authSpacing.lg },
-  big: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: authSpacing.sm,
-  },
-  bigLabels: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    gap: authSpacing.xl,
-    paddingHorizontal: authSpacing.lg,
-  },
-  bigLabel: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: authTypography.caption,
-    fontWeight: '700',
-    color: authColors.textMutedGreen,
-  },
-  bigScore: {
-    fontSize: authTypography.scoreboard,
-    lineHeight: 76,
-    fontWeight: '900',
-    letterSpacing: 4,
-    color: authColors.goldHighlight,
-    fontVariant: ['tabular-nums'],
-  },
-  bigGoal: { fontSize: authTypography.tiny, color: authColors.textMutedGreen },
-  bigLast: {
-    fontSize: authTypography.tiny,
-    color: authColors.textMutedGreen,
-    borderWidth: 1,
-    borderColor: authColors.borderSoft,
-    borderRadius: authRadius.pill,
-    paddingHorizontal: authSpacing.md,
-    paddingVertical: authSpacing.xs,
-  },
-  // Just below the menu button in the middle, readable from the bottom end.
+  // Just below the buttons in the middle, readable from the bottom end.
   notices: {
     position: 'absolute',
     left: authSpacing.lg,
     right: authSpacing.lg,
     top: '50%',
-    marginTop: authControlSizes.counter,
+    marginTop: authControlSizes.counter + authSpacing.lg,
     alignItems: 'center',
   },
   pickerMenu: {
     position: 'absolute',
     right: authSpacing.md,
     paddingTop: authSpacing.md,
+    flexDirection: 'row',
+    gap: authSpacing.lg,
   },
   menuButton: {
     width: authControlSizes.counter,
@@ -923,56 +701,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: authColors.borderGold,
   },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: authSpacing.sm,
-    paddingHorizontal: authSpacing.lg,
-    paddingTop: authSpacing.md,
-  },
-  topText: { fontSize: authTypography.tiny, color: authColors.textFaint },
-  spacer: { flex: 1 },
-  heads: { flexDirection: 'row', paddingTop: authSpacing.sm },
-  head: { flex: 1, alignItems: 'center', gap: authSpacing.xs },
-  headName: { fontSize: authTypography.caption, fontWeight: '600' },
-  headScore: {
-    fontSize: authTypography.caption,
-    color: authColors.textMutedGreen,
-    fontVariant: ['tabular-nums'],
-  },
-  hidden: { opacity: 0 },
-  controls: {
-    paddingHorizontal: authSpacing.md,
-    paddingTop: authSpacing.md,
-    paddingBottom: authSpacing.md,
-    gap: authSpacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: authColors.borderSoft,
-  },
-  whoWon: {
-    fontSize: authTypography.tiny,
-    color: authColors.textFaint,
-    textAlign: 'center',
-  },
-  whoWonAlert: { color: authColors.goldHighlight, fontWeight: '600' },
-  segments: { flexDirection: 'row', gap: authSpacing.sm },
-  segment: {
-    flex: 1,
-    minHeight: authControlSizes.touch,
-    borderRadius: authRadius.sm,
-    borderWidth: 1,
-    borderColor: authColors.controlSeparator,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: authSpacing.sm,
-  },
-  segmentOn: {
-    backgroundColor: authColors.selectedSurface,
-    borderColor: authColors.gold,
-  },
-  segmentText: { fontSize: authTypography.caption },
-  segmentTextOn: { color: authColors.goldHighlight, fontWeight: '600' },
-  subRow: { flexDirection: 'row', justifyContent: 'space-between' },
   menu: { paddingHorizontal: authSpacing.lg, paddingBottom: authSpacing.xl },
   menuRow: {
     minHeight: authControlSizes.touch,

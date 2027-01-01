@@ -36,8 +36,6 @@ export const authTypography = {
   amount: 36,
   /** Points per game in the Watten columns */
   tally: 40,
-  /** The big Watten score "0 : 3" in the middle of the table */
-  scoreboard: 64,
   button: 17,
 };
 

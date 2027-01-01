@@ -294,10 +294,10 @@ describe('Zählansicht', () => {
     expect(store().rounds[0].winnerIds).toEqual(['bernd', 'carlo']);
 
     // First the standings: best first, wins and what this Partie changed.
+    // Leaders carry the trophy instead of their place.
     const standings = within(view.root, 'watten-standings');
     expect(standings).toBeDefined();
     expect(texts(within(view.root, 'watten-standing-bernd'))).toEqual([
-      '1',
       'Bernd',
       '1 Sieg',
       '+1,00 €',
@@ -335,38 +335,46 @@ describe('Zählansicht', () => {
     view.unmount();
   });
 
-  it('lets one person count for both: pick the pair, then the points', async () => {
+  it('opens the standings while a Partie runs and between Partien', async () => {
     const view = await renderScreen();
+    await press(view.root, 'watten-open-standings');
+    const sheet = () => within(view.root, 'watten-standings-sheet');
+    // Nothing booked yet: no table full of zeros.
+    expect(texts(sheet())).toContain('Noch keine Partie gewertet');
+    expect(within(sheet(), 'watten-standing-carlo')).toBeUndefined();
+    const close = () =>
+      act(async () =>
+        (
+          view.root.findAll(
+            (n) => n.props.visible === true && !!n.props.onClose,
+          )[0].props.onClose as () => void
+        )(),
+      );
+    await close();
+    expect(sheet()).toBeUndefined();
+
     await press(view.root, 'watten-pairing-0');
-    await press(view.root, 'watten-menu');
-    const single = view.root.findAll(
-      (n) =>
-        n.props.accessibilityLabel === 'Einer trägt für beide ein' &&
-        typeof n.props.onPress === 'function',
-    )[0];
-    await act(async () => (single.props.onPress as () => void)());
-    expect(within(view.root, 'watten-end-0')).toBeUndefined();
+    for (const points of [5, 5, 3])
+      await press(within(view.root, 'watten-end-1'), `watten-key-${points}`);
+    await press(view.root, 'watten-end-book');
+    await pressLabel(view.root, 'Nächste Partie');
+    await press(view.root, 'watten-pairing-0');
+    await press(within(view.root, 'watten-end-0'), 'watten-key-3');
 
-    // Points without a chosen pair book nothing and point to the question.
-    await press(view.root, 'watten-key-3');
-    expect(current()?.hands).toHaveLength(0);
-    expect(within(view.root, 'watten-who-won').props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ fontWeight: '600' })]),
-    );
-
-    await press(view.root, 'watten-select-1');
-    await press(view.root, 'watten-key-3');
-    expect(wattenScore(current()!)).toEqual([0, 3]);
-    // The choice is cleared after each hand.
-    await press(view.root, 'watten-key-2');
-    expect(wattenScore(current()!)).toEqual([0, 3]);
-
-    await press(view.root, 'watten-undo');
-    expect(wattenScore(current()!)).toEqual([0, 0]);
+    await press(view.root, 'watten-open-standings');
+    expect(texts(sheet())).toContain('nach 1 Partie');
+    // No change column: nothing was booked just now.
+    expect(texts(within(sheet(), 'watten-standing-carlo'))).toEqual([
+      'Carlo',
+      '1 Sieg',
+      '+1,00 €',
+    ]);
+    await close();
+    expect(wattenScore(current()!)).toEqual([3, 0]);
     view.unmount();
   });
 
-  it('starts in the view chosen when the table was created', async () => {
+  it('lets each pair count even at a table saved for one person', async () => {
     seed(
       wattenTable({
         settings: {
@@ -377,8 +385,8 @@ describe('Zählansicht', () => {
     );
     const view = await renderScreen();
     await press(view.root, 'watten-pairing-0');
-    expect(within(view.root, 'watten-end-0')).toBeUndefined();
-    expect(within(view.root, 'watten-who-won')).toBeDefined();
+    expect(within(view.root, 'watten-end-0')).toBeDefined();
+    expect(within(view.root, 'watten-end-1')).toBeDefined();
     view.unmount();
   });
 

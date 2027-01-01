@@ -3,7 +3,7 @@
  * columns, the point keys and the overlays for Partie end and pairing.
  * They only draw and report taps; the screen holds the state.
  */
-import { Plus, Undo2 } from 'lucide-react-native';
+import { Plus, Trophy, Undo2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
@@ -21,6 +21,7 @@ import { AmountStepper } from '../game/AmountStepper';
 import { AppButton } from '../ui/AppButton';
 import { AppIcon } from '../ui/AppIcon';
 import { AppText } from '../ui/AppText';
+import { InteractionSheet } from '../ui/InteractionSheet';
 
 export const WATTEN_MORE_KEYS = [6, 7, 8, 9, 10] as const;
 // Generous enough for a relaxed double tap at the table, short enough that
@@ -36,8 +37,8 @@ export function formatWattenAmount(amount: number) {
   return `${amount.toFixed(2).replace('.', ',')} €`;
 }
 
-/** Calls onDouble for two taps in quick succession; onSingle fires at once. */
-function useDoubleTap(onDouble?: () => void, onSingle?: () => void) {
+/** Calls onDouble for two taps in quick succession. */
+function useDoubleTap(onDouble?: () => void) {
   const last = useRef(0);
   return () => {
     const now = Date.now();
@@ -47,7 +48,6 @@ function useDoubleTap(onDouble?: () => void, onSingle?: () => void) {
       return;
     }
     last.current = now;
-    onSingle?.();
   };
 }
 
@@ -56,15 +56,11 @@ type ColumnProps = {
   label: string;
   hands: WattenHand[];
   rotated?: boolean;
-  selected?: boolean;
   /** The Gespannt-Strich runs through the pair's points. */
   stroke?: boolean;
   /** Let the stroke light up once when it appears (drawn by the app). */
   glow?: boolean;
   onDoubleTap?: () => void;
-  onPress?: () => void;
-  /** Tap area only: the big score is shown elsewhere. */
-  blank?: boolean;
 };
 
 /** The vertical Gespannt-Strich through a pair's points, as on a beer mat. */
@@ -98,12 +94,9 @@ export function WattenColumn({
   label,
   hands,
   rotated,
-  selected,
   stroke,
   glow,
   onDoubleTap,
-  onPress,
-  blank,
 }: ColumnProps) {
   const [height, setHeight] = useState(0);
   const max = Math.max(1, Math.floor(height / ROW_MIN));
@@ -113,13 +106,13 @@ export function WattenColumn({
       .slice(0, index + 1)
       .reduce((total, entry) => total + entry.points, 0),
   }));
-  const shown = blank ? [] : height ? totals.slice(-max) : totals;
+  const shown = height ? totals.slice(-max) : totals;
   const lastId = hands.at(-1)?.id;
   const rowHeight = Math.min(
     ROW_MAX,
     Math.max(ROW_MIN, height / Math.max(1, shown.length)),
   );
-  const tap = useDoubleTap(onDoubleTap, onPress);
+  const tap = useDoubleTap(onDoubleTap);
   // Light up only a stroke that appears now, not one already there on open.
   const [strokeWasOff, setStrokeWasOff] = useState(!stroke);
   if (!stroke && !strokeWasOff) setStrokeWasOff(true);
@@ -131,11 +124,7 @@ export function WattenColumn({
       accessibilityHint="Doppelt tippen bucht 2 Punkte"
       onPress={tap}
       onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
-      style={[
-        styles.column,
-        rotated && styles.rotated,
-        selected && styles.columnSelected,
-      ]}
+      style={[styles.column, rotated && styles.rotated]}
     >
       <View style={styles.points}>
         {shown.map((entry) => (
@@ -150,9 +139,7 @@ export function WattenColumn({
             {entry.total}
           </AppText>
         ))}
-        {stroke && !blank ? (
-          <TensionStroke glow={glow && strokeWasOff} />
-        ) : null}
+        {stroke ? <TensionStroke glow={glow && strokeWasOff} /> : null}
       </View>
     </Pressable>
   );
@@ -161,19 +148,12 @@ export function WattenColumn({
 type KeysProps = {
   values: readonly number[];
   onPick: (points: number) => void;
-  dimmed?: boolean;
   disabled?: boolean;
   teamLabel?: string;
 };
 
 /** One row of point keys across the full width. */
-export function WattenKeys({
-  values,
-  onPick,
-  dimmed,
-  disabled,
-  teamLabel,
-}: KeysProps) {
+export function WattenKeys({ values, onPick, disabled, teamLabel }: KeysProps) {
   return (
     <View style={styles.keys}>
       {values.map((points) => (
@@ -187,11 +167,7 @@ export function WattenKeys({
           accessibilityState={{ disabled }}
           disabled={disabled}
           onPress={() => onPick(points)}
-          style={({ pressed }) => [
-            styles.key,
-            dimmed && styles.keyDimmed,
-            pressed && styles.keyPressed,
-          ]}
+          style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
         >
           {({ pressed }) => (
             <AppText style={[styles.keyText, pressed && styles.keyTextPressed]}>
@@ -267,13 +243,11 @@ export function TensionChip() {
 export function WattenMarkButton({
   team,
   label,
-  compact,
   disabled,
   onPress,
 }: {
   team: WattenTeam;
   label: string;
-  compact?: boolean;
   disabled?: boolean;
   onPress: () => void;
 }) {
@@ -284,18 +258,14 @@ export function WattenMarkButton({
       accessibilityLabel={`Gespannt-Strich für ${label} setzen`}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      hitSlop={compact ? authSpacing.xs : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.markButton,
-        compact && styles.markButtonCompact,
         (pressed || disabled) && styles.linkPressed,
       ]}
     >
-      <View style={[styles.markIcon, compact && styles.markIconCompact]} />
-      <AppText style={[styles.markText, compact && styles.markTextCompact]}>
-        {compact ? 'Strich setzen' : 'Gespannt-Strich setzen'}
-      </AppText>
+      <View style={styles.markIcon} />
+      <AppText style={styles.markText}>Gespannt-Strich setzen</AppText>
     </Pressable>
   );
 }
@@ -316,7 +286,7 @@ type EndProps = {
   canUndo: boolean;
 };
 
-/** Mirrored layout: the keys and the slim bar at one pair's end. */
+/** The keys and the slim bar at one pair's end. */
 export function WattenTeamEnd({
   team,
   label,
@@ -458,26 +428,20 @@ function PartieEndHalf({
   );
 }
 
-/** Partie end: twice in the mirrored layout (top half turned), else once. */
+/** Partie end, shown to both ends (top half turned). */
 export function WattenPartieEnd({
   info,
-  mirrored,
   onBook,
   onUndo,
 }: {
   info: PartieEndInfo;
-  mirrored: boolean;
   onBook: () => void;
   onUndo: () => void;
 }) {
   return (
     <View testID="watten-partie-end" style={styles.overlay}>
-      {mirrored ? (
-        <>
-          <PartieEndHalf info={info} rotated />
-          <View style={styles.overlayLine} />
-        </>
-      ) : null}
+      <PartieEndHalf info={info} rotated />
+      <View style={styles.overlayLine} />
       <PartieEndHalf info={info} onBook={onBook} onUndo={onUndo} />
     </View>
   );
@@ -527,23 +491,13 @@ export function WattenNotice({
 }
 
 /** Explains the double tap once, the first time a Partie is counted. */
-export function WattenDoubleTapTip({
-  mirrored,
-  onDone,
-}: {
-  mirrored: boolean;
-  onDone: () => void;
-}) {
+export function WattenDoubleTapTip({ onDone }: { onDone: () => void }) {
   return (
     <View testID="watten-tip" style={styles.tipBackdrop}>
       <View style={styles.tipCard}>
         <AppText
           style={styles.tipTitle}
-          accessibilityHint={
-            mirrored
-              ? 'Zweimal schnell auf eure Seite tippen gibt eurem Paar 2 Punkte.'
-              : 'Zweimal schnell auf die Spalte eines Paars tippen gibt ihm 2 Punkte.'
-          }
+          accessibilityHint="Zweimal schnell auf eure Seite tippen gibt eurem Paar 2 Punkte."
         >
           2× tippen = 2 Punkte
         </AppText>
@@ -571,16 +525,132 @@ export type StandingRow = {
   wins: number;
   /** Euro won or lost this evening so far. */
   amount: number;
-  /** What the Partie just booked changed. */
-  delta: number;
+  /** What the Partie just booked changed; left out when only looking. */
+  delta?: number;
 };
 
 const signed = (amount: number) =>
   `${amount > 0 ? '+' : amount < 0 ? '−' : ''}${Math.abs(amount).toFixed(2).replace('.', ',')}`;
 
+const partienCount = (partien: number) =>
+  partien === 0
+    ? 'Noch keine Partie gewertet'
+    : `nach ${partien} ${partien === 1 ? 'Partie' : 'Partien'}`;
+
+/**
+ * One line per player: place, name over a bar of the Partien won, money.
+ * Whoever leads with a gain carries the trophy, like on the settlement.
+ */
+function StandingsTable({
+  rows,
+  partien,
+}: {
+  rows: StandingRow[];
+  partien: number;
+}) {
+  return (
+    <View style={styles.standings}>
+      {rows.map((row, index) => {
+        const wins = `${row.wins} ${row.wins === 1 ? 'Sieg' : 'Siege'}`;
+        const leads = row.rank === 1 && row.amount > 0;
+        const share = partien > 0 ? Math.min(1, row.wins / partien) : 0;
+        return (
+          <View
+            key={row.id}
+            testID={`watten-standing-${row.id}`}
+            accessible
+            accessibilityLabel={`Platz ${row.rank}, ${row.name}, ${wins}, ${signed(row.amount)} €${
+              row.delta === undefined
+                ? ''
+                : `, letzte Partie ${signed(row.delta)} €`
+            }`}
+            style={[styles.standingRow, index > 0 && styles.standingLine]}
+          >
+            <View
+              style={[styles.standingRank, leads && styles.standingRankLead]}
+            >
+              {leads ? (
+                <AppIcon
+                  icon={Trophy}
+                  size="sm"
+                  color={authColors.goldHighlight}
+                />
+              ) : (
+                <AppText style={styles.standingRankText}>{row.rank}</AppText>
+              )}
+            </View>
+            <View style={styles.standingCopy}>
+              <AppText numberOfLines={1} style={styles.standingName}>
+                {row.name}
+              </AppText>
+              <View style={styles.standingWinsLine}>
+                <View style={styles.standingTrack}>
+                  {share > 0 ? (
+                    <View
+                      style={[
+                        styles.standingFill,
+                        { width: `${share * 100}%` },
+                      ]}
+                    />
+                  ) : null}
+                </View>
+                <AppText style={styles.standingWins}>{wins}</AppText>
+              </View>
+            </View>
+            <View style={styles.standingMoney}>
+              <AppText
+                style={[
+                  styles.standingAmount,
+                  row.amount > 0
+                    ? styles.plus
+                    : row.amount < 0
+                      ? styles.minus
+                      : styles.zero,
+                ]}
+              >
+                {signed(row.amount)} €
+              </AppText>
+              {row.delta === undefined ? null : (
+                <AppText style={styles.standingDelta}>
+                  {signed(row.delta)}
+                </AppText>
+              )}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The evening so far, opened with the trophy button at any time. */
+export function WattenStandingsSheet({
+  rows,
+  partien,
+  onClose,
+}: {
+  rows: StandingRow[];
+  partien: number;
+  onClose: () => void;
+}) {
+  return (
+    <InteractionSheet visible onClose={onClose}>
+      <View testID="watten-standings-sheet" style={styles.standingsSheet}>
+        <View style={styles.stepHead}>
+          <AppText accessibilityRole="header" style={styles.pairingTitle}>
+            Zwischenstand
+          </AppText>
+          <AppText style={styles.endCaption}>{partienCount(partien)}</AppText>
+        </View>
+        {partien > 0 ? <StandingsTable rows={rows} partien={partien} /> : null}
+      </View>
+    </InteractionSheet>
+  );
+}
+
 /**
  * After "Partie werten": the evening so far, best first, with what the last
- * Partie changed. Upright even when each pair counts at its own end, since
+ * Partie changed. Upright although each pair counts at its own end, since
  * everybody looks at the same phone now.
  */
 export function WattenStandings({
@@ -611,44 +681,9 @@ export function WattenStandings({
             </AppText>
           </AppText>
           <AppText style={styles.pairingTitle}>Zwischenstand</AppText>
-          <AppText style={styles.endCaption}>
-            nach {partien} {partien === 1 ? 'Partie' : 'Partien'}
-          </AppText>
+          <AppText style={styles.endCaption}>{partienCount(partien)}</AppText>
         </View>
-        <View style={styles.standings}>
-          {rows.map((row, index) => (
-            <View
-              key={row.id}
-              testID={`watten-standing-${row.id}`}
-              style={[styles.standingRow, index > 0 && styles.standingLine]}
-            >
-              <AppText style={styles.standingRank}>{row.rank}</AppText>
-              <AppText numberOfLines={1} style={styles.standingName}>
-                {row.name}
-              </AppText>
-              <AppText style={styles.standingWins}>
-                {row.wins} {row.wins === 1 ? 'Sieg' : 'Siege'}
-              </AppText>
-              <View style={styles.standingMoney}>
-                <AppText
-                  style={[
-                    styles.standingAmount,
-                    row.amount > 0
-                      ? styles.plus
-                      : row.amount < 0
-                        ? styles.minus
-                        : styles.zero,
-                  ]}
-                >
-                  {signed(row.amount)} €
-                </AppText>
-                <AppText style={styles.standingDelta}>
-                  {signed(row.delta)}
-                </AppText>
-              </View>
-            </View>
-          ))}
-        </View>
+        <StandingsTable rows={rows} partien={partien} />
         <View style={styles.stepFoot}>
           <AppButton
             title="Nächste Partie"
@@ -817,7 +852,6 @@ const styles = StyleSheet.create({
     marginHorizontal: authSpacing.sm,
     borderRadius: authRadius.sm,
   },
-  columnSelected: { backgroundColor: authColors.selectedSurface },
   point: {
     fontSize: authTypography.tally,
     fontWeight: '500',
@@ -858,20 +892,13 @@ const styles = StyleSheet.create({
     gap: authSpacing.sm,
     paddingHorizontal: authSpacing.lg,
   },
-  markButtonCompact: {
-    minHeight: 36,
-    paddingHorizontal: authSpacing.md,
-    gap: authSpacing.xs,
-  },
   markIcon: {
     width: 3,
     height: 20,
     borderRadius: 2,
     backgroundColor: authColors.gold,
   },
-  markIconCompact: { height: 16 },
   markText: { fontSize: authTypography.label, fontWeight: '600' },
-  markTextCompact: { fontSize: authTypography.caption },
   keys: { flexDirection: 'row', gap: authSpacing.sm },
   key: {
     flex: 1,
@@ -883,7 +910,6 @@ const styles = StyleSheet.create({
     borderColor: authColors.borderGold,
     backgroundColor: authColors.controlMuted,
   },
-  keyDimmed: { opacity: 0.35 },
   keyPressed: { backgroundColor: authColors.gold },
   keyText: {
     fontSize: authTypography.metric,
@@ -1067,6 +1093,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   footLinkText: { fontSize: authTypography.label, fontWeight: '600' },
+  standingsSheet: {
+    gap: authSpacing.lg,
+    paddingHorizontal: authSpacing.lg,
+    paddingTop: authSpacing.sm,
+  },
   standings: {
     backgroundColor: authColors.tableCard,
     borderRadius: authRadius.md,
@@ -1074,29 +1105,61 @@ const styles = StyleSheet.create({
     paddingVertical: authSpacing.xs,
   },
   standingRow: {
-    minHeight: 52,
+    minHeight: authControlSizes.playerRow,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: authSpacing.sm,
+    gap: authSpacing.md,
+    paddingVertical: authSpacing.md,
   },
   standingLine: {
     borderTopWidth: 1,
     borderTopColor: authColors.listSeparator,
   },
   standingRank: {
-    width: 28,
-    fontSize: authTypography.caption,
-    color: authColors.textMutedGreen,
-    textAlign: 'center',
+    width: 32,
+    height: 32,
+    borderRadius: authRadius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: authColors.tableCardElevated,
   },
-  standingName: { flex: 1, fontSize: authTypography.body, fontWeight: '600' },
+  standingRankLead: { backgroundColor: authColors.selectedSurface },
+  standingRankText: {
+    fontSize: authTypography.caption,
+    fontWeight: '700',
+    color: authColors.textMutedGreen,
+    fontVariant: ['tabular-nums'],
+  },
+  standingCopy: { flex: 1, minWidth: 0, gap: authSpacing.xs },
+  standingName: { fontSize: authTypography.body, fontWeight: '700' },
+  standingWinsLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: authSpacing.sm,
+  },
+  // The track of StatBar: same height, same colors.
+  standingTrack: {
+    flex: 1,
+    height: 6,
+    borderRadius: authRadius.pill,
+    backgroundColor: authColors.borderSoft,
+    overflow: 'hidden',
+  },
+  standingFill: {
+    height: '100%',
+    borderRadius: authRadius.pill,
+    backgroundColor: authColors.accentGreen,
+  },
+  // Wide enough for "10 Siege", so all tracks end at the same point.
   standingWins: {
+    minWidth: 56,
     fontSize: authTypography.caption,
     color: authColors.textMutedGreen,
+    fontVariant: ['tabular-nums'],
   },
-  standingMoney: { width: 88, alignItems: 'flex-end' },
+  standingMoney: { minWidth: 76, alignItems: 'flex-end' },
   standingAmount: {
-    fontSize: authTypography.body,
+    fontSize: authTypography.subhead,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
