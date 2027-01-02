@@ -14,6 +14,7 @@ import { reliableStorage } from '../storage/reliableStorage';
 import { useAuthStore } from '../store/authStore';
 import { useGameStore } from '../store/gameStore';
 import { useGestureTipStore } from '../store/gestureTipStore';
+import { useWattenTipsStore } from '../store/wattenTipsStore';
 import { emptyTariffOptions } from '../utils/roundTariff';
 
 const renderer = jest.requireActual('react-test-renderer');
@@ -1146,7 +1147,8 @@ it('starts a new table from a finished table as template', async () => {
   await act(async () => view!.unmount());
 });
 
-it('fixes the game to Watten and keeps who enters the points', async () => {
+it('fixes the game to Watten and keeps how the points are shown', async () => {
+  useWattenTipsStore.setState({ sumPoints: true });
   await act(async () => useGameStore.getState().finishGameDay());
   const replace = jest.fn();
   let view: ReturnType<typeof renderer.create>;
@@ -1176,7 +1178,18 @@ it('fixes the game to Watten and keeps who enters the points', async () => {
       pressable('Spielplatz am Tisch hinzufügen')!.props.onPress(),
     );
   }
+  const toggle = view!.root
+    .findAllByProps({ accessibilityLabel: 'Punkte aufsummieren' })
+    .find(
+      (node: { props: { onValueChange?: unknown } }) =>
+        typeof node.props.onValueChange === 'function',
+    );
+  expect(toggle.props.value).toBe(true);
+  await act(async () => toggle.props.onValueChange(false));
+  // Leaving the form without a table would change nothing.
+  expect(useWattenTipsStore.getState().sumPoints).toBe(true);
   await act(async () => pressable('Tisch starten')!.props.onPress());
+  expect(useWattenTipsStore.getState().sumPoints).toBe(false);
   expect(replace).toHaveBeenCalledWith('WattenGame');
   expect(useGameStore.getState().currentTable?.mode).toBe('watten');
   await act(async () => view!.unmount());

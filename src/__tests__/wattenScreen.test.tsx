@@ -4,6 +4,7 @@ import { WattenGameScreen } from '../screens/app/WattenGameScreen';
 import { createGameTable } from '../services/game/createTable';
 import { isValidWattenRound } from '../storage/validateWatten';
 import { applyWattenChange, useGameStore } from '../store/gameStore';
+import { useWattenTipsStore } from '../store/wattenTipsStore';
 import type { GameTable, Player } from '../types/game';
 import {
   activeMarks,
@@ -82,6 +83,7 @@ const current = () => store().currentTable?.watten?.current;
 beforeEach(() => {
   navigate.mockClear();
   mockAlert.mockClear();
+  useWattenTipsStore.setState({ sumPoints: true });
   seed();
 });
 
@@ -332,6 +334,31 @@ describe('Zählansicht', () => {
       .join('');
     expect(last).toContain('Zuletzt: Bernd · Carlo');
     expect(last).toContain('13 : 0');
+    view.unmount();
+  });
+
+  it('shows the points of each game once adding up is switched off', async () => {
+    const view = await renderScreen();
+    await press(view.root, 'watten-pairing-0');
+    for (const points of [3, 2, 4])
+      await press(within(view.root, 'watten-end-1'), `watten-key-${points}`);
+    const column = () => texts(within(view.root, 'watten-column-1'));
+    expect(column()).toEqual(['3', '5', '9']);
+
+    await pressLabel(view.root, 'Menü');
+    const [toggle] = view.root.findAll(
+      (n) =>
+        n.props.accessibilityLabel === 'Punkte aufsummieren' &&
+        typeof n.props.onValueChange === 'function',
+    );
+    expect(toggle.props.value).toBe(true);
+    await act(async () =>
+      (toggle.props.onValueChange as (value: boolean) => void)(false),
+    );
+    expect(column()).toEqual(['3', '2', '4']);
+    // The total stays next to the names.
+    expect(texts(within(view.root, 'watten-end-1'))).toContain('9');
+    expect(wattenScore(current()!)).toEqual([0, 9]);
     view.unmount();
   });
 

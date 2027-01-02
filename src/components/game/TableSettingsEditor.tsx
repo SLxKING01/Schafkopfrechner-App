@@ -41,6 +41,8 @@ type TableSettingsEditorProps = {
   settings: TableSettings;
   stockBalanceCents?: number;
   onChange: (settings: TableSettings) => void;
+  /** Watten: how this phone shows the columns. Not a rule of the table. */
+  sumPoints?: { value: boolean; onChange: (value: boolean) => void };
 };
 
 type InfoState = {
@@ -141,6 +143,7 @@ export const TableSettingsEditor = memo(function TableSettingsEditor({
   settings,
   stockBalanceCents = 0,
   onChange,
+  sumPoints,
 }: TableSettingsEditorProps) {
   const { fontScale } = useWindowDimensions();
   const safeSettings = useMemo(
@@ -339,6 +342,17 @@ export const TableSettingsEditor = memo(function TableSettingsEditor({
               })}
             </View>
           </View>
+          {sumPoints ? (
+            <View style={[styles.row, styles.rowDivider, styles.rowLine]}>
+              <AppSwitch
+                accessibilityLabel="Punkte aufsummieren"
+                {...switchColors}
+                value={sumPoints.value}
+                onValueChange={sumPoints.onChange}
+              />
+              <Text style={styles.rowLabel}>Punkte aufsummieren</Text>
+            </View>
+          ) : null}
         </View>
       </View>
       <View style={styles.section}>

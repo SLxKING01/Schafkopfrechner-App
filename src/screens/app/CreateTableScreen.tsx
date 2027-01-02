@@ -45,6 +45,7 @@ import {
   currentTableDefaults,
   initialTableSettings,
 } from '../../store/tableDefaultsStore';
+import { useWattenTipsStore } from '../../store/wattenTipsStore';
 import { authColors as c, authTextStyles } from '../../theme';
 import { formEntering, selectionEntering } from '../../theme/motion';
 import { authControlSizes, authRadius, authSpacing } from '../../theme/spacing';
@@ -233,6 +234,14 @@ export function CreateTableScreen({
   );
   const [error, setError] = useState('');
   const createTable = useGameStore((state) => state.createTable);
+  // Kept for this phone, and only once the table is really started.
+  const [sumPoints, setSumPoints] = useState(
+    () => useWattenTipsStore.getState().sumPoints,
+  );
+  const sumPointsToggle = useMemo(
+    () => ({ value: sumPoints, onChange: setSumPoints }),
+    [sumPoints],
+  );
 
   const hasReachedMaxPlayers = players.length >= maxPlayers;
   const canAddPlayer = playerName.trim().length > 0 && !hasReachedMaxPlayers;
@@ -320,6 +329,7 @@ export function CreateTableScreen({
       );
       return;
     }
+    if (watten) useWattenTipsStore.getState().setSumPoints(sumPoints);
     navigation.replace(watten ? 'WattenGame' : 'ActiveGame');
     const actor = user?.id;
     const tableId = useGameStore.getState().currentTable?.id;
@@ -566,6 +576,7 @@ export function CreateTableScreen({
                 <TableSettingsEditor
                   settings={editorSettings}
                   onChange={changeSettings}
+                  sumPoints={sumPointsToggle}
                 />
               </Animated.View>
 

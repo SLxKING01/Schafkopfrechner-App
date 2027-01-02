@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SharedTablePanel } from '../../components/game/SharedTablePanel';
 import { AppIcon } from '../../components/ui/AppIcon';
+import { AppSwitch } from '../../components/ui/AppSwitch';
 import { AppText } from '../../components/ui/AppText';
 import { InteractionSheet } from '../../components/ui/InteractionSheet';
 import {
@@ -116,6 +117,8 @@ export function WattenGameScreen({ navigation }: Props) {
   const markTipSeen = useWattenTipsStore(
     (state) => state.markDoubleTapExplained,
   );
+  const sumPoints = useWattenTipsStore((state) => state.sumPoints);
+  const setSumPoints = useWattenTipsStore((state) => state.setSumPoints);
 
   const settings = table?.settings.watten;
   const watten = table?.watten ?? NO_PARTIEN;
@@ -298,6 +301,20 @@ export function WattenGameScreen({ navigation }: Props) {
                 openFromMenu(() => navigation.navigate('EditTable'))
               }
             />
+            <View style={styles.menuRow}>
+              <AppText style={styles.menuText}>Punkte aufsummieren</AppText>
+              <AppSwitch
+                accessibilityLabel="Punkte aufsummieren"
+                value={sumPoints}
+                onValueChange={setSumPoints}
+                trackColor={{
+                  false: authColors.controlSeparator,
+                  true: authColors.gold,
+                }}
+                ios_backgroundColor={authColors.controlSeparator}
+                thumbColor={authColors.textPrimary}
+              />
+            </View>
             <View style={styles.menuSeparator} />
             <MenuRow label="Zur Tischübersicht" onPress={() => void leave()} />
             {canManage ? (
@@ -565,6 +582,7 @@ export function WattenGameScreen({ navigation }: Props) {
       team={team}
       label={labels[team]}
       hands={hands.filter((hand) => hand.team === team)}
+      sum={sumPoints}
       rotated={rotated}
       stroke={strokes[team]}
       glow={!isManualMark(settings)}
