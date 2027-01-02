@@ -560,10 +560,11 @@ export function WattenDoubleTapTip({ onDone }: { onDone: () => void }) {
 
 export type StandingRow = {
   id: string;
-  name: string;
+  /** One player, or both of a pair that stayed together all evening. */
+  names: string[];
   rank: number;
   wins: number;
-  /** Euro won or lost this evening so far. */
+  /** Euro won or lost this evening so far, per player. */
   amount: number;
   /** What the Partie just booked changed; left out when only looking. */
   delta?: number;
@@ -577,29 +578,29 @@ const partienCount = (partien: number) =>
     ? 'Noch keine Partie gewertet'
     : `nach ${partien} ${partien === 1 ? 'Partie' : 'Partien'}`;
 
+const moneyStyle = (amount: number) =>
+  amount > 0 ? styles.plus : amount < 0 ? styles.minus : styles.zero;
+
 /**
- * One line per player: place, name over a bar of the Partien won, money.
- * Whoever leads with a gain carries the trophy, like on the settlement.
+ * One line per pair, or per player once the pairs changed: place, names,
+ * Partien won, money. Whoever leads with a gain carries the trophy, like on
+ * the settlement.
  */
-function StandingsTable({
-  rows,
-  partien,
-}: {
-  rows: StandingRow[];
-  partien: number;
-}) {
+function StandingsTable({ rows }: { rows: StandingRow[] }) {
   return (
     <View style={styles.standings}>
       {rows.map((row, index) => {
-        const wins = `${row.wins} ${row.wins === 1 ? 'Sieg' : 'Siege'}`;
+        const winWord = row.wins === 1 ? 'Sieg' : 'Siege';
         const leads = row.rank === 1 && row.amount > 0;
-        const share = partien > 0 ? Math.min(1, row.wins / partien) : 0;
+        const pair = row.names.length > 1;
         return (
           <View
             key={row.id}
             testID={`watten-standing-${row.id}`}
             accessible
-            accessibilityLabel={`Platz ${row.rank}, ${row.name}, ${wins}, ${signed(row.amount)} €${
+            accessibilityLabel={`Platz ${row.rank}, ${row.names.join(' und ')}, ${row.wins} ${winWord}, ${signed(row.amount)} €${
+              pair ? ' pro Spieler' : ''
+            }${
               row.delta === undefined
                 ? ''
                 : `, letzte Partie ${signed(row.delta)} €`
@@ -620,41 +621,31 @@ function StandingsTable({
               )}
             </View>
             <View style={styles.standingCopy}>
-              <AppText numberOfLines={1} style={styles.standingName}>
-                {row.name}
-              </AppText>
-              <View style={styles.standingWinsLine}>
-                <View style={styles.standingTrack}>
-                  {share > 0 ? (
-                    <View
-                      style={[
-                        styles.standingFill,
-                        { width: `${share * 100}%` },
-                      ]}
-                    />
-                  ) : null}
-                </View>
-                <AppText style={styles.standingWins}>{wins}</AppText>
-              </View>
+              {row.names.map((name, place) => (
+                <AppText
+                  key={place}
+                  numberOfLines={1}
+                  style={styles.standingName}
+                >
+                  {name}
+                </AppText>
+              ))}
+            </View>
+            <View style={styles.standingWins}>
+              <AppText style={styles.standingWinsCount}>{row.wins}</AppText>
+              <AppText style={styles.standingNote}>{winWord}</AppText>
             </View>
             <View style={styles.standingMoney}>
-              <AppText
-                style={[
-                  styles.standingAmount,
-                  row.amount > 0
-                    ? styles.plus
-                    : row.amount < 0
-                      ? styles.minus
-                      : styles.zero,
-                ]}
-              >
+              <AppText style={[styles.standingAmount, moneyStyle(row.amount)]}>
                 {signed(row.amount)} €
               </AppText>
-              {row.delta === undefined ? null : (
-                <AppText style={styles.standingDelta}>
+              {row.delta !== undefined ? (
+                <AppText style={[styles.standingDelta, moneyStyle(row.delta)]}>
                   {signed(row.delta)}
                 </AppText>
-              )}
+              ) : pair ? (
+                <AppText style={styles.standingNote}>pro Spieler</AppText>
+              ) : null}
             </View>
           </View>
         );
@@ -674,7 +665,7 @@ export function WattenStandingsSheet({
   onClose: () => void;
 }) {
   return (
-    <InteractionSheet visible onClose={onClose}>
+    <InteractionSheet visible fitContent onClose={onClose}>
       <View testID="watten-standings-sheet" style={styles.standingsSheet}>
         <View style={styles.stepHead}>
           <AppText accessibilityRole="header" style={styles.pairingTitle}>
@@ -682,7 +673,7 @@ export function WattenStandingsSheet({
           </AppText>
           <AppText style={styles.endCaption}>{partienCount(partien)}</AppText>
         </View>
-        {partien > 0 ? <StandingsTable rows={rows} partien={partien} /> : null}
+        {partien > 0 ? <StandingsTable rows={rows} /> : null}
       </View>
     </InteractionSheet>
   );
@@ -698,7 +689,6 @@ export function WattenStandings({
   winnerLabel,
   score,
   rows,
-  partien,
   onNext,
   onEndEvening,
 }: {
@@ -706,7 +696,6 @@ export function WattenStandings({
   winnerLabel: string;
   score: [number, number];
   rows: StandingRow[];
-  partien: number;
   onNext: () => void;
   onEndEvening?: () => void;
 }) {
@@ -714,16 +703,17 @@ export function WattenStandings({
     <View testID="watten-standings" style={styles.overlay}>
       <View style={styles.step}>
         <View style={styles.stepHead}>
+          <AppText accessibilityRole="header" style={styles.pairingTitle}>
+            Zwischenstand
+          </AppText>
           <AppText style={styles.endCaption}>
             Partie {number} · {winnerLabel} gewinnen{' '}
             <AppText style={styles.headScore}>
               {score[0]} : {score[1]}
             </AppText>
           </AppText>
-          <AppText style={styles.pairingTitle}>Zwischenstand</AppText>
-          <AppText style={styles.endCaption}>{partienCount(partien)}</AppText>
         </View>
-        <StandingsTable rows={rows} partien={partien} />
+        <StandingsTable rows={rows} />
         <View style={styles.stepFoot}>
           <AppButton
             title="Nächste Partie"
@@ -1147,6 +1137,7 @@ const styles = StyleSheet.create({
     gap: authSpacing.lg,
     paddingHorizontal: authSpacing.lg,
     paddingTop: authSpacing.sm,
+    paddingBottom: authSpacing.xl,
   },
   standings: {
     backgroundColor: authColors.tableCard,
@@ -1180,32 +1171,18 @@ const styles = StyleSheet.create({
     color: authColors.textMutedGreen,
     fontVariant: ['tabular-nums'],
   },
-  standingCopy: { flex: 1, minWidth: 0, gap: authSpacing.xs },
+  standingCopy: { flex: 1, minWidth: 0 },
   standingName: { fontSize: authTypography.body, fontWeight: '700' },
-  standingWinsLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: authSpacing.sm,
-  },
-  // The track of StatBar: same height, same colors.
-  standingTrack: {
-    flex: 1,
-    height: 6,
-    borderRadius: authRadius.pill,
-    backgroundColor: authColors.borderSoft,
-    overflow: 'hidden',
-  },
-  standingFill: {
-    height: '100%',
-    borderRadius: authRadius.pill,
-    backgroundColor: authColors.accentGreen,
-  },
-  // Wide enough for "10 Siege", so all tracks end at the same point.
-  standingWins: {
-    minWidth: 56,
-    fontSize: authTypography.caption,
-    color: authColors.textMutedGreen,
+  standingWins: { minWidth: 44, alignItems: 'center' },
+  standingWinsCount: {
+    fontSize: authTypography.metric,
+    lineHeight: 28,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
+  },
+  standingNote: {
+    fontSize: authTypography.tiny,
+    color: authColors.textMutedGreen,
   },
   standingMoney: { minWidth: 76, alignItems: 'flex-end' },
   standingAmount: {
@@ -1214,8 +1191,8 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   standingDelta: {
-    fontSize: authTypography.tiny,
-    color: authColors.textMutedGreen,
+    fontSize: authTypography.caption,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   plus: { color: authColors.accentGreen },
