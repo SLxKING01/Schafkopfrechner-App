@@ -7,6 +7,10 @@ import { Plus, Trophy, Undo2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
+import {
+  AnimatedPressable,
+  usePressFeedback,
+} from '../../hooks/usePressFeedback';
 import { authColors } from '../../theme/colors';
 import {
   authControlSizes,
@@ -183,7 +187,7 @@ export function WattenKeys({ values, onPick, disabled, teamLabel }: KeysProps) {
 type LinkProps = {
   label: string;
   onPress: () => void;
-  icon?: 'more' | 'undo';
+  icon?: 'more';
   text?: string;
   testID?: string;
   active?: boolean;
@@ -214,17 +218,45 @@ export function WattenLink({
         (pressed || disabled) && styles.linkPressed,
       ]}
     >
-      {icon ? (
-        <AppIcon
-          icon={icon === 'more' ? Plus : Undo2}
-          size="sm"
-          color={color}
-        />
-      ) : null}
+      {icon ? <AppIcon icon={Plus} size="sm" color={color} /> : null}
       {text ? (
         <AppText style={[styles.linkText, { color }]}>{text}</AppText>
       ) : null}
     </Pressable>
+  );
+}
+
+/** Takes back the pair's last game. Full touch size, apart from "mehr". */
+function WattenUndoButton({
+  testID,
+  label,
+  disabled,
+  onPress,
+}: {
+  testID: string;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const { onPressIn, onPressOut, pressStyle } = usePressFeedback(disabled);
+  return (
+    <AnimatedPressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      style={[styles.undo, pressStyle]}
+    >
+      <AppIcon
+        icon={Undo2}
+        size="lg"
+        color={disabled ? authColors.textFaint : authColors.textPrimary}
+      />
+    </AnimatedPressable>
   );
 }
 
@@ -314,9 +346,12 @@ export function WattenTeamEnd({
         <AppText style={styles.barScore}>{score}</AppText>
         {tense ? <TensionChip /> : null}
         <View style={styles.spacer} />
-        <AppText numberOfLines={1} style={styles.barInfo}>
-          {info}
-        </AppText>
+        {/* The names need the room more once "gespannt" stands here. */}
+        {tense ? null : (
+          <AppText numberOfLines={1} style={styles.barInfo}>
+            {info}
+          </AppText>
+        )}
         <WattenLink
           testID={`watten-more-${team}`}
           label={more ? 'Tasten 2 bis 5' : 'Mehr Punkte, 6 bis 10'}
@@ -325,10 +360,9 @@ export function WattenTeamEnd({
           active={more}
           onPress={() => setMore((value) => !value)}
         />
-        <WattenLink
+        <WattenUndoButton
           testID={`watten-undo-${team}`}
           label={`Letztes Spiel von ${label} zurück`}
-          icon="undo"
           disabled={!canUndo}
           onPress={onUndo}
         />
@@ -925,6 +959,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: authSpacing.xs,
   },
   linkPressed: authInteraction.pressed,
+  undo: {
+    width: authControlSizes.touch,
+    height: authControlSizes.touch,
+    borderRadius: authRadius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: authColors.controlMuted,
+    borderWidth: 1,
+    borderColor: authColors.controlSeparator,
+  },
   linkText: { fontSize: authTypography.caption },
   chip: {
     borderWidth: 1,
