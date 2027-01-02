@@ -1,0 +1,52 @@
+name: Validate web and Supabase setup
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/validate-web-supabase.yml'
+      - '.github/workflows/supabase-keepalive.yml'
+      - '.env.example'
+      - 'config/**'
+      - 'src/**'
+      - 'scripts/**'
+      - 'supabase/**'
+      - 'package*.json'
+      - 'tsconfig.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+        id: install
+      - run: npm run test:project-config
+      - run: npx tsc --noEmit
+      - run: >-
+          npx jest --runInBand
+          src/__tests__/supabaseConfig.test.ts
+          src/__tests__/passwordRecovery.test.ts
+          src/__tests__/cloudSync.test.ts
+          src/__tests__/friendsService.test.ts
+          src/__tests__/profileService.test.ts
+          src/__tests__/sharedTables.test.ts
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:database
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx eslint src/lib/supabase.ts src/lib/supabaseConfig.ts src/__tests__/supabaseConfig.test.ts
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build:web
+        env:
+          # Deliberately stale values prove the export uses the repository config.
+          EXPO_PUBLIC_SUPABASE_URL: https://previous-project.supabase.co
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: previous-publishable-key
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: previous-anon-key

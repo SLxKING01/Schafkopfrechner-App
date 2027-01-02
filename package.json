@@ -19,8 +19,9 @@
     "test:watch": "jest --watch",
     "postinstall": "patch-package",
     "check:legal": "node scripts/check-legal-site.cjs",
-    "build:web": "npx --yes eas-cli env:exec production \"expo export --platform web --output-dir dist-web\"",
-    "deploy:web": "npm run build:web && npx --yes wrangler deploy --config wrangler.web.jsonc"
+    "build:web": "node scripts/export-web.cjs",
+    "deploy:web": "npm run build:web && npx --yes wrangler deploy --config wrangler.web.jsonc",
+    "test:project-config": "node --test scripts/tests/export-web.test.cjs"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

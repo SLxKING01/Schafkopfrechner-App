@@ -14,9 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      SUPABASE_URL: https://jujvkphobubxmylekkvd.supabase.co
+      SUPABASE_URL: https://xayxotflwojkvktdukqz.supabase.co
       # Publishable key: public by design, also shipped in the app and .env.example.
-      SUPABASE_PUBLISHABLE_KEY: sb_publishable_aJFi0crlNR7sRdIfNeHLIg_loBEOvrA
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_WWGhtxA3II2Huv4HrGNC3A_0j3Ics9A
     steps:
       - name: Ping database
         run: |
@@ -31,6 +31,7 @@ jobs:
       # Fallback for report mails whose database ping was lost; sends nothing
       # unless a report is still unnotified. Fails when mailing breaks.
       - name: Retry pending report notifications
+        if: vars.SUPABASE_REPORT_NOTIFICATIONS_ENABLED == 'true'
         run: |
           status=$(curl -sS -o response.txt -w '%{http_code}' \
             --retry 3 --retry-delay 20 --retry-all-errors \

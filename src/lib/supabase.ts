@@ -5,14 +5,21 @@ import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { AppState, Platform } from 'react-native';
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabaseKey =
-  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
-  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+import { resolveSupabaseConfig } from './supabaseConfig';
+
+const configuration = resolveSupabaseConfig({
+  url: process.env.EXPO_PUBLIC_SUPABASE_URL,
+  publishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+  anonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+});
+// Unit tests must not start SDK refresh timers or access device storage.
+const isTestEnvironment = process.env.NODE_ENV === 'test';
+const supabaseUrl = configuration.url;
+const supabaseKey = configuration.key;
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
 export const supabaseConfigError = new AuthError(
-  'Supabase ist noch nicht konfiguriert. Bitte EXPO_PUBLIC_SUPABASE_URL und EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env setzen.',
+  configuration.error ?? 'Die Supabase-Konfiguration ist unvollständig.',
 );
 
 type SupabaseStorageAdapter = {
@@ -53,8 +60,8 @@ export const supabase = createClient(
   {
     auth: {
       storage: ExpoSecureStoreAdapter,
-      autoRefreshToken: true,
-      persistSession: true,
+      autoRefreshToken: !isTestEnvironment,
+      persistSession: !isTestEnvironment,
       detectSessionInUrl: false,
       lock: processLock,
     },
@@ -137,7 +144,7 @@ export const passwordRecoveryClient = createClient(
   },
 );
 
-if (Platform.OS !== 'web') {
+if (Platform.OS !== 'web' && !isTestEnvironment) {
   AppState.addEventListener('change', (state) => {
     if (state === 'active') {
       void supabase.auth.startAutoRefresh();

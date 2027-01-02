@@ -6,9 +6,10 @@ Spielern, Runden, Salden und Zahlungsstatus sowie die separaten Spiele,
 Spielerlisten, Spieltage und die Tischreihenfolge. So bleiben beide in der App
 verwendeten Datenmodelle zusammen erhalten. Keine einzelnen Teil-Uploads.
 
-`schema.sql` beschreibt die Einrichtung eines neuen Projekts. Im verbundenen
-Projekt Schafkopfrechner ist sie bereits angewendet. Die alte Schema-Skizze mit
-vier ungenutzten Tabellen wurde ersetzt. Keine bestehenden Spieldaten geloescht.
+`schema.sql` zeigt nur das ursprüngliche Spielstand-Schema. Für eine neue
+Installation der aktuellen App alle Dateien aus `supabase/migrations` in ihrer
+Reihenfolge anwenden. Anleitung und Status des Account-Wechsels:
+[Supabase im eigenen Account einrichten](../docs/supabase-account-switch.md).
 
 Nach abgeschlossener lokaler Wiederherstellung und Anmeldung synchronisiert die
 App beim Start, etwa 700 ms nach einer Aenderung und beim Wechsel in den
