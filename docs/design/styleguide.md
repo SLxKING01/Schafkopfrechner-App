@@ -58,6 +58,7 @@ Die App wird am Wirtshaustisch benutzt: mit einer Hand, nebenbei, oft spät am A
   - Cloud-Konflikt, fehlgeschlagener Abgleich und „noch nicht gesichert“ erscheinen nur als goldener Punkt (10 px) neben dem Tischnamen (`<SyncStatus dot />`). Antippen erklärt das Problem oder öffnet den Vergleich.
 - **Watten zählen:**
   - Standard ist der **Bierdeckel** (`WattenColumn`): je Paar eine Spalte mit den Zwischenständen, ältester zuerst, der aktuelle Stand gold, die übrigen `textFaint` (`tally`, 40). Passt nicht alles hinein, fallen die ältesten weg;
+  - der Schalter „Punkte aufsummieren“ im Menü und bei „Neuer Tisch“ (an, pro Gerät, `useWattenTipsStore`) wechselt die Spalten auf die Punkte je Spiel; das letzte Spiel ist dann gold, der Gesamtstand steht nur neben den Namen;
   - jedes Team trägt an seinem Ende selbst ein; die obere Hälfte ist um 180° gedreht, damit jedes Paar von seiner Seite liest;
   - der runde Pokal-Knopf neben dem Menü öffnet jederzeit den **Zwischenstand** als Blatt: je Spieler Platz im Kreis, Name über einem 6 px hohen Balken (gewonnene von allen Partien) mit „3 Siege“, rechts das Geld. Wer vorne im Plus liegt, trägt statt der Platzzahl den goldenen Pokal. Ohne gewertete Partie steht nur „Noch keine Partie gewertet“. Nach „Partie werten“ erscheint dieselbe Liste, zusätzlich klein mit der letzten Änderung;
   - der Zurück-Knopf jedes Teams ist ein runder Knopf in voller Tippgröße (`authControlSizes.touch`) mit Symbol `lg`; ohne eigenes Spiel ist er ausgegraut;

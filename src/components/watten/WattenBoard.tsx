@@ -59,6 +59,8 @@ type ColumnProps = {
   team: WattenTeam;
   label: string;
   hands: WattenHand[];
+  /** Running total after each game (default), or each game's own points. */
+  sum?: boolean;
   rotated?: boolean;
   /** The Gespannt-Strich runs through the pair's points. */
   stroke?: boolean;
@@ -90,13 +92,15 @@ function TensionStroke({ glow }: { glow?: boolean }) {
 
 /**
  * One side of the middle line, like a beer mat: the pair's score after each
- * of its games, oldest first from the far end. The current score is gold.
+ * of its games, or the points of each game, oldest first from the far end.
+ * The latest entry is gold.
  * When they no longer fit, the oldest drop out at the start.
  */
 export function WattenColumn({
   team,
   label,
   hands,
+  sum = true,
   rotated,
   stroke,
   glow,
@@ -104,13 +108,15 @@ export function WattenColumn({
 }: ColumnProps) {
   const [height, setHeight] = useState(0);
   const max = Math.max(1, Math.floor(height / ROW_MIN));
-  const totals = hands.map((hand, index) => ({
+  const entries = hands.map((hand, index) => ({
     id: hand.id,
-    total: hands
-      .slice(0, index + 1)
-      .reduce((total, entry) => total + entry.points, 0),
+    value: sum
+      ? hands
+          .slice(0, index + 1)
+          .reduce((total, entry) => total + entry.points, 0)
+      : hand.points,
   }));
-  const shown = height ? totals.slice(-max) : totals;
+  const shown = height ? entries.slice(-max) : entries;
   const lastId = hands.at(-1)?.id;
   const rowHeight = Math.min(
     ROW_MAX,
@@ -124,7 +130,7 @@ export function WattenColumn({
     <Pressable
       testID={`watten-column-${team}`}
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${totals.map((t) => t.total).join(', ') || 'noch keine Spiele'}`}
+      accessibilityLabel={`${label}: ${entries.map((entry) => entry.value).join(', ') || 'noch keine Spiele'}`}
       accessibilityHint="Doppelt tippen bucht 2 Punkte"
       onPress={tap}
       onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
@@ -140,7 +146,7 @@ export function WattenColumn({
               entry.id === lastId && styles.pointCurrent,
             ]}
           >
-            {entry.total}
+            {entry.value}
           </AppText>
         ))}
         {stroke ? <TensionStroke glow={glow && strokeWasOff} /> : null}
