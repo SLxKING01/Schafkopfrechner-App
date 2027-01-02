@@ -30,7 +30,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -529,8 +528,6 @@ export function GameLobbyScreen() {
     () => visibleTables.filter((table) => groupOf(table) === shownGroup),
     [shownGroup, visibleTables],
   );
-  const firstId = shownTables[0]?.id;
-  const lastId = shownTables.at(-1)?.id;
 
   const visibleTableIds = useMemo(
     () => visibleTables.map((table) => table.id),
@@ -812,11 +809,9 @@ export function GameLobbyScreen() {
 
   const renderTableItem = useCallback(
     (params: TableRenderParams) => (
-      <View>
+      <View style={styles.tableRow}>
         <TableCard
           table={params.item}
-          first={params.item.id === firstId}
-          last={params.item.id === lastId}
           canReorder={'drag' in params}
           isDraggingAny={activeReorderTableId !== null}
           isOpening={params.item.id === openingId}
@@ -833,8 +828,6 @@ export function GameLobbyScreen() {
     [
       activeReorderTableId,
       copyTable,
-      firstId,
-      lastId,
       leaveTable,
       openRenameTable,
       openTable,
@@ -1036,7 +1029,7 @@ export function GameLobbyScreen() {
           style={styles.scroller}
         >
           {listHeader}
-          <View style={styles.tableBox}>
+          <View>
             <NestableDraggableFlatList
               activationDistance={16}
               animationConfig={{ damping: 22, mass: 0.72, stiffness: 185 }}
@@ -1102,9 +1095,6 @@ export function GameLobbyScreen() {
 
 type TableCardProps = {
   canReorder?: boolean;
-  /** First and last row of the box get its rounded corners. */
-  first?: boolean;
-  last?: boolean;
   isDraggingAny: boolean;
   /** Being loaded from the server right now. */
   isOpening: boolean;
@@ -1120,8 +1110,6 @@ type TableCardProps = {
 
 const TableCard = memo(function TableCard({
   canReorder = true,
-  first = true,
-  last = true,
   isDraggingAny,
   isOpening,
   isReordering,
@@ -1243,18 +1231,11 @@ const TableCard = memo(function TableCard({
               </Pressable>
             </View>
           )}
-          containerStyle={[
-            styles.swipeContainer,
-            first && styles.rowFirst,
-            last && styles.rowLast,
-          ]}
+          containerStyle={styles.swipeContainer}
         >
           <View
             style={[
               styles.tableCard,
-              !first && styles.tableRowLine,
-              first && styles.rowFirst,
-              last && styles.rowLast,
               table.isCurrent && styles.tableCardCurrent,
               table.isFavorite && styles.tableCardFavorite,
               isReordering && styles.tableCardDragging,
@@ -1304,9 +1285,9 @@ const TableCard = memo(function TableCard({
                     />
                   ) : null}
                 </View>
-                <Text numberOfLines={1} style={styles.tablePlayers}>
+                <AppText numberOfLines={1} style={styles.tablePlayers}>
                   {table.detail}
-                </Text>
+                </AppText>
                 {table.status === 'open' && table.statusLabel ? (
                   <View
                     style={[
@@ -1661,7 +1642,8 @@ const styles = StyleSheet.create({
     marginTop: authSpacing.lg,
     textAlign: 'center',
   },
-  tableBox: { marginTop: 0 },
+  /** Padding, not margin: the list measures it while a card is dragged. */
+  tableRow: { paddingBottom: authSpacing.md },
   shortcutBadge: {
     backgroundColor: screenColors.gold,
     borderRadius: authRadius.pill,
@@ -1732,21 +1714,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 1.02 }],
     zIndex: 50,
   },
-  swipeContainer: { overflow: 'hidden' },
-  rowFirst: {
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderTopWidth: 1,
-  },
-  rowLast: {
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
-    borderBottomWidth: 1,
-  },
-  tableRowLine: {
-    borderTopColor: 'rgba(245,245,245,0.07)',
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
+  swipeContainer: { borderRadius: authRadius.md, overflow: 'hidden' },
   swipeActions: {
     alignItems: 'stretch',
     flexDirection: 'row',
@@ -1794,15 +1762,14 @@ const styles = StyleSheet.create({
   tableCard: {
     alignItems: 'center',
     backgroundColor: authColors.tableCard,
-    borderColor: 'rgba(245,245,245,0.09)',
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
+    borderColor: authColors.borderSoft,
+    borderRadius: authRadius.md,
+    borderWidth: 1,
     flexDirection: 'row',
-    gap: 8,
-    minHeight: 64,
+    gap: authSpacing.sm,
+    minHeight: authControlSizes.playerRow,
+    paddingHorizontal: authSpacing.md,
     paddingVertical: authSpacing.sm,
-    paddingLeft: 14,
-    paddingRight: authSpacing.sm,
   },
   tableTapTarget: {
     alignItems: 'center',
@@ -1843,7 +1810,7 @@ const styles = StyleSheet.create({
   tableBody: {
     alignItems: 'flex-start',
     flex: 1,
-    gap: 3,
+    gap: authSpacing.xs,
     minWidth: 0,
   },
   statusBadge: {
