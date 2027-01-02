@@ -296,19 +296,24 @@ describe('Zählansicht', () => {
     expect(store().rounds[0].winnerIds).toEqual(['bernd', 'carlo']);
 
     // First the standings: best first, wins and what this Partie changed.
+    // The pairs never changed, so each shares one line.
     // Leaders carry the trophy instead of their place.
     const standings = within(view.root, 'watten-standings');
     expect(standings).toBeDefined();
-    expect(texts(within(view.root, 'watten-standing-bernd'))).toEqual([
+    expect(texts(within(view.root, 'watten-standing-bernd-carlo'))).toEqual([
       'Bernd',
-      '1 Sieg',
+      'Carlo',
+      '1',
+      'Sieg',
       '+1,00 €',
       '+1,00',
     ]);
-    expect(texts(within(view.root, 'watten-standing-anna'))).toEqual([
-      '3',
+    expect(texts(within(view.root, 'watten-standing-anna-dora'))).toEqual([
+      '2',
       'Anna',
-      '0 Siege',
+      'Dora',
+      '0',
+      'Siege',
       '−1,00 €',
       '−1,00',
     ]);
@@ -368,7 +373,7 @@ describe('Zählansicht', () => {
     const sheet = () => within(view.root, 'watten-standings-sheet');
     // Nothing booked yet: no table full of zeros.
     expect(texts(sheet())).toContain('Noch keine Partie gewertet');
-    expect(within(sheet(), 'watten-standing-carlo')).toBeUndefined();
+    expect(texts(sheet())).toHaveLength(2);
     const close = () =>
       act(async () =>
         (
@@ -391,13 +396,47 @@ describe('Zählansicht', () => {
     await press(view.root, 'watten-open-standings');
     expect(texts(sheet())).toContain('nach 1 Partie');
     // No change column: nothing was booked just now.
-    expect(texts(within(sheet(), 'watten-standing-carlo'))).toEqual([
+    expect(texts(within(sheet(), 'watten-standing-carlo-dora'))).toEqual([
       'Carlo',
-      '1 Sieg',
+      'Dora',
+      '1',
+      'Sieg',
       '+1,00 €',
+      'pro Spieler',
     ]);
     await close();
     expect(wattenScore(current()!)).toEqual([3, 0]);
+    view.unmount();
+  });
+
+  it('lists every player alone once the pairs changed', async () => {
+    const view = await renderScreen();
+    for (const pairing of [0, 2]) {
+      await press(view.root, `watten-pairing-${pairing}`);
+      for (const points of [5, 5, 3])
+        await press(within(view.root, 'watten-end-1'), `watten-key-${points}`);
+      await press(view.root, 'watten-end-book');
+      await pressLabel(view.root, 'Nächste Partie');
+    }
+    await press(view.root, 'watten-open-standings');
+    const ids = new Set(
+      within(view.root, 'watten-standings-sheet')
+        .findAll((n) => /^watten-standing-/.test(n.props.testID ?? ''))
+        .map((n) => n.props.testID),
+    );
+    // Carlo won both, Anna lost both, the others one each.
+    expect([...ids]).toEqual([
+      'watten-standing-carlo',
+      expect.any(String),
+      expect.any(String),
+      'watten-standing-anna',
+    ]);
+    expect(texts(within(view.root, 'watten-standing-carlo'))).toEqual([
+      'Carlo',
+      '2',
+      'Siege',
+      '+2,00 €',
+    ]);
     view.unmount();
   });
 

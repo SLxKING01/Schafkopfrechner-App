@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="de">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Watten-Zwischenstand: Entwürfe</title>
+  <style>
+    @font-face {
+      font-family: Inter;
+      font-weight: 400;
+      src: url(../node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf);
+    }
+    @font-face {
+      font-family: Inter;
+      font-weight: 600;
+      src: url(../node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf);
+    }
+    @font-face {
+      font-family: Inter;
+      font-weight: 700;
+      src: url(../node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf);
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+    body {
+      font:
+        400 16px/1.3 Inter,
+        system-ui,
+        sans-serif;
+      background: #050b08;
+      color: #f5f5f5;
+      font-variant-numeric: tabular-nums;
+    }
+    section {
+      padding: 20px 16px 24px;
+      width: 1092px;
+    }
+    h2 {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    .phones {
+      display: flex;
+      gap: 20px;
+    }
+    figure {
+      width: 340px;
+    }
+    figcaption {
+      font-size: 13px;
+      color: #a8b9ad;
+      margin-bottom: 8px;
+    }
+    .phone {
+      height: 560px;
+      border-radius: 28px;
+      overflow: hidden;
+      background: #0b1d16;
+      border: 1px solid rgba(245, 245, 245, 0.08);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .game {
+      position: absolute;
+      inset: 0;
+      opacity: 0.4;
+    }
+    .game i {
+      position: absolute;
+      left: 50%;
+      top: 20px;
+      bottom: 20px;
+      width: 2px;
+      background: rgba(212, 175, 55, 0.42);
+    }
+    .game b {
+      position: absolute;
+      font-size: 40px;
+      font-weight: 700;
+      color: #f2c94c;
+    }
+    .sheet {
+      margin-top: auto;
+      position: relative;
+      background: #0b1d16;
+      border-radius: 22px 22px 0 0;
+      border-top: 1px solid rgba(245, 245, 245, 0.08);
+      padding: 8px 16px 32px;
+      display: grid;
+      gap: 16px;
+    }
+    .grip {
+      width: 42px;
+      height: 4px;
+      border-radius: 9px;
+      background: #a1a1a1;
+      margin: 0 auto 4px;
+    }
+    .full {
+      flex: 1;
+      padding: 40px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .head {
+      text-align: center;
+      display: grid;
+      gap: 4px;
+    }
+    .head strong {
+      font-size: 20px;
+      font-weight: 600;
+    }
+    .head span {
+      font-size: 13px;
+      color: #a8b9ad;
+    }
+    .head em {
+      font-style: normal;
+      font-weight: 600;
+      color: #f5f5f5;
+    }
+    .foot {
+      margin-top: auto;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .cta {
+      background: #f2c94c;
+      color: #17150b;
+      border-radius: 16px;
+      font-size: 17px;
+      font-weight: 700;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: #1a2d24;
+      border-radius: 18px;
+      padding: 0 12px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 72px;
+    }
+    .row.slim {
+      min-height: 60px;
+    }
+    .row + .row {
+      border-top: 1px solid rgba(107, 163, 110, 0.25);
+    }
+    .rank {
+      flex: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 99px;
+      background: #20372d;
+      color: #a8b9ad;
+      font-size: 13px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+    .rank.lead {
+      background: rgba(212, 175, 55, 0.22);
+      color: #f2c94c;
+    }
+    .rank svg {
+      width: 18px;
+      height: 18px;
+    }
+    .name {
+      flex: 1;
+      min-width: 0;
+      font-weight: 700;
+    }
+    .wins {
+      text-align: center;
+      width: 48px;
+    }
+    .wins b {
+      display: block;
+      font-size: 24px;
+      line-height: 28px;
+      font-weight: 700;
+    }
+    .wins small,
+    .per {
+      font-size: 11px;
+      color: #a8b9ad;
+    }
+    .money {
+      text-align: right;
+      min-width: 74px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .plus {
+      color: #6ba36e;
+    }
+    .minus {
+      color: #f87171;
+    }
+    .delta {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .duel {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 16px 0;
+      text-align: center;
+    }
+    .duel .n {
+      font-size: 40px;
+      line-height: 48px;
+      font-weight: 700;
+    }
+    .duel .c {
+      font-size: 28px;
+      color: rgba(245, 245, 245, 0.38);
+    }
+    .duel .t {
+      display: grid;
+      gap: 4px;
+      justify-items: center;
+    }
+    .tally {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      height: 20px;
+      align-items: center;
+    }
+    .tally svg {
+      height: 20px;
+      display: block;
+    }
+    .tally small {
+      color: rgba(245, 245, 245, 0.38);
+      font-size: 13px;
+    }
+    .per {
+      font-weight: 400;
+    }
+  </style>
+  <body>
+    <script>
+      const cup =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
+      const eur = (n) =>
+        (n > 0 ? '+' : n < 0 ? '−' : '') +
+        Math.abs(n).toFixed(2).replace('.', ',');
+      const cls = (n) => (n > 0 ? 'plus' : 'minus');
+      // name, wins, money, change of the last Partie
+      const pairs = [
+        ['Bernd · Carlo', 3, 0.5, 0.5],
+        ['Gast · Anna', 2, -0.5, -0.5],
+      ];
+      const single = [
+        ['Bernd', 4, 1.5],
+        ['Anna', 3, 0.5],
+        ['Carlo', 2, -0.5],
+        ['Gast', 1, -1.5],
+      ];
+      const rank = (i) =>
+        `<div class="rank ${i ? '' : 'lead'}">${i ? i + 1 : cup}</div>`;
+      const money = (r, per, delta) =>
+        `<div class="money ${cls(r[2])}">${eur(r[2])} €${delta ? `<div class="delta">${eur(r[3])}</div>` : per ? '<div class="per">pro Spieler</div>' : ''}</div>`;
+      const list = (rows, per, delta) =>
+        `<div class="card">${rows.map((r, i) => `<div class="row ${per ? '' : 'slim'}">${rank(i)}<div class="name">${r[0].replace(' · ', '<br />')}</div><div class="wins"><b>${r[1]}</b><small>${r[1] === 1 ? 'Sieg' : 'Siege'}</small></div>${money(r, per, delta)}</div>`).join('')}</div>`;
+      const duel = (rows, delta) =>
+        `<div class="card duel">${rows.map((r, i) => `<div class="t">${i ? '<div style="height:32px"></div>' : rank(0)}<div class="n">${r[1]}</div><div class="name">${r[0]}</div>${money(r, true, delta).replace('class="money', 'style="text-align:center" class="money')}</div>`).join('<div class="c">:</div>')}</div>`;
+      const strokes = (n) => {
+        let out = '';
+        for (let k = n; k > 0; k -= 5) {
+          const m = Math.min(5, k),
+            v = Math.min(4, m);
+          let p = '';
+          for (let i = 0; i < v; i++) p += `M${3 + i * 7} 2V18`;
+          if (m === 5) p += 'M0 15L27 5';
+          out += `<svg viewBox="0 0 ${m === 5 ? 28 : v * 7} 20" width="${m === 5 ? 28 : v * 7}" height="20" style="overflow:visible"><path d="${p}" stroke="#f5f5f5" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>`;
+        }
+        return out;
+      };
+      const tally = (rows, per, delta) =>
+        `<div class="card">${rows.map((r, i) => `<div class="row" style="padding:12px 0">${rank(i)}<div class="name">${r[0]}<div class="tally">${strokes(r[1])}<small>${r[1]}</small></div></div>${money(r, per, delta)}</div>`).join('')}</div>`;
+      const sheet = (body) =>
+        `<div class="phone"><div class="game"><i></i><b style="left:72%;top:60px">5</b><b style="left:72%;top:110px">8</b></div><div class="sheet"><div class="grip"></div><div class="head"><strong>Zwischenstand</strong><span>nach 5 Partien</span></div>${body}</div></div>`;
+      const after = (body) =>
+        `<div class="phone"><div class="full"><div class="head"><strong>Zwischenstand</strong><span>Partie 5 · Bernd · Carlo gewinnen <em>13 : 8</em></span></div>${body}<div class="foot"><div class="cta">Nächste Partie</div>Abend beenden</div></div></div>`;
+      const fig = (t, h) =>
+        `<figure><figcaption>${t}</figcaption>${h}</figure>`;
+      const variant = (id, title, a, b, c) =>
+        `<section id="${id}"><h2>${title}</h2><div class="phones">${fig('Pokal, gleiche Paare', sheet(a))}${fig('Nach „Partie werten“', after(b))}${fig('Pokal, Paare haben gewechselt', sheet(c))}</div></section>`;
+      const only = new URLSearchParams(location.search).get('v');
+      document.body.innerHTML =
+        variant(
+          'a',
+          'A · Liste mit großen Siegen',
+          list(pairs, true),
+          list(pairs, true, true),
+          list(single),
+        ) +
+        variant(
+          'b',
+          'B · Duell',
+          duel(pairs),
+          duel(pairs, true),
+          list(single),
+        ) +
+        variant(
+          'c',
+          'C · Strichliste',
+          tally(pairs, true),
+          tally(pairs, true, true),
+          tally(single),
+        );
+      if (only)
+        document
+          .querySelectorAll('section')
+          .forEach((x) => x.id !== only && x.remove());
+    </script>
+  </body>
+</html>

@@ -1,6 +1,7 @@
 import BottomSheet, {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
+  BottomSheetView,
 } from '@gorhom/bottom-sheet';
 import {
   type ReactNode,
@@ -33,6 +34,8 @@ type InteractionSheetProps = {
   onDismiss?: () => void;
   dismissible?: boolean;
   fullScreen?: boolean;
+  /** As high as its content instead of most of the screen. */
+  fitContent?: boolean;
   contentHandlesSafeArea?: boolean;
   swipeRightToClose?: boolean;
 };
@@ -146,6 +149,7 @@ function BottomInteractionSheet({
   onDismiss,
   dismissible = true,
   fullScreen = false,
+  fitContent = false,
 }: InteractionSheetProps) {
   const sheetRef = useRef<BottomSheet>(null);
   const [presented, setPresented] = useState(visible);
@@ -185,9 +189,9 @@ function BottomInteractionSheet({
             accessibilityLabel={null}
             ref={sheetRef}
             index={0}
-            snapPoints={[fullScreen ? '100%' : '85%']}
+            snapPoints={fitContent ? undefined : [fullScreen ? '100%' : '85%']}
             handleComponent={fullScreen ? null : undefined}
-            enableDynamicSizing={false}
+            enableDynamicSizing={fitContent}
             enablePanDownToClose={dismissible}
             topInset={insets.top}
             bottomInset={insets.bottom}
@@ -211,7 +215,11 @@ function BottomInteractionSheet({
               onDismiss?.();
             }}
           >
-            {children}
+            {fitContent ? (
+              <BottomSheetView>{children}</BottomSheetView>
+            ) : (
+              children
+            )}
           </BottomSheet>
         ) : null}
       </GestureHandlerRootView>

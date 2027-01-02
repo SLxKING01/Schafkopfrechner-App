@@ -251,16 +251,46 @@ export function WattenGameScreen({ navigation }: Props) {
     open();
   }, []);
   const finished = watten.partien.filter((entry) => entry.roundId);
-  /** Best first; with a round also what that round changed. */
+  /**
+   * The rows of the two pairs, or nothing once the pairs changed or partners
+   * stand differently, for example after an interim payment.
+   */
+  const mergePairs = (rows: StandingRow[]): StandingRow[] | undefined => {
+    const teams = finished[0]?.teams;
+    if (
+      !teams ||
+      rows.length !== 4 ||
+      !finished.every((entry) =>
+        entry.teams.some((pair) => samePair(pair, teams[0])),
+      )
+    )
+      return undefined;
+    const cents = (amount = 0) => Math.round(amount * 100);
+    const merged = teams.flatMap((pair) => {
+      const [a, b] = pair.map((id) => rows.find((row) => row.id === id));
+      return a &&
+        b &&
+        a.wins === b.wins &&
+        cents(a.amount) === cents(b.amount) &&
+        cents(a.delta) === cents(b.delta)
+        ? [{ ...a, id: pair.join('-'), names: [...a.names, ...b.names] }]
+        : [];
+    });
+    return merged.length === 2 ? merged : undefined;
+  };
+  /**
+   * Best first; with a round also what that round changed. Pairs that stayed
+   * together all evening share one line.
+   */
   const standingRows = (round?: GameRound): StandingRow[] => {
     const winners = round?.winnerIds ?? [];
     const losers = round?.loserIds ?? [];
     const cents = (amount: number) => Math.round(amount * 100);
     const totalCents = cents(round?.amount ?? 0);
-    const rows = players
-      .map((player) => ({
+    const single = players.map(
+      (player): StandingRow => ({
         id: player.id,
-        name: player.name,
+        names: [player.name],
         rank: 0,
         wins: finished.filter((entry) =>
           rounds
@@ -276,8 +306,11 @@ export function WattenGameScreen({ navigation }: Props) {
             : losers.includes(player.id)
               ? -totalCents / Math.max(1, losers.length) / 100
               : 0,
-      }))
-      .sort((a, b) => cents(b.amount) - cents(a.amount) || b.wins - a.wins);
+      }),
+    );
+    const rows = (mergePairs(single) ?? single).sort(
+      (a, b) => cents(b.amount) - cents(a.amount) || b.wins - a.wins,
+    );
     // Equal money, equal place.
     for (const row of rows)
       row.rank =
@@ -471,7 +504,6 @@ export function WattenGameScreen({ navigation }: Props) {
           winnerLabel={pairLabel(previous.teams[winner])}
           score={[score[winner], score[otherTeam(winner)]]}
           rows={standingRows(bookedRound)}
-          partien={finished.length}
           onNext={() => setStandingsFor(null)}
           onEndEvening={canManage ? endEvening : undefined}
         />
